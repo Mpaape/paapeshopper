@@ -47,3 +47,9 @@ All notable changes to PaapeShopper are recorded here. The format follows
   and price history, favorites and collections, monitors, alerts, sources
   with catalog, accounts and administration; Maud escapes all listing text
   and a strict CSP plus nosniff/frame/referrer headers cover every page.
+- paapeOS app adapter: `paapeos-app.toml` manifest (validated with
+  `paapeos-app-sdk` 0.18.1) and protocol routes for the manifest, health,
+  four screens (Explorar, Favoritos, Monitores, Fontes), personal member
+  actions (favorite_add/remove with undo or confirm, watch_pause/resume),
+  personal alert events paged by cursor and only for cores >= 0.17.0, and
+  local text search over the person's favorites.

@@ -1,0 +1,141 @@
+# Manifest of the PaapeShopper app for paapeOS (manifest_version 1).
+# The paapeOS installation must declare a `shopping` section ([[sections]] in
+# its configuration) and the operator installs this app from its internal
+# address. Validate with: paapeos app validate .  (or `paapeos app check`).
+
+manifest_version = 1
+
+[app]
+id = "paapeshopper"
+version = "0.1.0"
+name = "PaapeShopper"
+names = { pt = "PaapeShopper", es = "PaapeShopper" }
+summary = "Deterministic marketplace search, favorites and price monitors."
+summaries = { pt = "Busca determinística em marketplaces, favoritos e monitores de preço.", es = "Búsqueda determinista en mercados, favoritos y monitores de precio." }
+section = "shopping"
+icon = "search"
+levels = ["shortcut", "health", "screen", "actions", "notifications", "search"]
+# The four places, in the order of the bar; the first is where the app opens.
+places = ["explore", "favorites", "monitors", "sources"]
+paapeos = ">=0.18.0, <0.19"
+license = "Apache-2.0"
+audience = "member"
+
+[entry]
+kind = "http"
+protocol = "paapeos-app/1"
+
+[permissions]
+notify = true
+
+[health]
+path = "/paapeos/v1/health"
+interval_seconds = 60
+timeout_seconds = 5
+
+[[widgets]]
+id = "explore"
+placement = "screen"
+title = "Explore"
+titles = { pt = "Explorar", es = "Explorar" }
+screen = "explore"
+blocks = ["hero", "cards", "notice"]
+refresh_seconds = 30
+
+[[widgets]]
+id = "favorites"
+placement = "screen"
+title = "Favorites"
+titles = { pt = "Favoritos", es = "Favoritos" }
+screen = "favorites"
+blocks = ["hero", "cards", "notice"]
+refresh_seconds = 30
+
+[[widgets]]
+id = "monitors"
+placement = "screen"
+title = "Monitors"
+titles = { pt = "Monitores", es = "Monitores" }
+screen = "monitors"
+blocks = ["hero", "table", "notice"]
+refresh_seconds = 30
+
+[[widgets]]
+id = "sources"
+placement = "screen"
+title = "Sources"
+titles = { pt = "Fontes", es = "Fuentes" }
+screen = "sources"
+blocks = ["hero", "table", "notice"]
+refresh_seconds = 60
+
+# Personal actions for members; the core checks role, grant and audit.
+[[actions]]
+id = "favorite_add"
+label = "Add to favorites"
+labels = { pt = "Favoritar", es = "Añadir a favoritos" }
+role = "member"
+personal = true
+undo = "favorite_remove"
+audit = { verb = "shopper.favorite_add", target = "listing {listing_id}" }
+
+[[actions.params]]
+name = "listing_id"
+type = "string"
+max_length = 64
+
+[[actions]]
+id = "favorite_remove"
+label = "Remove from favorites"
+labels = { pt = "Remover dos favoritos", es = "Quitar de favoritos" }
+role = "member"
+personal = true
+confirm = "Remove {listing_id} from favorites?"
+confirms = { pt = "Remover {listing_id} dos favoritos?", es = "¿Quitar {listing_id} de favoritos?" }
+audit = { verb = "shopper.favorite_remove", target = "listing {listing_id}" }
+
+[[actions.params]]
+name = "listing_id"
+type = "string"
+max_length = 64
+
+[[actions]]
+id = "watch_pause"
+label = "Pause monitor"
+labels = { pt = "Pausar monitor", es = "Pausar monitor" }
+role = "member"
+personal = true
+undo = "watch_resume"
+audit = { verb = "shopper.watch_pause", target = "watch {watch_id}" }
+
+[[actions.params]]
+name = "watch_id"
+type = "string"
+max_length = 64
+
+[[actions]]
+id = "watch_resume"
+label = "Resume monitor"
+labels = { pt = "Retomar monitor", es = "Reanudar monitor" }
+role = "member"
+personal = true
+undo = "watch_pause"
+audit = { verb = "shopper.watch_resume", target = "watch {watch_id}" }
+
+[[actions.params]]
+name = "watch_id"
+type = "string"
+max_length = 64
+
+# One personal event per alert occurrence; opt-in per person in paapeOS.
+[[events]]
+id = "alert_created"
+title = "An alert matched a watch"
+titles = { pt = "Um alerta correspondeu a um monitor", es = "Una alerta coincidió con un monitor" }
+severity = "info"
+notify = "opt_in"
+
+[search]
+kinds = ["listing"]
+min_query = 2
+max_results = 10

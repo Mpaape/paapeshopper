@@ -1,0 +1,25 @@
+[package]
+name = "shopper-paapeos"
+description = "paapeOS app protocol adapter: manifest, screens, actions, events and search over the same engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+shopper-domain = { path = "../shopper-domain" }
+shopper-engine = { path = "../shopper-engine" }
+paapeos-app-sdk = { git = "https://github.com/Mpaape/paapeos", tag = "v0.18.1" }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
+serde_json.workspace = true
+time.workspace = true
+
+[dev-dependencies]
+shopper-store = { path = "../shopper-store" }
+shopper-sources = { path = "../shopper-sources" }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
