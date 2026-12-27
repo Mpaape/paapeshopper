@@ -130,7 +130,10 @@ pub trait Repository: Send + Sync {
 
     // ---- sources ---------------------------------------------------------
     /// Operator override of a source's manifest `enabled` flag.
-    async fn source_enabled_override(&self, source_id: &SourceId) -> Result<Option<bool>, DomainError>;
+    async fn source_enabled_override(
+        &self,
+        source_id: &SourceId,
+    ) -> Result<Option<bool>, DomainError>;
     async fn set_source_enabled(
         &self,
         source_id: &SourceId,
@@ -161,7 +164,10 @@ pub trait Repository: Send + Sync {
         extractor_version: &str,
     ) -> Result<RecordedListing, DomainError>;
     async fn get_listing_card(&self, id: &ListingId) -> Result<Option<ListingCard>, DomainError>;
-    async fn get_listing_detail(&self, id: &ListingId) -> Result<Option<ListingDetail>, DomainError>;
+    async fn get_listing_detail(
+        &self,
+        id: &ListingId,
+    ) -> Result<Option<ListingDetail>, DomainError>;
     async fn find_listing(
         &self,
         source_id: &SourceId,
@@ -175,7 +181,10 @@ pub trait Repository: Send + Sync {
     ) -> Result<(), DomainError>;
     async fn listing_prices(&self, id: &ListingId) -> Result<Vec<Offer>, DomainError>;
     async fn listings_existing(&self, ids: &[ListingId]) -> Result<Vec<ListingId>, DomainError>;
-    async fn latest_observation(&self, id: &ListingId) -> Result<Option<ListingObservation>, DomainError>;
+    async fn latest_observation(
+        &self,
+        id: &ListingId,
+    ) -> Result<Option<ListingObservation>, DomainError>;
 
     // ---- search runs -----------------------------------------------------
     async fn create_search_run(
@@ -211,7 +220,8 @@ pub trait Repository: Send + Sync {
         listing_ids: &[ListingId],
     ) -> Result<(), DomainError>;
     async fn search_cards(&self, id: &SearchId) -> Result<Vec<ListingCard>, DomainError>;
-    async fn search_source_statuses(&self, id: &SearchId) -> Result<Vec<SourceStatus>, DomainError>;
+    async fn search_source_statuses(&self, id: &SearchId)
+        -> Result<Vec<SourceStatus>, DomainError>;
     /// Marks a non-terminal search as cancelled and returns whether the row
     /// changed (false when it had already finished).
     async fn cancel_search_run(
@@ -245,7 +255,8 @@ pub trait Repository: Send + Sync {
         request: &SearchRequest,
         now: OffsetDateTime,
     ) -> Result<SavedSearch, DomainError>;
-    async fn list_saved_searches(&self, person: &PersonId) -> Result<Vec<SavedSearch>, DomainError>;
+    async fn list_saved_searches(&self, person: &PersonId)
+        -> Result<Vec<SavedSearch>, DomainError>;
     async fn get_saved_search(
         &self,
         person: &PersonId,
@@ -368,11 +379,7 @@ pub trait Repository: Send + Sync {
         now: OffsetDateTime,
         limit: u32,
     ) -> Result<Vec<OutboxRow>, DomainError>;
-    async fn mark_outbox_delivered(
-        &self,
-        id: i64,
-        now: OffsetDateTime,
-    ) -> Result<(), DomainError>;
+    async fn mark_outbox_delivered(&self, id: i64, now: OffsetDateTime) -> Result<(), DomainError>;
     async fn fail_outbox(
         &self,
         id: i64,

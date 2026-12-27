@@ -3,9 +3,7 @@
 use serde::{Deserialize, Serialize};
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::ports::{AuditEntry, SourceOutcome};
-use shopper_domain::source::{
-    OperationName, ReadContext, SourceDescriptor, SourceHealth,
-};
+use shopper_domain::source::{OperationName, ReadContext, SourceDescriptor, SourceHealth};
 use shopper_domain::{AuditId, ErrorCode, SourceId};
 
 use crate::error::EngineError;
@@ -27,11 +25,17 @@ pub struct SourceView {
 }
 
 fn new_ulid(prefix: &str) -> String {
-    format!("{prefix}{}", ulid::Ulid::new().to_string().to_ascii_lowercase())
+    format!(
+        "{prefix}{}",
+        ulid::Ulid::new().to_string().to_ascii_lowercase()
+    )
 }
 
 impl Engine {
-    pub(crate) async fn effective_enabled(&self, descriptor: &SourceDescriptor) -> Result<bool, EngineError> {
+    pub(crate) async fn effective_enabled(
+        &self,
+        descriptor: &SourceDescriptor,
+    ) -> Result<bool, EngineError> {
         if !descriptor.policy.access_basis.permits_collection() {
             return Ok(false);
         }
@@ -43,7 +47,11 @@ impl Engine {
         Ok(override_value.unwrap_or(descriptor.policy.enabled))
     }
 
-    async fn source_view(&self, descriptor: SourceDescriptor, health: Vec<SourceHealth>) -> Result<SourceView, EngineError> {
+    async fn source_view(
+        &self,
+        descriptor: SourceDescriptor,
+        health: Vec<SourceHealth>,
+    ) -> Result<SourceView, EngineError> {
         let override_enabled = self
             .repo
             .source_enabled_override(&descriptor.id)
@@ -119,7 +127,10 @@ impl Engine {
         principal
             .require(Scope::AdminSources)
             .map_err(EngineError::from)?;
-        let descriptor = self.registry.descriptor(id).ok_or_else(|| source_not_found(id))?;
+        let descriptor = self
+            .registry
+            .descriptor(id)
+            .ok_or_else(|| source_not_found(id))?;
         if enabled && !descriptor.policy.access_basis.permits_collection() {
             return Err(EngineError::coded(
                 ErrorCode::PolicyBlocked,
@@ -134,7 +145,12 @@ impl Engine {
         let entry = AuditEntry {
             id: AuditId::parse(new_ulid(AuditId::PREFIX)).map_err(EngineError::from)?,
             actor: principal.person_id.as_str().to_owned(),
-            operation: if enabled { "source.enable" } else { "source.disable" }.to_owned(),
+            operation: if enabled {
+                "source.enable"
+            } else {
+                "source.disable"
+            }
+            .to_owned(),
             target: Some(id.as_str().to_owned()),
             result: "ok".to_owned(),
             correlation_id: None,
@@ -157,7 +173,10 @@ impl Engine {
         principal
             .require(Scope::AdminSources)
             .map_err(EngineError::from)?;
-        let descriptor = self.registry.descriptor(id).ok_or_else(|| source_not_found(id))?;
+        let descriptor = self
+            .registry
+            .descriptor(id)
+            .ok_or_else(|| source_not_found(id))?;
         if !descriptor.policy.permits_collection() {
             return Err(EngineError::coded(
                 ErrorCode::PolicyBlocked,
@@ -170,7 +189,10 @@ impl Engine {
                 "enable the source before probing it",
             ));
         }
-        let adapter = self.registry.adapter(id).ok_or_else(|| source_not_found(id))?;
+        let adapter = self
+            .registry
+            .adapter(id)
+            .ok_or_else(|| source_not_found(id))?;
         let now = self.now();
         let ctx = ReadContext {
             now,

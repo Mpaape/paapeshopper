@@ -55,9 +55,17 @@ pub fn build_registry(fixtures: &Path) -> Registry {
     registry
 }
 
-pub async fn harness_at(fixtures: PathBuf, start: OffsetDateTime, admin_token: Option<&str>) -> Harness {
+pub async fn harness_at(
+    fixtures: PathBuf,
+    start: OffsetDateTime,
+    admin_token: Option<&str>,
+) -> Harness {
     let dir = tempdir().unwrap();
-    let repo = Arc::new(SqliteStore::open(&dir.path().join("shopper.db")).await.unwrap());
+    let repo = Arc::new(
+        SqliteStore::open(&dir.path().join("shopper.db"))
+            .await
+            .unwrap(),
+    );
     let clock = Arc::new(FixedClock::new(start));
     let registry = build_registry(&fixtures);
     let config = EngineConfig {

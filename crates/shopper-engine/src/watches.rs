@@ -12,15 +12,16 @@ use shopper_domain::watch::{
     Occurrence, QueryWatchCommit, Watch, WatchCommit, WatchKind, WatchPatch, WatchRule, WatchState,
     RULE_VERSION,
 };
-use shopper_domain::{
-    ErrorCode, ListingId, OccurrenceId, SourceError, SourceId, WatchId,
-};
+use shopper_domain::{ErrorCode, ListingId, OccurrenceId, SourceError, SourceId, WatchId};
 
 use crate::error::EngineError;
 use crate::Engine;
 
 fn new_id(prefix: &str) -> String {
-    format!("{prefix}{}", ulid::Ulid::new().to_string().to_ascii_lowercase())
+    format!(
+        "{prefix}{}",
+        ulid::Ulid::new().to_string().to_ascii_lowercase()
+    )
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
@@ -67,7 +68,9 @@ impl Engine {
             query: spec.query,
             rule: spec.rule,
             rule_version: RULE_VERSION,
-            interval_seconds: spec.interval_seconds.unwrap_or(shopper_domain::watch::DEFAULT_INTERVAL_SECONDS),
+            interval_seconds: spec
+                .interval_seconds
+                .unwrap_or(shopper_domain::watch::DEFAULT_INTERVAL_SECONDS),
             state: WatchState::Active,
             next_run_at: now,
             last_run_at: None,
@@ -90,7 +93,11 @@ impl Engine {
             .map_err(EngineError::from)
     }
 
-    pub async fn get_watch(&self, principal: &Principal, id: &WatchId) -> Result<Watch, EngineError> {
+    pub async fn get_watch(
+        &self,
+        principal: &Principal,
+        id: &WatchId,
+    ) -> Result<Watch, EngineError> {
         self.repo
             .get_watch(&principal.person_id, id)
             .await
@@ -112,11 +119,18 @@ impl Engine {
             // A resumed watch is due on the next scheduler tick.
             watch.next_run_at = now;
         }
-        self.repo.update_watch(&watch).await.map_err(EngineError::from)?;
+        self.repo
+            .update_watch(&watch)
+            .await
+            .map_err(EngineError::from)?;
         Ok(watch)
     }
 
-    pub async fn delete_watch(&self, principal: &Principal, id: &WatchId) -> Result<bool, EngineError> {
+    pub async fn delete_watch(
+        &self,
+        principal: &Principal,
+        id: &WatchId,
+    ) -> Result<bool, EngineError> {
         self.repo
             .delete_watch(&principal.person_id, id)
             .await
@@ -141,7 +155,11 @@ impl Engine {
         let now = self.now();
         let leased = self
             .repo
-            .lease_due_watches(now, self.config.watch_lease_seconds, self.config.watch_batch_size)
+            .lease_due_watches(
+                now,
+                self.config.watch_lease_seconds,
+                self.config.watch_batch_size,
+            )
             .await
             .map_err(EngineError::from)?;
         let mut tick = WatchTick::default();
@@ -158,14 +176,21 @@ impl Engine {
         Ok(tick)
     }
 
-    pub(crate) async fn evaluate_watch(&self, watch: &Watch) -> Result<Vec<Occurrence>, EngineError> {
+    pub(crate) async fn evaluate_watch(
+        &self,
+        watch: &Watch,
+    ) -> Result<Vec<Occurrence>, EngineError> {
         match watch.kind {
             WatchKind::Listing => self.evaluate_listing_watch(watch).await,
             WatchKind::Query => self.evaluate_query_watch(watch).await,
         }
     }
 
-    async fn reschedule_failed(&self, watch: &Watch, now: time::OffsetDateTime) -> Result<(), EngineError> {
+    async fn reschedule_failed(
+        &self,
+        watch: &Watch,
+        now: time::OffsetDateTime,
+    ) -> Result<(), EngineError> {
         let previous_state = self
             .repo
             .watch_state(&watch.id)
@@ -206,18 +231,29 @@ impl Engine {
             ));
         };
         let now = self.now();
-        let Some(card) = self.repo.get_listing_card(&listing_id).await.map_err(EngineError::from)? else {
+        let Some(card) = self
+            .repo
+            .get_listing_card(&listing_id)
+            .await
+            .map_err(EngineError::from)?
+        else {
             return Err(EngineError::coded(ErrorCode::NotFound, "listing not found"));
         };
         let source_id = card.source_id.clone();
         let Some(descriptor) = self.registry.descriptor(&source_id) else {
             self.reschedule_failed(watch, now).await?;
-            return Err(EngineError::coded(ErrorCode::NotFound, "source is not registered"));
+            return Err(EngineError::coded(
+                ErrorCode::NotFound,
+                "source is not registered",
+            ));
         };
         let enabled = self.effective_enabled(&descriptor).await?;
         let Some(adapter) = self.registry.adapter(&source_id) else {
             self.reschedule_failed(watch, now).await?;
-            return Err(EngineError::coded(ErrorCode::NotFound, "source is not registered"));
+            return Err(EngineError::coded(
+                ErrorCode::NotFound,
+                "source is not registered",
+            ));
         };
         if !enabled || !descriptor.operation_is_executable(OperationName::GetListing) {
             self.reschedule_failed(watch, now).await?;
@@ -236,7 +272,12 @@ impl Engine {
                     .record_listing(&source_id, "public", &draft, now, &version)
                     .await
                     .map_err(EngineError::from)?;
-                let previous = parse_state(self.repo.watch_state(&watch.id).await.map_err(EngineError::from)?);
+                let previous = parse_state(
+                    self.repo
+                        .watch_state(&watch.id)
+                        .await
+                        .map_err(EngineError::from)?,
+                );
                 let (event, new_state) = evaluate_listing_rule(
                     &watch.rule,
                     &previous,
@@ -304,7 +345,10 @@ impl Engine {
                 Ok(inserted)
             }
             Err(error) => {
-                let _ = self.repo.mark_listing_refresh_failed(&listing_id, now).await;
+                let _ = self
+                    .repo
+                    .mark_listing_refresh_failed(&listing_id, now)
+                    .await;
                 let outcome = SourceOutcome {
                     at: now,
                     ok: false,
@@ -364,13 +408,17 @@ impl Engine {
         for source_id in &source_ids {
             let Some(descriptor) = self.registry.descriptor(source_id) else {
                 all_ok = false;
-                first_error.get_or_insert_with(|| SourceError::new(ErrorCode::NotFound, "source is not registered"));
+                first_error.get_or_insert_with(|| {
+                    SourceError::new(ErrorCode::NotFound, "source is not registered")
+                });
                 continue;
             };
             let enabled = self.effective_enabled(&descriptor).await?;
             let Some(adapter) = self.registry.adapter(source_id) else {
                 all_ok = false;
-                first_error.get_or_insert_with(|| SourceError::new(ErrorCode::NotFound, "source is not registered"));
+                first_error.get_or_insert_with(|| {
+                    SourceError::new(ErrorCode::NotFound, "source is not registered")
+                });
                 continue;
             };
             if !enabled || !descriptor.operation_is_executable(OperationName::Search) {
@@ -572,4 +620,3 @@ impl Engine {
         Ok(delivered)
     }
 }
-

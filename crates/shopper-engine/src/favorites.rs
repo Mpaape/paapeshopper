@@ -17,7 +17,11 @@ fn validate_note(note: Option<String>) -> Result<Option<String>, EngineError> {
             if clean.is_empty() {
                 return Ok(None);
             }
-            if clean.chars().count() > 500 || clean.chars().any(|c| c.is_control() && c != '\n' && c != '\t') {
+            if clean.chars().count() > 500
+                || clean
+                    .chars()
+                    .any(|c| c.is_control() && c != '\n' && c != '\t')
+            {
                 return Err(EngineError::coded(
                     ErrorCode::InvalidRequest,
                     "note must have at most 500 printable characters",
@@ -57,7 +61,12 @@ impl Engine {
             return Err(EngineError::coded(ErrorCode::NotFound, "listing not found"));
         }
         self.repo
-            .add_favorite(&principal.person_id, listing_id, note.as_deref(), self.now())
+            .add_favorite(
+                &principal.person_id,
+                listing_id,
+                note.as_deref(),
+                self.now(),
+            )
             .await
             .map_err(EngineError::from)
     }
@@ -73,7 +82,10 @@ impl Engine {
             .map_err(EngineError::from)
     }
 
-    pub async fn list_favorites(&self, principal: &Principal) -> Result<Vec<FavoriteView>, EngineError> {
+    pub async fn list_favorites(
+        &self,
+        principal: &Principal,
+    ) -> Result<Vec<FavoriteView>, EngineError> {
         self.repo
             .list_favorites(&principal.person_id)
             .await
@@ -104,7 +116,10 @@ impl Engine {
             .ok_or_else(|| EngineError::coded(ErrorCode::NotFound, "collection not found"))
     }
 
-    pub async fn list_collections(&self, principal: &Principal) -> Result<Vec<Collection>, EngineError> {
+    pub async fn list_collections(
+        &self,
+        principal: &Principal,
+    ) -> Result<Vec<Collection>, EngineError> {
         self.repo
             .list_collections(&principal.person_id)
             .await
@@ -161,7 +176,10 @@ impl Engine {
             .map_err(EngineError::from)?
             .is_none()
         {
-            return Err(EngineError::coded(ErrorCode::NotFound, "collection not found"));
+            return Err(EngineError::coded(
+                ErrorCode::NotFound,
+                "collection not found",
+            ));
         }
         self.repo
             .remove_collection_item(&principal.person_id, collection_id, listing_id)

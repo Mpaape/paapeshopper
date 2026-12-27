@@ -13,12 +13,8 @@ use shopper_domain::search::{
     exclusion, ListingCard, SearchFilters, SearchPage, SearchRequest, SearchRun, SearchState,
     SourceRunState, SourceStatus,
 };
-use shopper_domain::source::{
-    FilterName, OperationName, ReadContext, SourceQuery,
-};
-use shopper_domain::{
-    ErrorCode, HistoryId, ListingId, SavedSearchId, SearchId, SourceId,
-};
+use shopper_domain::source::{FilterName, OperationName, ReadContext, SourceQuery};
+use shopper_domain::{ErrorCode, HistoryId, ListingId, SavedSearchId, SearchId, SourceId};
 use time::OffsetDateTime;
 use tokio::sync::watch;
 
@@ -27,7 +23,10 @@ use crate::error::EngineError;
 use crate::{Engine, SearchEvent, CURSOR_TTL_SECONDS};
 
 fn new_id(prefix: &str) -> String {
-    format!("{prefix}{}", ulid::Ulid::new().to_string().to_ascii_lowercase())
+    format!(
+        "{prefix}{}",
+        ulid::Ulid::new().to_string().to_ascii_lowercase()
+    )
 }
 
 /// One source's finished contribution to a search.
@@ -156,7 +155,10 @@ impl Engine {
             .await
             .map_err(EngineError::from)?;
         // History is personal data and is recorded for every accepted search.
-        let _ = self.repo.add_search_history(&principal.person_id, &request, now).await;
+        let _ = self
+            .repo
+            .add_search_history(&principal.person_id, &request, now)
+            .await;
         let (cancel_tx, _) = watch::channel(false);
         self.running.lock().await.insert(run.id.clone(), cancel_tx);
         let engine = Arc::clone(self);
@@ -203,7 +205,11 @@ impl Engine {
         })
     }
 
-    async fn owned_run(&self, principal: &Principal, search_id: &SearchId) -> Result<SearchRun, EngineError> {
+    async fn owned_run(
+        &self,
+        principal: &Principal,
+        search_id: &SearchId,
+    ) -> Result<SearchRun, EngineError> {
         let run = self
             .repo
             .get_search_run(search_id)
@@ -292,7 +298,10 @@ impl Engine {
             .await
             .map_err(EngineError::from)?;
         for mut status in statuses {
-            if matches!(status.status, SourceRunState::Pending | SourceRunState::Running) {
+            if matches!(
+                status.status,
+                SourceRunState::Pending | SourceRunState::Running
+            ) {
                 status.status = SourceRunState::Cancelled;
                 status.error_code = Some(ErrorCode::Cancelled);
                 status.message = Some("search cancelled by the person".into());
@@ -300,7 +309,11 @@ impl Engine {
                 let _ = self.repo.update_source_status(search_id, &status).await;
             }
         }
-        let state = if changed { SearchState::Cancelled } else { run.state };
+        let state = if changed {
+            SearchState::Cancelled
+        } else {
+            run.state
+        };
         self.emit(SearchEvent {
             search_id: search_id.clone(),
             state,
@@ -363,7 +376,10 @@ impl Engine {
             .map_err(EngineError::from)
     }
 
-    pub async fn list_saved_searches(&self, principal: &Principal) -> Result<Vec<SavedSearch>, EngineError> {
+    pub async fn list_saved_searches(
+        &self,
+        principal: &Principal,
+    ) -> Result<Vec<SavedSearch>, EngineError> {
         self.repo
             .list_saved_searches(&principal.person_id)
             .await
@@ -493,7 +509,9 @@ async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(),
         return Ok(());
     };
     if run.state == SearchState::Cancelled {
-        engine.emit_current(&search_id, SearchState::Cancelled).await;
+        engine
+            .emit_current(&search_id, SearchState::Cancelled)
+            .await;
         return Ok(());
     }
     let cancel_rx = engine
@@ -528,7 +546,9 @@ async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(),
         .await
         .map_err(EngineError::from)?;
     if current.as_ref().map(|r| r.state) == Some(SearchState::Cancelled) {
-        engine.emit_current(&search_id, SearchState::Cancelled).await;
+        engine
+            .emit_current(&search_id, SearchState::Cancelled)
+            .await;
         return Ok(());
     }
 
@@ -716,7 +736,11 @@ async fn run_one_source(
     };
 
     // Circuit breaker: an open circuit skips the source until cooldown ends.
-    match engine.repo.source_health(&source_id, OperationName::Search).await {
+    match engine
+        .repo
+        .source_health(&source_id, OperationName::Search)
+        .await
+    {
         Ok(Some(health)) if health.circuit_open(started) => {
             let error = shopper_domain::SourceError::new(
                 ErrorCode::UpstreamUnavailable,
@@ -725,7 +749,9 @@ async fn run_one_source(
                     health.consecutive_failures,
                     health
                         .circuit_open_until
-                        .map(|t| t.format(&time::format_description::well_known::Rfc3339).unwrap_or_default())
+                        .map(|t| t
+                            .format(&time::format_description::well_known::Rfc3339)
+                            .unwrap_or_default())
                         .unwrap_or_default()
                 ),
             );
@@ -754,7 +780,8 @@ async fn run_one_source(
     let push_condition = op_spec.accepts_filter(FilterName::Condition)
         && filters.conditions.len() == 1
         && filters.conditions[0] != shopper_domain::Condition::Unknown;
-    let push_category = op_spec.accepts_filter(FilterName::Category) && filters.categories.len() == 1;
+    let push_category =
+        op_spec.accepts_filter(FilterName::Category) && filters.categories.len() == 1;
     let location_pushable = filters.location.as_ref().is_some_and(|l| {
         !l.is_empty()
             && l.radius_km.is_none()
@@ -764,8 +791,16 @@ async fn run_one_source(
     let push_location = op_spec.accepts_filter(FilterName::Location) && location_pushable;
 
     let residual = SearchFilters {
-        min_price: if push_min { None } else { filters.min_price.clone() },
-        max_price: if push_max { None } else { filters.max_price.clone() },
+        min_price: if push_min {
+            None
+        } else {
+            filters.min_price.clone()
+        },
+        max_price: if push_max {
+            None
+        } else {
+            filters.max_price.clone()
+        },
         conditions: if push_condition {
             Vec::new()
         } else {
@@ -787,8 +822,16 @@ async fn run_one_source(
     let base_query = SourceQuery {
         text: run.request.query.clone(),
         page: 1,
-        min_price: if push_min { filters.min_price.clone() } else { None },
-        max_price: if push_max { filters.max_price.clone() } else { None },
+        min_price: if push_min {
+            filters.min_price.clone()
+        } else {
+            None
+        },
+        max_price: if push_max {
+            filters.max_price.clone()
+        } else {
+            None
+        },
         condition: if push_condition {
             Some(filters.conditions[0])
         } else {
@@ -925,7 +968,9 @@ async fn run_one_source(
             Ok(recorded) => recorded,
             Err(error) => {
                 tracing::error!(source = %source_id, error = %error, "could not record listing");
-                *excluded.entry("excluded_storage_error".to_owned()).or_insert(0) += 1;
+                *excluded
+                    .entry("excluded_storage_error".to_owned())
+                    .or_insert(0) += 1;
                 continue;
             }
         };
@@ -975,4 +1020,3 @@ pub struct SearchPageQuery {
     pub cursor: Option<String>,
     pub limit: Option<u16>,
 }
-

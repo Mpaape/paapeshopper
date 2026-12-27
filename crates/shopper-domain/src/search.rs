@@ -189,9 +189,7 @@ impl SearchRequest {
         if let Some(location) = &self.filters.location {
             if let Some(radius) = location.radius_km {
                 if !(1..=1000).contains(&radius) {
-                    return Err(DomainError::invalid(
-                        "radius_km must be between 1 and 1000",
-                    ));
+                    return Err(DomainError::invalid("radius_km must be between 1 and 1000"));
                 }
             }
         }
@@ -460,7 +458,10 @@ mod tests {
     fn request_validation_normalises_and_checks_bounds() {
         let request = SearchRequest {
             query: "  snes   original ".into(),
-            sources: vec![SourceId::parse("loja-exemplo").unwrap(), SourceId::parse("loja-exemplo").unwrap()],
+            sources: vec![
+                SourceId::parse("loja-exemplo").unwrap(),
+                SourceId::parse("loja-exemplo").unwrap(),
+            ],
             filters: SearchFilters {
                 min_price: Some(brl(100)),
                 max_price: Some(brl(25000)),

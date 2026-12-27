@@ -3,9 +3,9 @@
 //! The optional bootstrap token from configuration maps to the person
 //! `operator` with every scope and is compared in constant time.
 
+use sha2::{Digest, Sha256};
 use shopper_domain::auth::{Principal, Scope, TokenRecord};
 use shopper_domain::{ErrorCode, PersonId, TokenId};
-use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
 
 use crate::error::EngineError;
@@ -51,7 +51,10 @@ fn random_token() -> Result<String, EngineError> {
 }
 
 fn new_ulid(prefix: &str) -> String {
-    format!("{prefix}{}", ulid::Ulid::new().to_string().to_ascii_lowercase())
+    format!(
+        "{prefix}{}",
+        ulid::Ulid::new().to_string().to_ascii_lowercase()
+    )
 }
 
 impl Engine {
@@ -137,14 +140,13 @@ impl Engine {
     }
 
     pub async fn list_tokens(&self, person: &PersonId) -> Result<Vec<TokenRecord>, EngineError> {
-        self.repo.list_tokens(person).await.map_err(EngineError::from)
+        self.repo
+            .list_tokens(person)
+            .await
+            .map_err(EngineError::from)
     }
 
-    pub async fn revoke_token(
-        &self,
-        person: &PersonId,
-        id: &TokenId,
-    ) -> Result<bool, EngineError> {
+    pub async fn revoke_token(&self, person: &PersonId, id: &TokenId) -> Result<bool, EngineError> {
         let now: OffsetDateTime = self.now();
         self.repo
             .revoke_token(person, id, now)

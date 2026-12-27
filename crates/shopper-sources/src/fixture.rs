@@ -53,9 +53,12 @@ impl FixtureFetcher {
         for route in &routes {
             let path = Path::new(&route.file);
             if path.is_absolute()
-                || path
-                    .components()
-                    .any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
+                || path.components().any(|c| {
+                    matches!(
+                        c,
+                        Component::ParentDir | Component::RootDir | Component::Prefix(_)
+                    )
+                })
             {
                 return Err(SourceError::new(
                     ErrorCode::InvalidPayload,
@@ -72,7 +75,9 @@ impl FixtureFetcher {
     fn find_route<'a>(&'a self, url: &ValidatedUrl) -> Option<&'a Route> {
         let parsed = url::Url::parse(url.as_str()).ok()?;
         let host = parsed.host_str()?.to_ascii_lowercase();
-        let path = percent_decode_str(parsed.path()).decode_utf8_lossy().into_owned();
+        let path = percent_decode_str(parsed.path())
+            .decode_utf8_lossy()
+            .into_owned();
         let mut page = 1u32;
         let mut q = String::new();
         for (key, value) in parsed.query_pairs() {

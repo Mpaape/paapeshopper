@@ -40,7 +40,10 @@ impl Engine {
         {
             return Err(EngineError::coded(ErrorCode::NotFound, "listing not found"));
         }
-        self.repo.listing_prices(id).await.map_err(EngineError::from)
+        self.repo
+            .listing_prices(id)
+            .await
+            .map_err(EngineError::from)
     }
 
     /// Finds the registered source that owns a listing URL. Returns the
@@ -71,10 +74,15 @@ impl Engine {
         person: &shopper_domain::PersonId,
     ) -> Result<ListingDetail, (shopper_domain::SourceError, Option<ListingId>)> {
         let source_id: SourceId = descriptor.id.clone();
-        let adapter = self
-            .registry
-            .adapter(&source_id)
-            .ok_or_else(|| (shopper_domain::SourceError::new(ErrorCode::InternalError, "source adapter is not available"), None))?;
+        let adapter = self.registry.adapter(&source_id).ok_or_else(|| {
+            (
+                shopper_domain::SourceError::new(
+                    ErrorCode::InternalError,
+                    "source adapter is not available",
+                ),
+                None,
+            )
+        })?;
         let now = self.now();
         let ctx = ReadContext {
             now,
@@ -99,7 +107,10 @@ impl Engine {
                     .await
                     .map_err(|e| {
                         (
-                            shopper_domain::SourceError::new(ErrorCode::InternalError, "listing could not be stored"),
+                            shopper_domain::SourceError::new(
+                                ErrorCode::InternalError,
+                                "listing could not be stored",
+                            ),
                             {
                                 let _ = e;
                                 None
@@ -123,13 +134,19 @@ impl Engine {
                     .await
                     .map_err(|_| {
                         (
-                            shopper_domain::SourceError::new(ErrorCode::InternalError, "listing could not be read back"),
+                            shopper_domain::SourceError::new(
+                                ErrorCode::InternalError,
+                                "listing could not be read back",
+                            ),
                             None,
                         )
                     })?
                     .ok_or_else(|| {
                         (
-                            shopper_domain::SourceError::new(ErrorCode::InternalError, "listing could not be read back"),
+                            shopper_domain::SourceError::new(
+                                ErrorCode::InternalError,
+                                "listing could not be read back",
+                            ),
                             None,
                         )
                     })?;
@@ -161,11 +178,14 @@ impl Engine {
         url: &str,
     ) -> Result<ListingDetail, EngineError> {
         let parsed = ValidatedUrl::parse(url).map_err(|e| {
-            EngineError::coded(ErrorCode::InvalidRequest, format!("invalid listing URL: {e}"))
+            EngineError::coded(
+                ErrorCode::InvalidRequest,
+                format!("invalid listing URL: {e}"),
+            )
         })?;
-        let host = parsed.host().ok_or_else(|| {
-            EngineError::coded(ErrorCode::InvalidRequest, "invalid listing URL")
-        })?;
+        let host = parsed
+            .host()
+            .ok_or_else(|| EngineError::coded(ErrorCode::InvalidRequest, "invalid listing URL"))?;
         // Refuse local and private hosts before even looking at sources or
         // opening a connection.
         if matches!(
@@ -198,7 +218,10 @@ impl Engine {
                 "the source of this URL does not support reading a listing from a URL",
             ));
         }
-        match self.read_and_record(&descriptor, &parsed, &principal.person_id).await {
+        match self
+            .read_and_record(&descriptor, &parsed, &principal.person_id)
+            .await
+        {
             Ok(detail) => Ok(detail),
             Err((error, _)) => Err(EngineError::Source(error)),
         }
@@ -219,7 +242,8 @@ impl Engine {
             if elapsed < MIN_REFRESH_INTERVAL_SECONDS {
                 return Err(EngineError::Coded {
                     code: ErrorCode::TooManyRequests,
-                    message: "listing was refreshed too recently; wait before refreshing again".into(),
+                    message: "listing was refreshed too recently; wait before refreshing again"
+                        .into(),
                     retryable: true,
                     retry_after_seconds: Some((MIN_REFRESH_INTERVAL_SECONDS - elapsed) as u64),
                 });
@@ -295,5 +319,4 @@ impl Engine {
             }
         }
     }
-
 }

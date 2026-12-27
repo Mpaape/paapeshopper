@@ -7,12 +7,10 @@
 use std::sync::Arc;
 
 use axum::Router;
+use paapeos_app_sdk::ui::{Block, Card, CardStyle, Cell, Column, Fact, Health, Status, Tone};
 use paapeos_app_sdk::{
     ActionAnswer, ActionRequest, App, AppError, AppEvent, Caller, EventsAnswer, Manifest,
     ScreenAnswer, SearchAnswer, Secret,
-};
-use paapeos_app_sdk::ui::{
-    Block, Card, CardStyle, Cell, Column, Fact, Health, Status, Tone,
 };
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::source::HealthState;
@@ -56,15 +54,17 @@ impl PaapeosApp {
 
     fn web_url(&self, path: &str) -> Option<String> {
         let url = format!("{}{}", self.web_base_url, path);
-        ((url.starts_with("http://") || url.starts_with("https://")) && url.len() <= 2048).then_some(url)
+        ((url.starts_with("http://") || url.starts_with("https://")) && url.len() <= 2048)
+            .then_some(url)
     }
 
     fn no_person(screen_title: &str) -> ScreenAnswer {
         ScreenAnswer::new(vec![Block::Notice {
             title: screen_title.to_owned(),
             tone: Tone::NotConfigured,
-            text: "Abra o PaapeShopper por uma pessoa autenticada do paapeOS para ver dados pessoais."
-                .to_owned(),
+            text:
+                "Abra o PaapeShopper por uma pessoa autenticada do paapeOS para ver dados pessoais."
+                    .to_owned(),
             detail: None,
             code: None,
         }])
@@ -110,8 +110,9 @@ impl PaapeosApp {
             blocks.push(Block::Notice {
                 title: "Alertas".to_owned(),
                 tone: Tone::Empty,
-                text: "Nenhum alerta recente. Crie monitores de preço na interface do PaapeShopper."
-                    .to_owned(),
+                text:
+                    "Nenhum alerta recente. Crie monitores de preço na interface do PaapeShopper."
+                        .to_owned(),
                 detail: None,
                 code: None,
             });
@@ -144,7 +145,9 @@ impl PaapeosApp {
                         title,
                         subtitle,
                         lines,
-                        footer: Some("Dados da origem; abra o PaapeShopper para detalhes.".to_owned()),
+                        footer: Some(
+                            "Dados da origem; abra o PaapeShopper para detalhes.".to_owned(),
+                        ),
                         url,
                         ..Card::default()
                     }
@@ -174,7 +177,11 @@ impl PaapeosApp {
     }
 
     async fn favorites(&self, principal: &Principal) -> ScreenAnswer {
-        let favorites = self.engine.list_favorites(principal).await.unwrap_or_default();
+        let favorites = self
+            .engine
+            .list_favorites(principal)
+            .await
+            .unwrap_or_default();
         let available = favorites.iter().filter(|view| view.card.is_some()).count();
         let mut blocks = vec![Block::Hero {
             eyebrow: "PaapeShopper".to_owned(),
@@ -199,7 +206,11 @@ impl PaapeosApp {
                 .map(|view| match &view.card {
                     Some(card) => Card {
                         title: card.title.clone(),
-                        eyebrow: Some(if card.stale { "dado desatualizado".to_owned() } else { "anúncio".to_owned() }),
+                        eyebrow: Some(if card.stale {
+                            "dado desatualizado".to_owned()
+                        } else {
+                            "anúncio".to_owned()
+                        }),
                         subtitle: Some(format!(
                             "{} · {}",
                             card.price
@@ -234,15 +245,28 @@ impl PaapeosApp {
     }
 
     async fn monitors(&self, principal: &Principal) -> ScreenAnswer {
-        let watches = self.engine.list_watches(principal).await.unwrap_or_default();
-        let active = watches.iter().filter(|w| w.state == WatchState::Active).count();
+        let watches = self
+            .engine
+            .list_watches(principal)
+            .await
+            .unwrap_or_default();
+        let active = watches
+            .iter()
+            .filter(|w| w.state == WatchState::Active)
+            .count();
         let mut blocks = vec![Block::Hero {
             eyebrow: "PaapeShopper".to_owned(),
             headline: format!("{} monitor(es), {} ativo(s).", watches.len(), active),
             health: Health::Up,
             facts: vec![
-                Fact { value: watches.len().to_string(), label: "monitores".to_owned() },
-                Fact { value: active.to_string(), label: "ativos".to_owned() },
+                Fact {
+                    value: watches.len().to_string(),
+                    label: "monitores".to_owned(),
+                },
+                Fact {
+                    value: active.to_string(),
+                    label: "ativos".to_owned(),
+                },
             ],
         }];
         if watches.is_empty() {
@@ -258,13 +282,27 @@ impl PaapeosApp {
                 .iter()
                 .map(|watch| {
                     vec![
-                        Cell::Text { text: rule_text(watch) },
-                        Cell::Text { text: target_text(watch) },
-                        Cell::Status {
-                            health: if watch.state == WatchState::Active { Health::Up } else { Health::Unknown },
-                            label: if watch.state == WatchState::Active { "ativo".to_owned() } else { "pausado".to_owned() },
+                        Cell::Text {
+                            text: rule_text(watch),
                         },
-                        Cell::Text { text: format!("próxima: {}", short_time(Some(watch.next_run_at))) },
+                        Cell::Text {
+                            text: target_text(watch),
+                        },
+                        Cell::Status {
+                            health: if watch.state == WatchState::Active {
+                                Health::Up
+                            } else {
+                                Health::Unknown
+                            },
+                            label: if watch.state == WatchState::Active {
+                                "ativo".to_owned()
+                            } else {
+                                "pausado".to_owned()
+                            },
+                        },
+                        Cell::Text {
+                            text: format!("próxima: {}", short_time(Some(watch.next_run_at))),
+                        },
                     ]
                 })
                 .collect();
@@ -285,12 +323,24 @@ impl PaapeosApp {
 
     async fn sources(&self) -> ScreenAnswer {
         let sources = self.engine.list_sources().await.unwrap_or_default();
-        let enabled = sources.iter().filter(|s| s.enabled).collect::<Vec<&SourceView>>();
+        let enabled = sources
+            .iter()
+            .filter(|s| s.enabled)
+            .collect::<Vec<&SourceView>>();
         let health = overall_health(&enabled);
         let mut facts = vec![
-            Fact { value: sources.len().to_string(), label: "fontes carregadas".to_owned() },
-            Fact { value: enabled.len().to_string(), label: "habilitadas".to_owned() },
-            Fact { value: enabled.iter().filter(|s| s.fixture).count().to_string(), label: "sintéticas (fixture)".to_owned() },
+            Fact {
+                value: sources.len().to_string(),
+                label: "fontes carregadas".to_owned(),
+            },
+            Fact {
+                value: enabled.len().to_string(),
+                label: "habilitadas".to_owned(),
+            },
+            Fact {
+                value: enabled.iter().filter(|s| s.fixture).count().to_string(),
+                label: "sintéticas (fixture)".to_owned(),
+            },
         ];
         facts.truncate(3);
         let rows = sources
@@ -318,7 +368,10 @@ impl PaapeosApp {
                             view.descriptor.name.clone()
                         },
                     },
-                    Cell::Status { health: state.0, label: state.1 },
+                    Cell::Status {
+                        health: state.0,
+                        label: state.1,
+                    },
                     Cell::Text { text: operations },
                 ]
             })
@@ -385,37 +438,69 @@ impl App for PaapeosApp {
         };
         match action {
             "favorite_add" => {
-                let Some(id) = request.text("listing_id").and_then(|raw| ListingId::parse(raw).ok()) else {
-                    return Ok(ActionAnswer::failed("Identificador de anúncio ausente ou inválido."));
+                let Some(id) = request
+                    .text("listing_id")
+                    .and_then(|raw| ListingId::parse(raw).ok())
+                else {
+                    return Ok(ActionAnswer::failed(
+                        "Identificador de anúncio ausente ou inválido.",
+                    ));
                 };
                 match self.engine.add_favorite(&principal, &id, None).await {
                     Ok(_) => Ok(ActionAnswer::succeeded("Anúncio adicionado aos favoritos.")),
-                    Err(error) => Ok(ActionAnswer::failed(format!("Não foi possível favoritar: {}", error.message()))),
+                    Err(error) => Ok(ActionAnswer::failed(format!(
+                        "Não foi possível favoritar: {}",
+                        error.message()
+                    ))),
                 }
             }
             "favorite_remove" => {
-                let Some(id) = request.text("listing_id").and_then(|raw| ListingId::parse(raw).ok()) else {
-                    return Ok(ActionAnswer::failed("Identificador de anúncio ausente ou inválido."));
+                let Some(id) = request
+                    .text("listing_id")
+                    .and_then(|raw| ListingId::parse(raw).ok())
+                else {
+                    return Ok(ActionAnswer::failed(
+                        "Identificador de anúncio ausente ou inválido.",
+                    ));
                 };
                 match self.engine.remove_favorite(&principal, &id).await {
                     Ok(true) => Ok(ActionAnswer::succeeded("Anúncio removido dos favoritos.")),
-                    Ok(false) => Ok(ActionAnswer::succeeded("O anúncio não estava nos favoritos.")),
-                    Err(error) => Ok(ActionAnswer::failed(format!("Não foi possível remover: {}", error.message()))),
+                    Ok(false) => Ok(ActionAnswer::succeeded(
+                        "O anúncio não estava nos favoritos.",
+                    )),
+                    Err(error) => Ok(ActionAnswer::failed(format!(
+                        "Não foi possível remover: {}",
+                        error.message()
+                    ))),
                 }
             }
             "watch_pause" | "watch_resume" => {
-                let Some(id) = request.text("watch_id").and_then(|raw| WatchId::parse(raw).ok()) else {
-                    return Ok(ActionAnswer::failed("Identificador de monitor ausente ou inválido."));
+                let Some(id) = request
+                    .text("watch_id")
+                    .and_then(|raw| WatchId::parse(raw).ok())
+                else {
+                    return Ok(ActionAnswer::failed(
+                        "Identificador de monitor ausente ou inválido.",
+                    ));
                 };
-                let state = if action == "watch_pause" { WatchState::Paused } else { WatchState::Active };
+                let state = if action == "watch_pause" {
+                    WatchState::Paused
+                } else {
+                    WatchState::Active
+                };
                 let patch = shopper_domain::watch::WatchPatch {
                     state: Some(state),
                     ..Default::default()
                 };
                 match self.engine.update_watch(&principal, &id, patch).await {
-                    Ok(_) if state == WatchState::Paused => Ok(ActionAnswer::succeeded("Monitor pausado.")),
+                    Ok(_) if state == WatchState::Paused => {
+                        Ok(ActionAnswer::succeeded("Monitor pausado."))
+                    }
                     Ok(_) => Ok(ActionAnswer::succeeded("Monitor retomado.")),
-                    Err(error) => Ok(ActionAnswer::failed(format!("Não foi possível alterar o monitor: {}", error.message()))),
+                    Err(error) => Ok(ActionAnswer::failed(format!(
+                        "Não foi possível alterar o monitor: {}",
+                        error.message()
+                    ))),
                 }
             }
             _ => Err(AppError::NotFound),
@@ -423,7 +508,10 @@ impl App for PaapeosApp {
     }
 
     async fn events(&self, caller: &Caller, after: &str) -> Result<EventsAnswer, AppError> {
-        let unchanged = EventsAnswer { events: Vec::new(), next: after.to_owned() };
+        let unchanged = EventsAnswer {
+            events: Vec::new(),
+            next: after.to_owned(),
+        };
         let Some(principal) = Self::principal(caller) else {
             return Ok(unchanged);
         };
@@ -435,7 +523,11 @@ impl App for PaapeosApp {
         if version_lt(version, (0, 17, 0)) {
             return Ok(unchanged);
         }
-        let alerts = self.engine.list_alerts(&principal, false, 500).await.unwrap_or_default();
+        let alerts = self
+            .engine
+            .list_alerts(&principal, false, 500)
+            .await
+            .unwrap_or_default();
         let mut rows: Vec<_> = alerts
             .into_iter()
             .filter(|alert| after.is_empty() || alert.occurrence.id.as_str() > after)
@@ -454,7 +546,10 @@ impl App for PaapeosApp {
                         .map(|m| m.format_localized("pt-BR"))
                         .unwrap_or_else(|| "preço não informado".to_owned()),
                 ),
-                None => ("anúncio indisponível".to_owned(), "preço não informado".to_owned()),
+                None => (
+                    "anúncio indisponível".to_owned(),
+                    "preço não informado".to_owned(),
+                ),
             };
             let text = truncate_chars(&format!("Alerta: {title} — {price}"), 480);
             let mut event = AppEvent::new("alert_created", occurrence.id.as_str(), text);
@@ -465,16 +560,29 @@ impl App for PaapeosApp {
         Ok(EventsAnswer { events, next })
     }
 
-    async fn search(&self, caller: &Caller, query: &str, limit: u32) -> Result<SearchAnswer, AppError> {
+    async fn search(
+        &self,
+        caller: &Caller,
+        query: &str,
+        limit: u32,
+    ) -> Result<SearchAnswer, AppError> {
         let Some(principal) = Self::principal(caller) else {
-            return Ok(SearchAnswer { results: Vec::new() });
+            return Ok(SearchAnswer {
+                results: Vec::new(),
+            });
         };
         let needle = shopper_domain::normalize::matching_key(query);
         if needle.chars().count() < 2 {
-            return Ok(SearchAnswer { results: Vec::new() });
+            return Ok(SearchAnswer {
+                results: Vec::new(),
+            });
         }
         let max = limit.clamp(1, 10) as usize;
-        let favorites = self.engine.list_favorites(&principal).await.unwrap_or_default();
+        let favorites = self
+            .engine
+            .list_favorites(&principal)
+            .await
+            .unwrap_or_default();
         let mut results = Vec::new();
         for view in favorites {
             let Some(card) = view.card else { continue };
@@ -551,7 +659,9 @@ fn condition_pt(condition: shopper_domain::Condition) -> &'static str {
 
 fn rule_text(watch: &Watch) -> String {
     match &watch.rule {
-        WatchRule::PriceBelow { target, .. } => format!("preço abaixo de {}", target.format_localized("pt-BR")),
+        WatchRule::PriceBelow { target, .. } => {
+            format!("preço abaixo de {}", target.format_localized("pt-BR"))
+        }
         WatchRule::BackInStock => "voltar ao estoque".to_owned(),
         WatchRule::AvailabilityChanged => "mudança de disponibilidade".to_owned(),
         WatchRule::NewResults { .. } => "novos resultados".to_owned(),
@@ -593,7 +703,12 @@ fn truncate_chars(text: &str, max: usize) -> String {
 }
 
 fn version_lt(version: &str, minimum: (u32, u32, u32)) -> bool {
-    let core = version.trim().trim_start_matches('v').split(['-', '+']).next().unwrap_or("");
+    let core = version
+        .trim()
+        .trim_start_matches('v')
+        .split(['-', '+'])
+        .next()
+        .unwrap_or("");
     let mut parts = core.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
     let parsed = (
         parts.next().unwrap_or(0),

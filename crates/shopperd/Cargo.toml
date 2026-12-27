@@ -1,0 +1,38 @@
+[package]
+name = "shopperd"
+description = "paapeshopperd: the PaapeShopper daemon, CLI, composition and worker loop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "paapeshopperd"
+path = "src/main.rs"
+
+[dependencies]
+shopper-domain = { path = "../shopper-domain" }
+shopper-engine = { path = "../shopper-engine" }
+shopper-sources = { path = "../shopper-sources" }
+shopper-extract = { path = "../shopper-extract" }
+shopper-store = { path = "../shopper-store" }
+shopper-api = { path = "../shopper-api" }
+shopper-mcp = { path = "../shopper-mcp" }
+shopper-web = { path = "../shopper-web" }
+shopper-paapeos = { path = "../shopper-paapeos" }
+paapeos-app-sdk = { git = "https://github.com/Mpaape/paapeos", tag = "v0.18.1" }
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+tower = { version = "0.5", features = ["util"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "net", "sync"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }

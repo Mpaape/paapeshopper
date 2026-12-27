@@ -57,7 +57,11 @@ async fn authenticate(engine: &Arc<Engine>, headers: &HeaderMap) -> Result<Princ
     let Some(token) = token else {
         let mut response = http_response(
             StatusCode::UNAUTHORIZED,
-            Some(rpc_error(Value::Null, -32001, "a valid bearer token is required")),
+            Some(rpc_error(
+                Value::Null,
+                -32001,
+                "a valid bearer token is required",
+            )),
         );
         response.headers_mut().insert(
             axum::http::header::WWW_AUTHENTICATE,
@@ -90,14 +94,11 @@ async fn authenticate(engine: &Arc<Engine>, headers: &HeaderMap) -> Result<Princ
 fn origin_allowed(headers: &HeaderMap) -> bool {
     match headers.get(axum::http::header::ORIGIN) {
         None => true,
-        Some(value) => value
-            .to_str()
-            .ok()
-            .is_some_and(|origin| {
-                let origin = origin.to_ascii_lowercase();
-                // Same-origin pages served by this daemon on loopback.
-                origin.starts_with("http://127.0.0.1") || origin.starts_with("http://localhost")
-            }),
+        Some(value) => value.to_str().ok().is_some_and(|origin| {
+            let origin = origin.to_ascii_lowercase();
+            // Same-origin pages served by this daemon on loopback.
+            origin.starts_with("http://127.0.0.1") || origin.starts_with("http://localhost")
+        }),
     }
 }
 
@@ -129,7 +130,11 @@ pub async fn handle_post(
         if batch.is_empty() {
             return http_response(
                 StatusCode::BAD_REQUEST,
-                Some(rpc_error(Value::Null, -32600, "invalid request: empty batch")),
+                Some(rpc_error(
+                    Value::Null,
+                    -32600,
+                    "invalid request: empty batch",
+                )),
             );
         }
         let mut responses = Vec::new();
@@ -186,7 +191,10 @@ async fn dispatch(engine: &Arc<Engine>, principal: &Principal, message: &Value) 
         "tools/list" => rpc_result(id, json!({ "tools": tools::tool_specs_json() })),
         "tools/call" => {
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-            let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let arguments = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             match tools::call_tool(engine, principal, name, arguments).await {
                 Ok(result) => rpc_result(id, result),
                 Err(tools::ToolError::UnknownTool(name)) => {

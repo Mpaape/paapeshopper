@@ -186,7 +186,10 @@ mod tests {
             FilterVerdict::Excluded(exclusion::UNKNOWN_PRICE)
         );
         // Without a price filter the unknown price is perfectly eligible.
-        assert_eq!(evaluate_local_filters(&c, &SearchFilters::default()), FilterVerdict::Eligible);
+        assert_eq!(
+            evaluate_local_filters(&c, &SearchFilters::default()),
+            FilterVerdict::Eligible
+        );
     }
 
     #[test]
@@ -197,7 +200,10 @@ mod tests {
             max_price: Some(brl(20_000)),
             ..Default::default()
         };
-        assert_eq!(evaluate_local_filters(&c, &filters), FilterVerdict::Eligible);
+        assert_eq!(
+            evaluate_local_filters(&c, &filters),
+            FilterVerdict::Eligible
+        );
 
         let mut bid = card();
         bid.price_kind = PriceKind::Bid;
@@ -252,7 +258,10 @@ mod tests {
             FilterVerdict::Excluded(exclusion::UNCONFIRMED_CATEGORY)
         );
         c.category = Some("Games".into());
-        assert_eq!(evaluate_local_filters(&c, &filters), FilterVerdict::Eligible);
+        assert_eq!(
+            evaluate_local_filters(&c, &filters),
+            FilterVerdict::Eligible
+        );
     }
 
     #[test]
@@ -320,7 +329,10 @@ mod tests {
             sellers: vec!["loja exemplo".into()],
             ..Default::default()
         };
-        assert_eq!(evaluate_local_filters(&c, &filters), FilterVerdict::Eligible);
+        assert_eq!(
+            evaluate_local_filters(&c, &filters),
+            FilterVerdict::Eligible
+        );
         let other = SearchFilters {
             sellers: vec!["outra loja".into()],
             ..Default::default()

@@ -82,10 +82,7 @@ impl ErrorCode {
     pub fn requires_intervention(self) -> bool {
         matches!(
             self,
-            Self::AuthRequired
-                | Self::AuthExpired
-                | Self::ChallengeRequired
-                | Self::PolicyBlocked
+            Self::AuthRequired | Self::AuthExpired | Self::ChallengeRequired | Self::PolicyBlocked
         )
     }
 

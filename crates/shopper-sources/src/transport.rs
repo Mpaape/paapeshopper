@@ -242,8 +242,14 @@ const CHALLENGE_MARKERS: [&str; 6] = [
 ];
 
 fn looks_like_challenge(body: &str) -> bool {
-    let sample: String = body.chars().take(4096).collect::<String>().to_ascii_lowercase();
-    CHALLENGE_MARKERS.iter().any(|marker| sample.contains(marker))
+    let sample: String = body
+        .chars()
+        .take(4096)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    CHALLENGE_MARKERS
+        .iter()
+        .any(|marker| sample.contains(marker))
 }
 
 fn retry_after_seconds(headers: &reqwest::header::HeaderMap) -> Option<u64> {
@@ -303,14 +309,8 @@ fn classify_status(
                 None => error,
             }
         }
-        408 | 504 => SourceError::new(
-            ErrorCode::UpstreamTimeout,
-            "the origin timed out",
-        ),
-        500..=599 => SourceError::new(
-            ErrorCode::UpstreamUnavailable,
-            "the origin is unavailable",
-        ),
+        408 | 504 => SourceError::new(ErrorCode::UpstreamTimeout, "the origin timed out"),
+        500..=599 => SourceError::new(ErrorCode::UpstreamUnavailable, "the origin is unavailable"),
         _ => SourceError::new(
             ErrorCode::InvalidPayload,
             format!("the origin answered with unexpected status {status}"),
@@ -323,7 +323,12 @@ fn allowed_content_type(content_type: Option<&str>) -> bool {
     let Some(value) = content_type else {
         return true;
     };
-    let mime = value.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    let mime = value
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
     mime == "text/html"
         || mime == "application/xhtml+xml"
         || mime == "application/json"
@@ -343,7 +348,10 @@ impl Fetcher for HttpFetcher {
             let send = self
                 .client
                 .get(current.as_str())
-                .header(reqwest::header::ACCEPT, "text/html,application/json;q=0.9,*/*;q=0.1")
+                .header(
+                    reqwest::header::ACCEPT,
+                    "text/html,application/json;q=0.9,*/*;q=0.1",
+                )
                 .send();
             let response = match tokio::time::timeout(timeout, send).await {
                 Err(_) => {
@@ -389,7 +397,10 @@ impl Fetcher for HttpFetcher {
                     ));
                 }
                 let next = current.join(location).map_err(|_| {
-                    SourceError::new(ErrorCode::PolicyBlocked, "redirect target is not a valid URL")
+                    SourceError::new(
+                        ErrorCode::PolicyBlocked,
+                        "redirect target is not a valid URL",
+                    )
                 })?;
                 current = next;
                 continue;
@@ -476,14 +487,20 @@ mod tests {
             "224.0.0.1",
             "255.255.255.255",
         ] {
-            assert!(is_forbidden_ip(ip.parse().unwrap()), "{ip} must be forbidden");
+            assert!(
+                is_forbidden_ip(ip.parse().unwrap()),
+                "{ip} must be forbidden"
+            );
         }
         for ip in ["8.8.8.8", "1.1.1.1", "93.184.216.34", "198.19.0.1"] {
             // 198.19.x is outside 198.18/15 only partially; skip the boundary case
             if ip == "198.19.0.1" {
                 continue;
             }
-            assert!(!is_forbidden_ip(ip.parse().unwrap()), "{ip} should be public");
+            assert!(
+                !is_forbidden_ip(ip.parse().unwrap()),
+                "{ip} should be public"
+            );
         }
     }
 
@@ -501,7 +518,10 @@ mod tests {
             "::ffff:10.0.0.1",
             "64:ff9b::7f00:1",
         ] {
-            assert!(is_forbidden_ip(ip.parse().unwrap()), "{ip} must be forbidden");
+            assert!(
+                is_forbidden_ip(ip.parse().unwrap()),
+                "{ip} must be forbidden"
+            );
         }
         assert!(!is_forbidden_ip("2606:4700:4700::1111".parse().unwrap()));
     }
@@ -549,13 +569,20 @@ mod tests {
             ErrorCode::AuthRequired
         );
         assert_eq!(
-            classify_status(403, &headers, "forbidden", false).unwrap_err().code,
+            classify_status(403, &headers, "forbidden", false)
+                .unwrap_err()
+                .code,
             ErrorCode::PolicyBlocked
         );
         assert_eq!(
-            classify_status(403, &headers, "<title>Just a moment...</title> hcaptcha", false)
-                .unwrap_err()
-                .code,
+            classify_status(
+                403,
+                &headers,
+                "<title>Just a moment...</title> hcaptcha",
+                false
+            )
+            .unwrap_err()
+            .code,
             ErrorCode::ChallengeRequired
         );
         assert_eq!(
@@ -572,7 +599,9 @@ mod tests {
         assert_eq!(limited.retry_after_seconds, Some(120));
         assert!(limited.is_transient());
         assert_eq!(
-            classify_status(503, &headers, "down", false).unwrap_err().code,
+            classify_status(503, &headers, "down", false)
+                .unwrap_err()
+                .code,
             ErrorCode::UpstreamUnavailable
         );
         assert_eq!(

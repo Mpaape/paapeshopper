@@ -106,18 +106,29 @@ mod tests {
         let secret = b"0123456789abcdef0123456789abcdef";
         let (ana, search) = ids();
         let cursor = encode_cursor(secret, &ana, &search, 25, 1_000);
-        assert_eq!(decode_cursor(secret, &cursor, &ana, &search, 999).unwrap(), 25);
+        assert_eq!(
+            decode_cursor(secret, &cursor, &ana, &search, 999).unwrap(),
+            25
+        );
 
         // Tampered payload or signature is refused.
         let mut tampered = cursor.clone();
         tampered.push('x');
         assert!(decode_cursor(secret, &tampered, &ana, &search, 999).is_err());
         let parts: Vec<&str> = cursor.split('.').collect();
-        let forged_body = URL_SAFE_NO_PAD.encode(br#"{"p":"ana","s":"srch_01j0000000000000000000000a","o":999,"e":9999}"#);
+        let forged_body = URL_SAFE_NO_PAD
+            .encode(br#"{"p":"ana","s":"srch_01j0000000000000000000000a","o":999,"e":9999}"#);
         let forged = format!("{forged_body}.{}", parts[1]);
         assert!(decode_cursor(secret, &forged, &ana, &search, 999).is_err());
         // Another secret is refused.
-        assert!(decode_cursor(b"another-secret-key-0123456789abcd", &cursor, &ana, &search, 999).is_err());
+        assert!(decode_cursor(
+            b"another-secret-key-0123456789abcd",
+            &cursor,
+            &ana,
+            &search,
+            999
+        )
+        .is_err());
         // Expired cursor is refused.
         assert!(decode_cursor(secret, &cursor, &ana, &search, 1_001).is_err());
         // Cursor of another person or another search is refused.

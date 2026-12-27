@@ -137,6 +137,9 @@ mod tests {
             token_id: None,
         };
         assert!(p.require(Scope::FavoritesRead).is_ok());
-        assert_eq!(p.require(Scope::FavoritesWrite), Err(DomainError::Forbidden));
+        assert_eq!(
+            p.require(Scope::FavoritesWrite),
+            Err(DomainError::Forbidden)
+        );
     }
 }

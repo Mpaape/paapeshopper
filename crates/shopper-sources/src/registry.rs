@@ -65,19 +65,27 @@ impl Registry {
         let entries = fs::read_dir(dir).map_err(|e| {
             SourceError::new(
                 ErrorCode::InvalidManifest,
-                format!("source directory '{}' could not be read: {e}", dir.display()),
+                format!(
+                    "source directory '{}' could not be read: {e}",
+                    dir.display()
+                ),
             )
         })?;
         for entry in entries {
             let path = entry
                 .map_err(|e| {
-                    SourceError::new(ErrorCode::InvalidManifest, format!("directory entry error: {e}"))
+                    SourceError::new(
+                        ErrorCode::InvalidManifest,
+                        format!("directory entry error: {e}"),
+                    )
                 })?
                 .path();
             let is_manifest = path
                 .extension()
                 .and_then(|ext| ext.to_str())
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("yaml") || ext.eq_ignore_ascii_case("yml"));
+                .is_some_and(|ext| {
+                    ext.eq_ignore_ascii_case("yaml") || ext.eq_ignore_ascii_case("yml")
+                });
             if path.is_file() && is_manifest {
                 files.push(path);
             }
@@ -97,12 +105,13 @@ impl Registry {
                     format!("manifest '{}' is invalid: {e}", path.display()),
                 )
             })?;
-            self.insert(compiled, fetcher.clone(), fixture).map_err(|e| {
-                SourceError::new(
-                    ErrorCode::InvalidManifest,
-                    format!("manifest '{}': {}", path.display(), e.message),
-                )
-            })?;
+            self.insert(compiled, fetcher.clone(), fixture)
+                .map_err(|e| {
+                    SourceError::new(
+                        ErrorCode::InvalidManifest,
+                        format!("manifest '{}': {}", path.display(), e.message),
+                    )
+                })?;
             count += 1;
         }
         Ok(count)
@@ -126,7 +135,9 @@ impl SourceRegistry for Registry {
     }
 
     fn descriptor(&self, id: &SourceId) -> Option<SourceDescriptor> {
-        self.entries.get(id).map(|entry| entry.adapter.descriptor().clone())
+        self.entries
+            .get(id)
+            .map(|entry| entry.adapter.descriptor().clone())
     }
 
     fn adapter(&self, id: &SourceId) -> Option<Arc<dyn SourceAdapter>> {
@@ -167,7 +178,10 @@ mod tests {
         let registry = registry();
         let id = SourceId::parse("loja-exemplo").unwrap();
         assert!(registry.is_fixture(&id));
-        assert_eq!(SourceRegistry::descriptor(&registry, &id).unwrap().name, "Loja Exemplo");
+        assert_eq!(
+            SourceRegistry::descriptor(&registry, &id).unwrap().name,
+            "Loja Exemplo"
+        );
         let adapter = registry.adapter(&id).unwrap();
         let now = datetime!(2026-12-27 15:00 UTC);
         let ctx = ReadContext::public(now, "test");
@@ -178,7 +192,13 @@ mod tests {
                     text: "snes".into(),
                     page: 1,
                     min_price: None,
-                    max_price: Some(shopper_domain::Money::new(shopper_domain::Currency::parse("BRL").unwrap(), 25_000).unwrap()),
+                    max_price: Some(
+                        shopper_domain::Money::new(
+                            shopper_domain::Currency::parse("BRL").unwrap(),
+                            25_000,
+                        )
+                        .unwrap(),
+                    ),
                     condition: Some(shopper_domain::Condition::Used),
                     category: None,
                     location: None,
@@ -190,7 +210,10 @@ mod tests {
             .unwrap();
         assert!(!page.listings.is_empty());
         assert_eq!(page.extractor_version, "loja-exemplo@0.1.0");
-        let detail = adapter.get_listing(&ctx, &page.listings[0].native_id).await.unwrap();
+        let detail = adapter
+            .get_listing(&ctx, &page.listings[0].native_id)
+            .await
+            .unwrap();
         assert_eq!(detail.native_id, page.listings[0].native_id);
         let resolved = adapter
             .resolve_url(&ctx, &page.listings[0].url)
@@ -227,12 +250,20 @@ operations:
       url: { css: "a", attr: href, transform: absolute_url }
 "#;
         let compiled = load_manifest_str(manifest).unwrap();
-        assert!(!compiled.descriptor.operation_is_executable(OperationName::Search));
+        assert!(!compiled
+            .descriptor
+            .operation_is_executable(OperationName::Search));
         let fetcher = crate::fixture::shared(&fixtures_root()).unwrap();
         let mut registry = Registry::new();
         registry.insert(compiled, fetcher, false).unwrap();
         let id = SourceId::parse("origem-bloqueada").unwrap();
-        assert_eq!(SourceRegistry::descriptor(&registry, &id).unwrap().policy.access_basis, shopper_domain::source::AccessBasis::Disallowed);
+        assert_eq!(
+            SourceRegistry::descriptor(&registry, &id)
+                .unwrap()
+                .policy
+                .access_basis,
+            shopper_domain::source::AccessBasis::Disallowed
+        );
         let adapter = registry.adapter(&id).unwrap();
         let ctx = ReadContext::public(datetime!(2026-12-27 15:00 UTC), "test");
         let err = adapter
@@ -258,8 +289,13 @@ operations:
 
         // Duplicate ids are refused.
         let dup = load_manifest_str(manifest).unwrap();
-        let err = Registry::insert(&mut registry, dup, crate::fixture::shared(&fixtures_root()).unwrap(), false)
-            .unwrap_err();
+        let err = Registry::insert(
+            &mut registry,
+            dup,
+            crate::fixture::shared(&fixtures_root()).unwrap(),
+            false,
+        )
+        .unwrap_err();
         assert_eq!(err.code, ErrorCode::InvalidManifest);
     }
 }

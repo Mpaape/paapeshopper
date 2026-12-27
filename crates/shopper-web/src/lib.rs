@@ -17,7 +17,7 @@ use maud::Html as Page;
 use serde::Deserialize;
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::search::{SearchFilters, SearchRequest, SearchState, SortOrder};
-use shopper_domain::watch::{NewWatch, WatchKind, WatchRule, WatchPatch, WatchState};
+use shopper_domain::watch::{NewWatch, WatchKind, WatchPatch, WatchRule, WatchState};
 use shopper_domain::{
     parse_localized, CollectionId, Condition, Currency, ListingId, OccurrenceId, SavedSearchId,
     SourceId, WatchId,
@@ -30,7 +30,13 @@ const SESSION_COOKIE: &str = "shopper_session";
 const APP_JS: &str = include_str!("../static/app.js");
 const APP_CSS: &str = include_str!("../static/style.css");
 
+/// The web routes with their HTML 404 fallback (standalone use and tests).
 pub fn router() -> Router<EngineState> {
+    routes().fallback(not_found)
+}
+
+/// The web routes without a fallback, for merging into the daemon.
+pub fn routes() -> Router<EngineState> {
     Router::new()
         .route("/", get(explore))
         .route("/login", get(login_page).post(login_submit))
@@ -55,7 +61,6 @@ pub fn router() -> Router<EngineState> {
         .route("/accounts", get(accounts_page))
         .route("/ui/accounts/{id}/revoke", post(ui_account_revoke))
         .route("/admin", get(admin_page))
-        .fallback(not_found)
         .layer(axum::middleware::map_response(security_headers))
 }
 
@@ -69,7 +74,10 @@ async fn security_headers(mut response: Response) -> Response {
             "default-src 'self'; img-src 'self' https: http: data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
         ),
     );
-    headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    headers.insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
     headers.insert("referrer-policy", HeaderValue::from_static("no-referrer"));
     headers.insert("x-frame-options", HeaderValue::from_static("DENY"));
     response
@@ -89,7 +97,9 @@ fn redirect(to: &str) -> Response {
 
 fn html_response(status: StatusCode, markup: Page) -> Response {
     let mut response = (status, Html(markup.into_string())).into_response();
-    response.headers_mut().insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+        .headers_mut()
+        .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
 }
 
@@ -210,7 +220,10 @@ fn principal_can(principal: &Principal, scope: Scope) -> bool {
 
 async fn static_js() -> Response {
     (
-        [(CONTENT_TYPE, "application/javascript; charset=utf-8"), (CACHE_CONTROL, "no-cache")],
+        [
+            (CONTENT_TYPE, "application/javascript; charset=utf-8"),
+            (CACHE_CONTROL, "no-cache"),
+        ],
         APP_JS,
     )
         .into_response()
@@ -218,7 +231,10 @@ async fn static_js() -> Response {
 
 async fn static_css() -> Response {
     (
-        [(CONTENT_TYPE, "text/css; charset=utf-8"), (CACHE_CONTROL, "no-cache")],
+        [
+            (CONTENT_TYPE, "text/css; charset=utf-8"),
+            (CACHE_CONTROL, "no-cache"),
+        ],
         APP_CSS,
     )
         .into_response()
@@ -237,7 +253,9 @@ async fn login_submit(State(engine): State<EngineState>, body: Bytes) -> Respons
     match engine.authenticate(token).await {
         Ok(Some(_)) => {
             let mut response = redirect("/");
-            let cookie = format!("{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000");
+            let cookie = format!(
+                "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000"
+            );
             if let Ok(value) = HeaderValue::from_str(&cookie) {
                 response.headers_mut().insert(SET_COOKIE, value);
             }
@@ -268,9 +286,15 @@ async fn explore(State(engine): State<EngineState>, headers: HeaderMap) -> Respo
         return redirect("/login");
     };
     let sources = engine.list_sources().await.unwrap_or_default();
-    let history = engine.list_history(&principal, 10).await.unwrap_or_default();
+    let history = engine
+        .list_history(&principal, 10)
+        .await
+        .unwrap_or_default();
     let csrf = csrf_for(&token);
-    html_response(StatusCode::OK, pages::explore(&principal, &csrf, &sources, &history, None))
+    html_response(
+        StatusCode::OK,
+        pages::explore(&principal, &csrf, &sources, &history, None),
+    )
 }
 
 async fn ui_search(State(engine): State<EngineState>, headers: HeaderMap, body: Bytes) -> Response {
@@ -283,7 +307,13 @@ async fn ui_search(State(engine): State<EngineState>, headers: HeaderMap, body: 
         let history = Vec::new();
         html_response(
             StatusCode::BAD_REQUEST,
-            pages::explore(&principal, &csrf_for(&token), &sources, &history, Some(message)),
+            pages::explore(
+                &principal,
+                &csrf_for(&token),
+                &sources,
+                &history,
+                Some(message),
+            ),
         )
     };
     if !verify_csrf(&headers, &token, &form) {
@@ -349,14 +379,21 @@ async fn search_page(
         Err(error) if error.code() == shopper_domain::ErrorCode::InvalidCursor => {
             return html_response(
                 StatusCode::BAD_REQUEST,
-                pages::message_page(&principal, &csrf_for(&token), "Cursor inválido ou expirado. Volte à exploração."),
+                pages::message_page(
+                    &principal,
+                    &csrf_for(&token),
+                    "Cursor inválido ou expirado. Volte à exploração.",
+                ),
             )
         }
         Err(_) => return not_found_page("Busca não encontrada."),
     };
     let names = source_names(&engine).await;
     let csrf = csrf_for(&token);
-    html_response(StatusCode::OK, pages::search(&principal, &csrf, &page, &names, &search_id))
+    html_response(
+        StatusCode::OK,
+        pages::search(&principal, &csrf, &page, &names, &search_id),
+    )
 }
 
 async fn search_fragment(
@@ -412,19 +449,33 @@ async fn listing_page(
         Ok(detail) => detail,
         Err(_) => return not_found_page("Anúncio não encontrado."),
     };
-    let prices = engine.listing_prices(&principal, &listing_id).await.unwrap_or_default();
+    let prices = engine
+        .listing_prices(&principal, &listing_id)
+        .await
+        .unwrap_or_default();
     let favorite = engine
         .list_favorites(&principal)
         .await
         .unwrap_or_default()
         .into_iter()
         .any(|view| view.favorite.listing_id == listing_id);
-    let collections = engine.list_collections(&principal).await.unwrap_or_default();
+    let collections = engine
+        .list_collections(&principal)
+        .await
+        .unwrap_or_default();
     let names = source_names(&engine).await;
     let csrf = csrf_for(&token);
     html_response(
         StatusCode::OK,
-        pages::listing(&principal, &csrf, &detail, &prices, favorite, &collections, &names),
+        pages::listing(
+            &principal,
+            &csrf,
+            &detail,
+            &prices,
+            favorite,
+            &collections,
+            &names,
+        ),
     )
 }
 
@@ -457,7 +508,10 @@ async fn favorites_page(State(engine): State<EngineState>, headers: HeaderMap) -
         return redirect("/login");
     };
     let favorites = engine.list_favorites(&principal).await.unwrap_or_default();
-    let collections = engine.list_collections(&principal).await.unwrap_or_default();
+    let collections = engine
+        .list_collections(&principal)
+        .await
+        .unwrap_or_default();
     let csrf = csrf_for(&token);
     let names = source_names(&engine).await;
     html_response(
@@ -466,7 +520,11 @@ async fn favorites_page(State(engine): State<EngineState>, headers: HeaderMap) -
     )
 }
 
-async fn ui_favorites(State(engine): State<EngineState>, headers: HeaderMap, body: Bytes) -> Response {
+async fn ui_favorites(
+    State(engine): State<EngineState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     let Some((principal, token)) = session(&engine, &headers).await else {
         return redirect("/login");
     };
@@ -479,20 +537,33 @@ async fn ui_favorites(State(engine): State<EngineState>, headers: HeaderMap, bod
         return not_found_page("Anúncio não encontrado.");
     };
     let back = form.get("back").unwrap_or("/favorites").to_owned();
-    let back = if back.starts_with('/') && !back.starts_with("//") { back } else { "/favorites".to_owned() };
+    let back = if back.starts_with('/') && !back.starts_with("//") {
+        back
+    } else {
+        "/favorites".to_owned()
+    };
     let _ = principal_can(&principal, Scope::FavoritesWrite);
     match action {
         "remove" => {
             let _ = engine.remove_favorite(&principal, &listing_id).await;
         }
         _ => {
-            let note = form.get("note").map(str::to_owned).filter(|n| !n.trim().is_empty());
+            let note = form
+                .get("note")
+                .map(str::to_owned)
+                .filter(|n| !n.trim().is_empty());
             let collection = form
                 .get("collection_id")
                 .and_then(|c| CollectionId::parse(c).ok());
-            if engine.add_favorite(&principal, &listing_id, note).await.is_ok() {
+            if engine
+                .add_favorite(&principal, &listing_id, note)
+                .await
+                .is_ok()
+            {
                 if let Some(collection_id) = collection {
-                    let _ = engine.add_collection_item(&principal, &collection_id, &listing_id).await;
+                    let _ = engine
+                        .add_collection_item(&principal, &collection_id, &listing_id)
+                        .await;
                 }
             }
         }
@@ -500,7 +571,11 @@ async fn ui_favorites(State(engine): State<EngineState>, headers: HeaderMap, bod
     redirect(&back)
 }
 
-async fn ui_collections(State(engine): State<EngineState>, headers: HeaderMap, body: Bytes) -> Response {
+async fn ui_collections(
+    State(engine): State<EngineState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     let Some((principal, token)) = session(&engine, &headers).await else {
         return redirect("/login");
     };
@@ -552,10 +627,17 @@ async fn monitors_page(State(engine): State<EngineState>, headers: HeaderMap) ->
         }
     }
     let csrf = csrf_for(&token);
-    html_response(StatusCode::OK, pages::monitors(&principal, &csrf, &watches, &titles))
+    html_response(
+        StatusCode::OK,
+        pages::monitors(&principal, &csrf, &watches, &titles),
+    )
 }
 
-async fn ui_create_watch(State(engine): State<EngineState>, headers: HeaderMap, body: Bytes) -> Response {
+async fn ui_create_watch(
+    State(engine): State<EngineState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     let Some((principal, token)) = session(&engine, &headers).await else {
         return redirect("/login");
     };
@@ -570,7 +652,9 @@ async fn ui_create_watch(State(engine): State<EngineState>, headers: HeaderMap, 
             .into_iter()
             .filter_map(|s| SourceId::parse(s).ok())
             .collect();
-        let max_price = parse_brl(form.get("max_price").unwrap_or("")).ok().flatten();
+        let max_price = parse_brl(form.get("max_price").unwrap_or(""))
+            .ok()
+            .flatten();
         let query = SearchRequest {
             query: form.get("query").unwrap_or("").trim().to_owned(),
             sources,
@@ -634,12 +718,26 @@ async fn ui_watch_action(
     match form.get("action").unwrap_or("") {
         "pause" => {
             let _ = engine
-                .update_watch(&principal, &watch_id, WatchPatch { state: Some(WatchState::Paused), ..Default::default() })
+                .update_watch(
+                    &principal,
+                    &watch_id,
+                    WatchPatch {
+                        state: Some(WatchState::Paused),
+                        ..Default::default()
+                    },
+                )
                 .await;
         }
         "resume" => {
             let _ = engine
-                .update_watch(&principal, &watch_id, WatchPatch { state: Some(WatchState::Active), ..Default::default() })
+                .update_watch(
+                    &principal,
+                    &watch_id,
+                    WatchPatch {
+                        state: Some(WatchState::Active),
+                        ..Default::default()
+                    },
+                )
                 .await;
         }
         "run" => {
@@ -662,7 +760,10 @@ async fn alerts_page(
         return redirect("/login");
     };
     let unread_only = query.unread.as_deref() == Some("1");
-    let alerts = engine.list_alerts(&principal, unread_only, 100).await.unwrap_or_default();
+    let alerts = engine
+        .list_alerts(&principal, unread_only, 100)
+        .await
+        .unwrap_or_default();
     let unread = engine.unread_alert_count(&principal).await.unwrap_or(0);
     let names = source_names(&engine).await;
     let csrf = csrf_for(&token);
@@ -701,7 +802,8 @@ async fn sources_page(State(engine): State<EngineState>, headers: HeaderMap) -> 
     };
     let sources = engine.list_sources().await.unwrap_or_default();
     let catalog: serde_json::Value =
-        serde_json::from_str(include_str!("../../../catalog/candidates.json")).unwrap_or(serde_json::Value::Null);
+        serde_json::from_str(include_str!("../../../catalog/candidates.json"))
+            .unwrap_or(serde_json::Value::Null);
     let csrf = csrf_for(&token);
     html_response(
         StatusCode::OK,
@@ -725,10 +827,14 @@ async fn ui_source_action(
     if let Ok(source_id) = SourceId::parse(&id) {
         match form.get("action").unwrap_or("") {
             "enable" => {
-                let _ = engine.set_source_enabled(&principal, &source_id, true).await;
+                let _ = engine
+                    .set_source_enabled(&principal, &source_id, true)
+                    .await;
             }
             "disable" => {
-                let _ = engine.set_source_enabled(&principal, &source_id, false).await;
+                let _ = engine
+                    .set_source_enabled(&principal, &source_id, false)
+                    .await;
             }
             "probe" => {
                 let _ = engine.probe_source(&principal, &source_id).await;
@@ -749,7 +855,10 @@ async fn accounts_page(State(engine): State<EngineState>, headers: HeaderMap) ->
         Vec::new()
     };
     let csrf = csrf_for(&token);
-    html_response(StatusCode::OK, pages::accounts(&principal, &csrf, &accounts))
+    html_response(
+        StatusCode::OK,
+        pages::accounts(&principal, &csrf, &accounts),
+    )
 }
 
 async fn ui_account_revoke(
@@ -782,14 +891,18 @@ async fn admin_page(State(engine): State<EngineState>, headers: HeaderMap) -> Re
     };
     let sources = engine.list_sources().await.unwrap_or_default();
     let csrf = csrf_for(&token);
-    html_response(StatusCode::OK, pages::admin(&principal, &csrf, &audit, &sources))
+    html_response(
+        StatusCode::OK,
+        pages::admin(&principal, &csrf, &audit, &sources),
+    )
 }
 
 // ---------------------------------------------------------------------------
 // Error pages
 // ---------------------------------------------------------------------------
 
-async fn not_found() -> Response {
+/// Rendered 404 page, also used by the daemon's global fallback.
+pub async fn not_found() -> Response {
     not_found_page("Página não encontrada.")
 }
 
@@ -803,7 +916,11 @@ fn not_found_page(message: &str) -> Response {
 fn forbidden_page(principal: &Principal, token: &str) -> Response {
     html_response(
         StatusCode::FORBIDDEN,
-        pages::message_page(principal, &csrf_for(token), "Ação recusada: sessão expirada ou formulário inválido."),
+        pages::message_page(
+            principal,
+            &csrf_for(token),
+            "Ação recusada: sessão expirada ou formulário inválido.",
+        ),
     )
 }
 

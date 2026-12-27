@@ -46,8 +46,12 @@ impl Condition {
             "novo" | "new" | "lacrado" | "na caixa" => Self::New,
             "usado" | "used" | "seminovo" | "semi novo" | "segunda mao" => Self::Used,
             "recondicionado" | "refurbished" | "revisado" | "restaurado" => Self::Refurbished,
-            "para pecas" | "para retirada de pecas" | "defeito" | "defeituoso"
-            | "for parts" | "for parts or not working" => Self::ForParts,
+            "para pecas"
+            | "para retirada de pecas"
+            | "defeito"
+            | "defeituoso"
+            | "for parts"
+            | "for parts or not working" => Self::ForParts,
             _ => Self::Unknown,
         }
     }
@@ -104,8 +108,9 @@ impl Availability {
         let key = crate::normalize::matching_key(raw);
         match key.as_str() {
             "disponivel" | "em estoque" | "available" | "in stock" => Self::Available,
-            "indisponivel" | "sem estoque" | "esgotado" | "out of stock"
-            | "out_of_stock" => Self::OutOfStock,
+            "indisponivel" | "sem estoque" | "esgotado" | "out of stock" | "out_of_stock" => {
+                Self::OutOfStock
+            }
             "removido" | "removed" => Self::Removed,
             "vendido" | "sold" => Self::Sold,
             "expirado" | "encerrado" | "expired" => Self::Expired,
@@ -271,18 +276,31 @@ impl ListingDraft {
             self.category = (!clean.is_empty()).then_some(clean);
         }
         if let Some(seller) = self.seller.take() {
-            let name = seller.name.map(|n| sanitize_text(&n, 160)).filter(|n| !n.is_empty());
+            let name = seller
+                .name
+                .map(|n| sanitize_text(&n, 160))
+                .filter(|n| !n.is_empty());
             let public_id = seller
                 .public_id
                 .map(|p| sanitize_text(&p, 160))
                 .filter(|p| !p.is_empty());
-            self.seller = (name.is_some() || public_id.is_some()).then_some(Seller { name, public_id });
+            self.seller =
+                (name.is_some() || public_id.is_some()).then_some(Seller { name, public_id });
         }
         if let Some(location) = self.location.take() {
             let clean = Location {
-                city: location.city.map(|v| sanitize_text(&v, 120)).filter(|v| !v.is_empty()),
-                state: location.state.map(|v| sanitize_text(&v, 60)).filter(|v| !v.is_empty()),
-                country: location.country.map(|v| sanitize_text(&v, 60)).filter(|v| !v.is_empty()),
+                city: location
+                    .city
+                    .map(|v| sanitize_text(&v, 120))
+                    .filter(|v| !v.is_empty()),
+                state: location
+                    .state
+                    .map(|v| sanitize_text(&v, 60))
+                    .filter(|v| !v.is_empty()),
+                country: location
+                    .country
+                    .map(|v| sanitize_text(&v, 60))
+                    .filter(|v| !v.is_empty()),
                 postal_code: location
                     .postal_code
                     .map(|v| sanitize_text(&v, 20))
@@ -399,11 +417,17 @@ mod tests {
         assert_eq!(Condition::from_raw_label("Usado"), Condition::Used);
         assert_eq!(Condition::from_raw_label("Seminovo"), Condition::Used);
         assert_eq!(Condition::from_raw_label("Para peças"), Condition::ForParts);
-        assert_eq!(Condition::from_raw_label("Recondicionado"), Condition::Refurbished);
+        assert_eq!(
+            Condition::from_raw_label("Recondicionado"),
+            Condition::Refurbished
+        );
         assert_eq!(Condition::from_raw_label("Novo"), Condition::New);
         // "sucata" alone is not proof of defect in free text; the explicit
         // label list is the rule and anything else stays unknown.
-        assert_eq!(Condition::from_raw_label("caixa aberta"), Condition::Unknown);
+        assert_eq!(
+            Condition::from_raw_label("caixa aberta"),
+            Condition::Unknown
+        );
         assert_eq!(Condition::from_raw_label("quase novo"), Condition::Unknown);
     }
 
@@ -415,7 +439,10 @@ mod tests {
         assert!(clean.price.is_none());
         assert_eq!(clean.description.as_deref(), Some("Descrição original"));
         assert_eq!(clean.seller.unwrap().name, None);
-        assert_eq!(clean.location.unwrap().city.as_deref(), Some("Rio de Janeiro"));
+        assert_eq!(
+            clean.location.unwrap().city.as_deref(),
+            Some("Rio de Janeiro")
+        );
     }
 
     #[test]

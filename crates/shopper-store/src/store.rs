@@ -14,20 +14,19 @@ use shopper_domain::ports::{
     RecordedListing, Repository, SavedSearch, SearchHistoryEntry, SourceOutcome,
 };
 use shopper_domain::search::{
-    ListingCard, ListingDetail, SearchRequest, SearchRun, SearchState, SourceRunState,
-    SourceStatus,
+    ListingCard, ListingDetail, SearchRequest, SearchRun, SearchState, SourceRunState, SourceStatus,
 };
 use shopper_domain::source::{OperationName, SourceHealth};
-use shopper_domain::watch::{
-    query_fingerprint, Occurrence, QueryWatchCommit, Watch, WatchCommit,
-};
+use shopper_domain::watch::{query_fingerprint, Occurrence, QueryWatchCommit, Watch, WatchCommit};
 use shopper_domain::{
     AccountId, AuditId, Availability, CollectionId, Condition, Currency, DomainError, ErrorCode,
     FavoriteId, FieldProvenance, HistoryId, Installments, ListingDraft, ListingId,
-    ListingObservation, Location, Money, OccurrenceId, ObservationId, Offer, OfferId, PersonId,
+    ListingObservation, Location, Money, ObservationId, OccurrenceId, Offer, OfferId, PersonId,
     PriceKind, SavedSearchId, SearchId, Seller, SourceId, TokenId, ValidatedUrl, WatchId,
 };
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteRow, SqliteSynchronous};
+use sqlx::sqlite::{
+    SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteRow, SqliteSynchronous,
+};
 use sqlx::{Row, SqlitePool};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
@@ -157,9 +156,7 @@ impl SqliteStore {
     /// watches, history and outbox included) to `target`.
     pub async fn backup_to(&self, target: &Path) -> Result<(), DomainError> {
         if target.exists() {
-            return Err(DomainError::Conflict(
-                "backup target already exists".into(),
-            ));
+            return Err(DomainError::Conflict("backup target already exists".into()));
         }
         let target = target.to_string_lossy().to_string();
         sqlx::query("VACUUM INTO ?")
@@ -235,16 +232,17 @@ fn row_to_card(row: &SqliteRow) -> Result<ListingCard, DomainError> {
     let state = get_opt("state")?;
     let country = get_opt("country")?;
     let postal_code = get_opt("postal_code")?;
-    let location = if city.is_some() || state.is_some() || country.is_some() || postal_code.is_some() {
-        Some(Location {
-            city,
-            state,
-            country,
-            postal_code,
-        })
-    } else {
-        None
-    };
+    let location =
+        if city.is_some() || state.is_some() || country.is_some() || postal_code.is_some() {
+            Some(Location {
+                city,
+                state,
+                country,
+                postal_code,
+            })
+        } else {
+            None
+        };
     Ok(ListingCard {
         listing_id,
         source_id,
@@ -296,11 +294,18 @@ fn watch_from_row(row: &SqliteRow) -> Result<Watch, DomainError> {
         interval_seconds: row.try_get::<i64, _>("interval_seconds").map_err(db)? as u32,
         state: enum_from_str(&row.try_get::<String, _>("state").map_err(db)?)?,
         next_run_at: from_rfc(&row.try_get::<String, _>("next_run_at").map_err(db)?)?,
-        last_run_at: from_rfc_opt(row.try_get::<Option<String>, _>("last_run_at").map_err(db)?)?,
-        last_success_at: from_rfc_opt(
-            row.try_get::<Option<String>, _>("last_success_at").map_err(db)?,
+        last_run_at: from_rfc_opt(
+            row.try_get::<Option<String>, _>("last_run_at")
+                .map_err(db)?,
         )?,
-        baseline_at: from_rfc_opt(row.try_get::<Option<String>, _>("baseline_at").map_err(db)?)?,
+        last_success_at: from_rfc_opt(
+            row.try_get::<Option<String>, _>("last_success_at")
+                .map_err(db)?,
+        )?,
+        baseline_at: from_rfc_opt(
+            row.try_get::<Option<String>, _>("baseline_at")
+                .map_err(db)?,
+        )?,
         created_at: from_rfc(&row.try_get::<String, _>("created_at").map_err(db)?)?,
         updated_at: from_rfc(&row.try_get::<String, _>("updated_at").map_err(db)?)?,
     })
@@ -331,7 +336,10 @@ fn token_from_row(row: &SqliteRow) -> Result<TokenRecord, DomainError> {
         token_hash: row.try_get::<String, _>("token_hash").map_err(db)?,
         scopes: from_json(&row.try_get::<String, _>("scopes_json").map_err(db)?)?,
         created_at: from_rfc(&row.try_get::<String, _>("created_at").map_err(db)?)?,
-        last_used_at: from_rfc_opt(row.try_get::<Option<String>, _>("last_used_at").map_err(db)?)?,
+        last_used_at: from_rfc_opt(
+            row.try_get::<Option<String>, _>("last_used_at")
+                .map_err(db)?,
+        )?,
         revoked_at: from_rfc_opt(row.try_get::<Option<String>, _>("revoked_at").map_err(db)?)?,
     })
 }
@@ -342,10 +350,13 @@ fn account_from_row(row: &SqliteRow) -> Result<SourceAccount, DomainError> {
         person_id: PersonId::parse(row.try_get::<String, _>("person_id").map_err(db)?)?,
         source_id: SourceId::parse(row.try_get::<String, _>("source_id").map_err(db)?)?,
         account_id: row.try_get::<String, _>("account_id").map_err(db)?,
-        identity_hint: row.try_get::<Option<String>, _>("identity_hint").map_err(db)?,
+        identity_hint: row
+            .try_get::<Option<String>, _>("identity_hint")
+            .map_err(db)?,
         state: enum_from_str(&row.try_get::<String, _>("state").map_err(db)?)?,
         last_validated_at: from_rfc_opt(
-            row.try_get::<Option<String>, _>("last_validated_at").map_err(db)?,
+            row.try_get::<Option<String>, _>("last_validated_at")
+                .map_err(db)?,
         )?,
         created_at: from_rfc(&row.try_get::<String, _>("created_at").map_err(db)?)?,
         updated_at: from_rfc(&row.try_get::<String, _>("updated_at").map_err(db)?)?,
@@ -359,7 +370,9 @@ fn audit_from_row(row: &SqliteRow) -> Result<AuditEntry, DomainError> {
         operation: row.try_get::<String, _>("operation").map_err(db)?,
         target: row.try_get::<Option<String>, _>("target").map_err(db)?,
         result: row.try_get::<String, _>("result").map_err(db)?,
-        correlation_id: row.try_get::<Option<String>, _>("correlation_id").map_err(db)?,
+        correlation_id: row
+            .try_get::<Option<String>, _>("correlation_id")
+            .map_err(db)?,
         created_at: from_rfc(&row.try_get::<String, _>("created_at").map_err(db)?)?,
     })
 }
@@ -400,7 +413,10 @@ impl Repository for SqliteStore {
         Ok(stored.into_iter().take(length).collect())
     }
 
-    async fn source_enabled_override(&self, source_id: &SourceId) -> Result<Option<bool>, DomainError> {
+    async fn source_enabled_override(
+        &self,
+        source_id: &SourceId,
+    ) -> Result<Option<bool>, DomainError> {
         let row = sqlx::query("SELECT enabled FROM source_settings WHERE source_id = ?")
             .bind(source_id.as_str())
             .fetch_optional(&self.pool)
@@ -465,7 +481,8 @@ impl Repository for SqliteStore {
         outcome: &SourceOutcome,
     ) -> Result<SourceHealth, DomainError> {
         let previous = self.source_health(source_id, operation).await?;
-        let mut health = previous.unwrap_or_else(|| SourceHealth::unknown(source_id.clone(), operation));
+        let mut health =
+            previous.unwrap_or_else(|| SourceHealth::unknown(source_id.clone(), operation));
         health.last_attempt_at = Some(outcome.at);
         if outcome.ok {
             health.state = shopper_domain::source::HealthState::Healthy;
@@ -475,10 +492,9 @@ impl Repository for SqliteStore {
             health.last_error_code = None;
             health.message = None;
         } else {
-            let error = outcome
-                .error
-                .clone()
-                .unwrap_or_else(|| shopper_domain::SourceError::new(ErrorCode::InternalError, "source failed"));
+            let error = outcome.error.clone().unwrap_or_else(|| {
+                shopper_domain::SourceError::new(ErrorCode::InternalError, "source failed")
+            });
             health.consecutive_failures = health.consecutive_failures.saturating_add(1);
             health.state = match error.code {
                 ErrorCode::PolicyBlocked => shopper_domain::source::HealthState::Blocked,
@@ -487,9 +503,13 @@ impl Repository for SqliteStore {
             health.last_error_code = Some(error.code);
             health.message = Some(error.message.chars().take(300).collect());
             if shopper_sources_circuit_open(health.consecutive_failures) {
-                health.circuit_open_until =
-                    Some(outcome.at + time::Duration::seconds(outcome.circuit_cooldown_seconds as i64));
-            } else if health.circuit_open_until.is_some_and(|until| until <= outcome.at) {
+                health.circuit_open_until = Some(
+                    outcome.at + time::Duration::seconds(outcome.circuit_cooldown_seconds as i64),
+                );
+            } else if health
+                .circuit_open_until
+                .is_some_and(|until| until <= outcome.at)
+            {
                 health.circuit_open_until = None;
             }
         }
@@ -682,7 +702,10 @@ impl Repository for SqliteStore {
         row.as_ref().map(row_to_card).transpose()
     }
 
-    async fn get_listing_detail(&self, id: &ListingId) -> Result<Option<ListingDetail>, DomainError> {
+    async fn get_listing_detail(
+        &self,
+        id: &ListingId,
+    ) -> Result<Option<ListingDetail>, DomainError> {
         let Some(card) = self.get_listing_card(id).await? else {
             return Ok(None);
         };
@@ -699,14 +722,22 @@ impl Repository for SqliteStore {
         let variant_key: Option<String> = row.try_get("obs_variant_key").map_err(db)?;
         Ok(Some(ListingDetail {
             card,
-            description: row.try_get::<Option<String>, _>("description").map_err(db)?,
+            description: row
+                .try_get::<Option<String>, _>("description")
+                .map_err(db)?,
             category: row.try_get::<Option<String>, _>("category").map_err(db)?,
             attributes,
             variant_key,
             provenance,
             extractor_version: Some(row.try_get::<String, _>("extractor_version").map_err(db)?),
-            last_success_at: from_rfc_opt(row.try_get::<Option<String>, _>("last_success_at").map_err(db)?)?,
-            last_attempt_at: from_rfc_opt(row.try_get::<Option<String>, _>("last_attempt_at").map_err(db)?)?,
+            last_success_at: from_rfc_opt(
+                row.try_get::<Option<String>, _>("last_success_at")
+                    .map_err(db)?,
+            )?,
+            last_attempt_at: from_rfc_opt(
+                row.try_get::<Option<String>, _>("last_attempt_at")
+                    .map_err(db)?,
+            )?,
         }))
     }
 
@@ -776,13 +807,17 @@ impl Repository for SqliteStore {
                     .map_err(db)?
                     .map(ObservationId::parse)
                     .transpose()?,
-                variant_key: row.try_get::<Option<String>, _>("variant_key").map_err(db)?,
+                variant_key: row
+                    .try_get::<Option<String>, _>("variant_key")
+                    .map_err(db)?,
                 context: row.try_get::<String, _>("context").map_err(db)?,
                 price_kind: enum_from_str(&row.try_get::<String, _>("price_kind").map_err(db)?)?,
                 currency,
                 minor_units: row.try_get::<i64, _>("minor_units").map_err(db)?,
                 installments,
-                coupon_conditions: row.try_get::<Option<String>, _>("coupon_conditions").map_err(db)?,
+                coupon_conditions: row
+                    .try_get::<Option<String>, _>("coupon_conditions")
+                    .map_err(db)?,
                 observed_at: from_rfc(&row.try_get::<String, _>("observed_at").map_err(db)?)?,
             });
         }
@@ -804,7 +839,10 @@ impl Repository for SqliteStore {
         Ok(found)
     }
 
-    async fn latest_observation(&self, id: &ListingId) -> Result<Option<ListingObservation>, DomainError> {
+    async fn latest_observation(
+        &self,
+        id: &ListingId,
+    ) -> Result<Option<ListingObservation>, DomainError> {
         let sql = format!("{CARD_COLUMNS} {CARD_FROM} WHERE l.id = ?");
         let row = sqlx::query(&sql)
             .bind(id.as_str())
@@ -833,21 +871,33 @@ impl Repository for SqliteStore {
             observed_at: from_rfc(&row.try_get::<String, _>("observed_at").map_err(db)?)?,
             title: row.try_get::<String, _>("title").map_err(db)?,
             url: ValidatedUrl::parse(&row.try_get::<String, _>("url").map_err(db)?)?,
-            description: row.try_get::<Option<String>, _>("description").map_err(db)?,
+            description: row
+                .try_get::<Option<String>, _>("description")
+                .map_err(db)?,
             condition: enum_from_str(&row.try_get::<String, _>("condition").map_err(db)?)?,
-            condition_raw: row.try_get::<Option<String>, _>("condition_raw").map_err(db)?,
+            condition_raw: row
+                .try_get::<Option<String>, _>("condition_raw")
+                .map_err(db)?,
             availability: enum_from_str(&row.try_get::<String, _>("availability").map_err(db)?)?,
             availability_raw: None,
             seller: None,
             location: None,
             category: row.try_get::<Option<String>, _>("category").map_err(db)?,
-            published_at: from_rfc_opt(row.try_get::<Option<String>, _>("published_at").map_err(db)?)?,
+            published_at: from_rfc_opt(
+                row.try_get::<Option<String>, _>("published_at")
+                    .map_err(db)?,
+            )?,
             attributes,
-            variant_key: row.try_get::<Option<String>, _>("obs_variant_key").map_err(db)?,
+            variant_key: row
+                .try_get::<Option<String>, _>("obs_variant_key")
+                .map_err(db)?,
             extractor_version: row.try_get::<String, _>("extractor_version").map_err(db)?,
             provenance,
             stale: row.try_get::<i64, _>("stale").map_err(db)? != 0,
-            last_success_at: from_rfc_opt(row.try_get::<Option<String>, _>("last_success_at").map_err(db)?)?,
+            last_success_at: from_rfc_opt(
+                row.try_get::<Option<String>, _>("last_success_at")
+                    .map_err(db)?,
+            )?,
             last_attempt_at: from_rfc(&row.try_get::<String, _>("last_attempt_at").map_err(db)?)?,
         }))
     }
@@ -896,10 +946,15 @@ impl Repository for SqliteStore {
             state: enum_from_str(&row.try_get::<String, _>("state").map_err(db)?)?,
             created_at: from_rfc(&row.try_get::<String, _>("created_at").map_err(db)?)?,
             deadline_at: from_rfc(&row.try_get::<String, _>("deadline_at").map_err(db)?)?,
-            finished_at: from_rfc_opt(row.try_get::<Option<String>, _>("finished_at").map_err(db)?)?,
+            finished_at: from_rfc_opt(
+                row.try_get::<Option<String>, _>("finished_at")
+                    .map_err(db)?,
+            )?,
             excluded: from_json(&row.try_get::<String, _>("excluded_json").map_err(db)?)?,
             applied_filters: from_json(&row.try_get::<String, _>("applied_json").map_err(db)?)?,
-            unsupported_filters: from_json(&row.try_get::<String, _>("unsupported_json").map_err(db)?)?,
+            unsupported_filters: from_json(
+                &row.try_get::<String, _>("unsupported_json").map_err(db)?,
+            )?,
         }))
     }
 
@@ -950,13 +1005,15 @@ impl Repository for SqliteStore {
             .await
             .map_err(db)?;
         for (position, listing_id) in listing_ids.iter().enumerate() {
-            sqlx::query("INSERT INTO search_results (search_id, position, listing_id) VALUES (?, ?, ?)")
-                .bind(id.as_str())
-                .bind(position as i64)
-                .bind(listing_id.as_str())
-                .execute(&mut *tx)
-                .await
-                .map_err(db)?;
+            sqlx::query(
+                "INSERT INTO search_results (search_id, position, listing_id) VALUES (?, ?, ?)",
+            )
+            .bind(id.as_str())
+            .bind(position as i64)
+            .bind(listing_id.as_str())
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
         }
         tx.commit().await.map_err(db)?;
         Ok(())
@@ -1007,12 +1064,17 @@ impl Repository for SqliteStore {
         rows.iter().map(row_to_card).collect()
     }
 
-    async fn search_source_statuses(&self, id: &SearchId) -> Result<Vec<SourceStatus>, DomainError> {
-        let rows = sqlx::query("SELECT * FROM source_run_status WHERE search_id = ? ORDER BY source_id ASC")
-            .bind(id.as_str())
-            .fetch_all(&self.pool)
-            .await
-            .map_err(db)?;
+    async fn search_source_statuses(
+        &self,
+        id: &SearchId,
+    ) -> Result<Vec<SourceStatus>, DomainError> {
+        let rows = sqlx::query(
+            "SELECT * FROM source_run_status WHERE search_id = ? ORDER BY source_id ASC",
+        )
+        .bind(id.as_str())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
             out.push(SourceStatus {
@@ -1025,15 +1087,27 @@ impl Repository for SqliteStore {
                     .map(|text| enum_from_str::<ErrorCode>(&text))
                     .transpose()?,
                 message: row.try_get::<Option<String>, _>("message").map_err(db)?,
-                latency_ms: row.try_get::<Option<i64>, _>("latency_ms").map_err(db)?.map(|v| v as u64),
-                started_at: from_rfc_opt(row.try_get::<Option<String>, _>("started_at").map_err(db)?)?,
-                finished_at: from_rfc_opt(row.try_get::<Option<String>, _>("finished_at").map_err(db)?)?,
+                latency_ms: row
+                    .try_get::<Option<i64>, _>("latency_ms")
+                    .map_err(db)?
+                    .map(|v| v as u64),
+                started_at: from_rfc_opt(
+                    row.try_get::<Option<String>, _>("started_at").map_err(db)?,
+                )?,
+                finished_at: from_rfc_opt(
+                    row.try_get::<Option<String>, _>("finished_at")
+                        .map_err(db)?,
+                )?,
             });
         }
         Ok(out)
     }
 
-    async fn cancel_search_run(&self, id: &SearchId, now: OffsetDateTime) -> Result<bool, DomainError> {
+    async fn cancel_search_run(
+        &self,
+        id: &SearchId,
+        now: OffsetDateTime,
+    ) -> Result<bool, DomainError> {
         let result = sqlx::query(
             "UPDATE search_runs SET state = 'cancelled', finished_at = ? WHERE id = ? AND state IN ('queued', 'running')",
         )
@@ -1147,12 +1221,17 @@ impl Repository for SqliteStore {
         })
     }
 
-    async fn list_saved_searches(&self, person: &PersonId) -> Result<Vec<SavedSearch>, DomainError> {
-        let rows = sqlx::query("SELECT * FROM saved_searches WHERE person_id = ? ORDER BY created_at DESC")
-            .bind(person.as_str())
-            .fetch_all(&self.pool)
-            .await
-            .map_err(db)?;
+    async fn list_saved_searches(
+        &self,
+        person: &PersonId,
+    ) -> Result<Vec<SavedSearch>, DomainError> {
+        let rows = sqlx::query(
+            "SELECT * FROM saved_searches WHERE person_id = ? ORDER BY created_at DESC",
+        )
+        .bind(person.as_str())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
         rows.iter().map(saved_search_from_row).collect()
     }
 
@@ -1337,11 +1416,12 @@ impl Repository for SqliteStore {
     }
 
     async fn list_collections(&self, person: &PersonId) -> Result<Vec<Collection>, DomainError> {
-        let rows = sqlx::query("SELECT * FROM collections WHERE person_id = ? ORDER BY created_at DESC")
-            .bind(person.as_str())
-            .fetch_all(&self.pool)
-            .await
-            .map_err(db)?;
+        let rows =
+            sqlx::query("SELECT * FROM collections WHERE person_id = ? ORDER BY created_at DESC")
+                .bind(person.as_str())
+                .fetch_all(&self.pool)
+                .await
+                .map_err(db)?;
         rows.iter().map(collection_from_row).collect()
     }
 
@@ -1366,14 +1446,16 @@ impl Repository for SqliteStore {
         title: &str,
         now: OffsetDateTime,
     ) -> Result<Option<Collection>, DomainError> {
-        let result = sqlx::query("UPDATE collections SET title = ?, updated_at = ? WHERE id = ? AND person_id = ?")
-            .bind(title)
-            .bind(to_rfc(now))
-            .bind(id.as_str())
-            .bind(person.as_str())
-            .execute(&self.pool)
-            .await
-            .map_err(db)?;
+        let result = sqlx::query(
+            "UPDATE collections SET title = ?, updated_at = ? WHERE id = ? AND person_id = ?",
+        )
+        .bind(title)
+        .bind(to_rfc(now))
+        .bind(id.as_str())
+        .bind(person.as_str())
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
         if result.rows_affected() == 0 {
             return Ok(None);
         }
@@ -1496,7 +1578,11 @@ impl Repository for SqliteStore {
         Ok(())
     }
 
-    async fn get_watch(&self, person: &PersonId, id: &WatchId) -> Result<Option<Watch>, DomainError> {
+    async fn get_watch(
+        &self,
+        person: &PersonId,
+        id: &WatchId,
+    ) -> Result<Option<Watch>, DomainError> {
         let row = sqlx::query("SELECT * FROM watches WHERE id = ? AND person_id = ?")
             .bind(id.as_str())
             .bind(person.as_str())
@@ -1507,11 +1593,13 @@ impl Repository for SqliteStore {
     }
 
     async fn list_watches(&self, person: &PersonId) -> Result<Vec<Watch>, DomainError> {
-        let rows = sqlx::query("SELECT * FROM watches WHERE person_id = ? ORDER BY created_at DESC, rowid DESC")
-            .bind(person.as_str())
-            .fetch_all(&self.pool)
-            .await
-            .map_err(db)?;
+        let rows = sqlx::query(
+            "SELECT * FROM watches WHERE person_id = ? ORDER BY created_at DESC, rowid DESC",
+        )
+        .bind(person.as_str())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
         rows.iter().map(watch_from_row).collect()
     }
 
@@ -1610,15 +1698,19 @@ impl Repository for SqliteStore {
         }
     }
 
-    async fn commit_listing_watch(&self, commit: &WatchCommit) -> Result<Vec<Occurrence>, DomainError> {
+    async fn commit_listing_watch(
+        &self,
+        commit: &WatchCommit,
+    ) -> Result<Vec<Occurrence>, DomainError> {
         let mut tx = self.begin().await?;
-        let rule_version: Option<i64> = sqlx::query("SELECT rule_version FROM watches WHERE id = ?")
-            .bind(commit.watch_id.as_str())
-            .fetch_optional(&mut *tx)
-            .await
-            .map_err(db)?
-            .map(|row| row.try_get::<i64, _>("rule_version").map_err(db))
-            .transpose()?;
+        let rule_version: Option<i64> =
+            sqlx::query("SELECT rule_version FROM watches WHERE id = ?")
+                .bind(commit.watch_id.as_str())
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(db)?
+                .map(|row| row.try_get::<i64, _>("rule_version").map_err(db))
+                .transpose()?;
         let Some(rule_version) = rule_version else {
             return Err(DomainError::NotFound);
         };
@@ -1691,17 +1783,21 @@ impl Repository for SqliteStore {
         Ok(inserted)
     }
 
-    async fn commit_query_watch(&self, commit: &QueryWatchCommit) -> Result<Vec<Occurrence>, DomainError> {
+    async fn commit_query_watch(
+        &self,
+        commit: &QueryWatchCommit,
+    ) -> Result<Vec<Occurrence>, DomainError> {
         let mut tx = self.begin().await?;
         let now = to_rfc(commit.now);
-        let seen: BTreeSet<String> = sqlx::query("SELECT listing_id FROM watch_seen WHERE watch_id = ?")
-            .bind(commit.watch_id.as_str())
-            .fetch_all(&mut *tx)
-            .await
-            .map_err(db)?
-            .iter()
-            .map(|row| row.try_get::<String, _>("listing_id").map_err(db))
-            .collect::<Result<_, _>>()?;
+        let seen: BTreeSet<String> =
+            sqlx::query("SELECT listing_id FROM watch_seen WHERE watch_id = ?")
+                .bind(commit.watch_id.as_str())
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(db)?
+                .iter()
+                .map(|row| row.try_get::<String, _>("listing_id").map_err(db))
+                .collect::<Result<_, _>>()?;
         let mut inserted = Vec::new();
         for listing_id in &commit.listing_ids {
             let is_new = !seen.contains(listing_id.as_str());
@@ -1727,7 +1823,9 @@ impl Repository for SqliteStore {
             }
             let fingerprint = query_fingerprint(&commit.watch_id, listing_id, commit.rule_version);
             let id = OccurrenceId::parse(new_id(OccurrenceId::PREFIX))?;
-            let payload = serde_json::json!({ "kind": "new_result", "listing_id": listing_id.as_str() }).to_string();
+            let payload =
+                serde_json::json!({ "kind": "new_result", "listing_id": listing_id.as_str() })
+                    .to_string();
             let result = sqlx::query(
                 "INSERT OR IGNORE INTO watch_occurrences (id, watch_id, person_id, fingerprint, event_kind,
                     listing_id, payload_json, rule_version, created_at)
@@ -1853,7 +1951,11 @@ impl Repository for SqliteStore {
         Ok(count as u64)
     }
 
-    async fn claim_outbox(&self, now: OffsetDateTime, limit: u32) -> Result<Vec<OutboxRow>, DomainError> {
+    async fn claim_outbox(
+        &self,
+        now: OffsetDateTime,
+        limit: u32,
+    ) -> Result<Vec<OutboxRow>, DomainError> {
         let now_text = to_rfc(now);
         let rows = sqlx::query(
             "SELECT id, occurrence_id, owner_person_id, channel, delivery_state, attempts, created_at
@@ -1869,7 +1971,9 @@ impl Repository for SqliteStore {
         for row in &rows {
             out.push(OutboxRow {
                 id: row.try_get::<i64, _>("id").map_err(db)?,
-                occurrence_id: OccurrenceId::parse(row.try_get::<String, _>("occurrence_id").map_err(db)?)?,
+                occurrence_id: OccurrenceId::parse(
+                    row.try_get::<String, _>("occurrence_id").map_err(db)?,
+                )?,
                 owner: PersonId::parse(row.try_get::<String, _>("owner_person_id").map_err(db)?)?,
                 channel: row.try_get::<String, _>("channel").map_err(db)?,
                 delivery_state: row.try_get::<String, _>("delivery_state").map_err(db)?,
@@ -1890,7 +1994,11 @@ impl Repository for SqliteStore {
         Ok(())
     }
 
-    async fn fail_outbox(&self, id: i64, next_attempt_at: OffsetDateTime) -> Result<(), DomainError> {
+    async fn fail_outbox(
+        &self,
+        id: i64,
+        next_attempt_at: OffsetDateTime,
+    ) -> Result<(), DomainError> {
         sqlx::query("UPDATE outbox SET delivery_state = 'failed', attempts = attempts + 1, next_attempt_at = ? WHERE id = ?")
             .bind(to_rfc(next_attempt_at))
             .bind(id)
@@ -1927,11 +2035,13 @@ impl Repository for SqliteStore {
     }
 
     async fn list_accounts(&self, person: &PersonId) -> Result<Vec<SourceAccount>, DomainError> {
-        let rows = sqlx::query("SELECT * FROM source_accounts WHERE person_id = ? ORDER BY created_at DESC")
-            .bind(person.as_str())
-            .fetch_all(&self.pool)
-            .await
-            .map_err(db)?;
+        let rows = sqlx::query(
+            "SELECT * FROM source_accounts WHERE person_id = ? ORDER BY created_at DESC",
+        )
+        .bind(person.as_str())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
         rows.iter().map(account_from_row).collect()
     }
 
@@ -2077,13 +2187,15 @@ impl Repository for SqliteStore {
         operation: &str,
         key: &str,
     ) -> Result<Option<IdempotencyRecord>, DomainError> {
-        let row = sqlx::query("SELECT * FROM idempotency WHERE person_id = ? AND operation = ? AND key = ?")
-            .bind(person.as_str())
-            .bind(operation)
-            .bind(key)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(db)?;
+        let row = sqlx::query(
+            "SELECT * FROM idempotency WHERE person_id = ? AND operation = ? AND key = ?",
+        )
+        .bind(person.as_str())
+        .bind(operation)
+        .bind(key)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(db)?;
         let Some(row) = row else { return Ok(None) };
         Ok(Some(IdempotencyRecord {
             request_hash: row.try_get::<String, _>("request_hash").map_err(db)?,
@@ -2136,27 +2248,31 @@ impl Repository for SqliteStore {
     }
 
     async fn list_audit(&self, limit: u16) -> Result<Vec<AuditEntry>, DomainError> {
-        let rows = sqlx::query("SELECT * FROM audit_log ORDER BY created_at DESC, rowid DESC LIMIT ?")
-            .bind(i64::from(limit.clamp(1, 1000)))
-            .fetch_all(&self.pool)
-            .await
-            .map_err(db)?;
+        let rows =
+            sqlx::query("SELECT * FROM audit_log ORDER BY created_at DESC, rowid DESC LIMIT ?")
+                .bind(i64::from(limit.clamp(1, 1000)))
+                .fetch_all(&self.pool)
+                .await
+                .map_err(db)?;
         rows.iter().map(audit_from_row).collect()
     }
 
     async fn export_person(&self, person: &PersonId) -> Result<serde_json::Value, DomainError> {
         let favorites: Vec<Favorite> = {
-            let rows = sqlx::query("SELECT * FROM favorites WHERE person_id = ? ORDER BY created_at ASC")
-                .bind(person.as_str())
-                .fetch_all(&self.pool)
-                .await
-                .map_err(db)?;
+            let rows =
+                sqlx::query("SELECT * FROM favorites WHERE person_id = ? ORDER BY created_at ASC")
+                    .bind(person.as_str())
+                    .fetch_all(&self.pool)
+                    .await
+                    .map_err(db)?;
             let mut out = Vec::new();
             for row in &rows {
                 out.push(Favorite {
                     id: FavoriteId::parse(row.try_get::<String, _>("id").map_err(db)?)?,
                     person_id: person.clone(),
-                    listing_id: ListingId::parse(row.try_get::<String, _>("listing_id").map_err(db)?)?,
+                    listing_id: ListingId::parse(
+                        row.try_get::<String, _>("listing_id").map_err(db)?,
+                    )?,
                     note: row.try_get::<Option<String>, _>("note").map_err(db)?,
                     created_at: from_rfc(&row.try_get::<String, _>("created_at").map_err(db)?)?,
                 });
@@ -2164,12 +2280,16 @@ impl Repository for SqliteStore {
             out
         };
         let collections: Vec<Collection> = {
-            let rows = sqlx::query("SELECT * FROM collections WHERE person_id = ? ORDER BY created_at ASC")
-                .bind(person.as_str())
-                .fetch_all(&self.pool)
-                .await
-                .map_err(db)?;
-            rows.iter().map(collection_from_row).collect::<Result<_, _>>()?
+            let rows = sqlx::query(
+                "SELECT * FROM collections WHERE person_id = ? ORDER BY created_at ASC",
+            )
+            .bind(person.as_str())
+            .fetch_all(&self.pool)
+            .await
+            .map_err(db)?;
+            rows.iter()
+                .map(collection_from_row)
+                .collect::<Result<_, _>>()?
         };
         let collection_items: Vec<serde_json::Value> = sqlx::query(
             "SELECT collection_id, listing_id, added_at FROM collection_items WHERE person_id = ? ORDER BY added_at ASC",
@@ -2190,11 +2310,12 @@ impl Repository for SqliteStore {
         let watches = self.list_watches(person).await?;
         let alerts = self.list_alerts(person, false, 500).await?;
         let search_history = self.list_search_history(person, 500).await?;
-        let saved_rows = sqlx::query("SELECT * FROM saved_searches WHERE person_id = ? ORDER BY created_at ASC")
-            .bind(person.as_str())
-            .fetch_all(&self.pool)
-            .await
-            .map_err(db)?;
+        let saved_rows =
+            sqlx::query("SELECT * FROM saved_searches WHERE person_id = ? ORDER BY created_at ASC")
+                .bind(person.as_str())
+                .fetch_all(&self.pool)
+                .await
+                .map_err(db)?;
         let saved_searches = saved_rows
             .iter()
             .map(saved_search_from_row)
@@ -2301,10 +2422,19 @@ fn health_from_row(row: &SqliteRow) -> Result<SourceHealth, DomainError> {
         source_id: SourceId::parse(row.try_get::<String, _>("source_id").map_err(db)?)?,
         operation: enum_from_str(&row.try_get::<String, _>("operation").map_err(db)?)?,
         state: enum_from_str(&row.try_get::<String, _>("state").map_err(db)?)?,
-        last_success_at: from_rfc_opt(row.try_get::<Option<String>, _>("last_success_at").map_err(db)?)?,
-        last_attempt_at: from_rfc_opt(row.try_get::<Option<String>, _>("last_attempt_at").map_err(db)?)?,
+        last_success_at: from_rfc_opt(
+            row.try_get::<Option<String>, _>("last_success_at")
+                .map_err(db)?,
+        )?,
+        last_attempt_at: from_rfc_opt(
+            row.try_get::<Option<String>, _>("last_attempt_at")
+                .map_err(db)?,
+        )?,
         consecutive_failures: row.try_get::<i64, _>("consecutive_failures").map_err(db)? as u32,
-        circuit_open_until: from_rfc_opt(row.try_get::<Option<String>, _>("circuit_open_until").map_err(db)?)?,
+        circuit_open_until: from_rfc_opt(
+            row.try_get::<Option<String>, _>("circuit_open_until")
+                .map_err(db)?,
+        )?,
         last_error_code: error_code,
         message: row.try_get::<Option<String>, _>("message").map_err(db)?,
     })

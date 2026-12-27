@@ -143,7 +143,6 @@ impl Engine {
             .or_else(|| filters.min_price.as_ref().map(|m| m.currency().clone()))
             .unwrap_or_else(|| self.config.default_currency.clone())
     }
-
 }
 
 pub(crate) fn source_not_found(id: &SourceId) -> EngineError {

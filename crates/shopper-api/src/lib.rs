@@ -38,7 +38,8 @@ pub struct ApiError {
 impl ApiError {
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
         Self {
-            status: StatusCode::from_u16(code.http_status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            status: StatusCode::from_u16(code.http_status())
+                .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
             code: code.as_str().to_owned(),
             message: message.into(),
             retryable: code.is_transient(),
@@ -60,7 +61,10 @@ impl ApiError {
     }
 
     pub fn forbidden(scope: shopper_domain::auth::Scope) -> Self {
-        Self::new(ErrorCode::Forbidden, format!("this token lacks the scope {scope}"))
+        Self::new(
+            ErrorCode::Forbidden,
+            format!("this token lacks the scope {scope}"),
+        )
     }
 }
 
@@ -84,7 +88,8 @@ impl From<EngineError> for ApiError {
     fn from(error: EngineError) -> Self {
         let code = error.code();
         Self {
-            status: StatusCode::from_u16(error.http_status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            status: StatusCode::from_u16(error.http_status())
+                .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
             code: code.as_str().to_owned(),
             message: error.message(),
             retryable: error.retryable(),
@@ -112,7 +117,9 @@ impl IntoResponse for ApiError {
         let mut response = (self.status, Json(body)).into_response();
         if let Some(seconds) = self.retry_after_seconds {
             if let Ok(value) = axum::http::HeaderValue::from_str(&seconds.to_string()) {
-                response.headers_mut().insert(axum::http::header::RETRY_AFTER, value);
+                response
+                    .headers_mut()
+                    .insert(axum::http::header::RETRY_AFTER, value);
             }
         }
         response
@@ -126,20 +133,28 @@ pub struct Auth(pub Principal);
 
 impl Auth {
     pub fn require(&self, scope: shopper_domain::auth::Scope) -> Result<(), ApiError> {
-        self.0.require(scope).map_err(|_| ApiError::forbidden(scope))
+        self.0
+            .require(scope)
+            .map_err(|_| ApiError::forbidden(scope))
     }
 }
 
 impl FromRequestParts<EngineState> for Auth {
     type Rejection = ApiError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &EngineState) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &EngineState,
+    ) -> Result<Self, Self::Rejection> {
         let header = parts
             .headers
             .get(AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
             .unwrap_or("");
-        let Some(token) = header.strip_prefix("Bearer ").or_else(|| header.strip_prefix("bearer ")) else {
+        let Some(token) = header
+            .strip_prefix("Bearer ")
+            .or_else(|| header.strip_prefix("bearer "))
+        else {
             return Err(ApiError::unauthorized());
         };
         match state.authenticate(token.trim()).await {
@@ -163,7 +178,10 @@ where
     async fn from_request(req: axum::extract::Request, state: &S) -> Result<Self, Self::Rejection> {
         match axum::Json::<T>::from_request(req, state).await {
             Ok(axum::Json(value)) => Ok(Self(value)),
-            Err(rejection) => Err(ApiError::invalid(format!("invalid JSON body: {}", rejection.body_text()))),
+            Err(rejection) => Err(ApiError::invalid(format!(
+                "invalid JSON body: {}",
+                rejection.body_text()
+            ))),
         }
     }
 }
@@ -177,9 +195,14 @@ pub fn idempotency_key(headers: &HeaderMap) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
-/// Builds the `/api/v1` router. The returned router still needs the
-/// `EngineState` supplied by the composing binary.
+/// Builds the `/api/v1` router with its JSON 404 fallback (standalone use and
+/// tests). The daemon composes `api_routes` and supplies the final fallback.
 pub fn api_router() -> Router<EngineState> {
+    api_routes().fallback(handlers::not_found)
+}
+
+/// The `/api/v1` routes without a fallback, for merging into the daemon.
+pub fn api_routes() -> Router<EngineState> {
     Router::new()
         .route("/api/v1/health/live", get(handlers::health_live))
         .route("/api/v1/health/ready", get(handlers::health_ready))
@@ -187,23 +210,47 @@ pub fn api_router() -> Router<EngineState> {
         .route("/api/v1/sources", get(handlers::list_sources))
         .route("/api/v1/sources/{id}", get(handlers::get_source))
         .route("/api/v1/sources/{id}/enable", post(handlers::enable_source))
-        .route("/api/v1/sources/{id}/disable", post(handlers::disable_source))
+        .route(
+            "/api/v1/sources/{id}/disable",
+            post(handlers::disable_source),
+        )
         .route("/api/v1/sources/{id}/probe", post(handlers::probe_source))
         .route("/api/v1/accounts", get(handlers::list_accounts))
         .route("/api/v1/accounts/connect", post(handlers::connect_account))
         .route("/api/v1/accounts/{id}", delete(handlers::revoke_account))
         .route("/api/v1/searches", post(handlers::create_search))
         .route("/api/v1/searches/{id}", get(handlers::get_search))
-        .route("/api/v1/searches/{id}/results", get(handlers::search_results))
+        .route(
+            "/api/v1/searches/{id}/results",
+            get(handlers::search_results),
+        )
         .route("/api/v1/searches/{id}/events", get(handlers::search_events))
-        .route("/api/v1/searches/{id}/cancel", post(handlers::cancel_search))
+        .route(
+            "/api/v1/searches/{id}/cancel",
+            post(handlers::cancel_search),
+        )
         .route("/api/v1/listings/resolve", post(handlers::resolve_listing))
         .route("/api/v1/listings/{id}", get(handlers::get_listing))
-        .route("/api/v1/listings/{id}/refresh", post(handlers::refresh_listing))
-        .route("/api/v1/listings/{id}/prices", get(handlers::listing_prices))
-        .route("/api/v1/favorites", get(handlers::list_favorites).post(handlers::add_favorite))
-        .route("/api/v1/favorites/{listing_id}", delete(handlers::remove_favorite))
-        .route("/api/v1/collections", get(handlers::list_collections).post(handlers::create_collection))
+        .route(
+            "/api/v1/listings/{id}/refresh",
+            post(handlers::refresh_listing),
+        )
+        .route(
+            "/api/v1/listings/{id}/prices",
+            get(handlers::listing_prices),
+        )
+        .route(
+            "/api/v1/favorites",
+            get(handlers::list_favorites).post(handlers::add_favorite),
+        )
+        .route(
+            "/api/v1/favorites/{listing_id}",
+            delete(handlers::remove_favorite),
+        )
+        .route(
+            "/api/v1/collections",
+            get(handlers::list_collections).post(handlers::create_collection),
+        )
         .route(
             "/api/v1/collections/{id}",
             get(handlers::get_collection)
@@ -218,8 +265,14 @@ pub fn api_router() -> Router<EngineState> {
             "/api/v1/collections/{id}/items/{listing_id}",
             delete(handlers::remove_collection_item),
         )
-        .route("/api/v1/history", get(handlers::list_history).delete(handlers::clear_history))
-        .route("/api/v1/history/{id}", delete(handlers::delete_history_entry))
+        .route(
+            "/api/v1/history",
+            get(handlers::list_history).delete(handlers::clear_history),
+        )
+        .route(
+            "/api/v1/history/{id}",
+            delete(handlers::delete_history_entry),
+        )
         .route(
             "/api/v1/saved-searches",
             get(handlers::list_saved_searches).post(handlers::create_saved_search),
@@ -228,8 +281,14 @@ pub fn api_router() -> Router<EngineState> {
             "/api/v1/saved-searches/{id}",
             patch(handlers::update_saved_search).delete(handlers::delete_saved_search),
         )
-        .route("/api/v1/saved-searches/{id}/run", post(handlers::run_saved_search))
-        .route("/api/v1/watches", get(handlers::list_watches).post(handlers::create_watch))
+        .route(
+            "/api/v1/saved-searches/{id}/run",
+            post(handlers::run_saved_search),
+        )
+        .route(
+            "/api/v1/watches",
+            get(handlers::list_watches).post(handlers::create_watch),
+        )
         .route(
             "/api/v1/watches/{id}",
             get(handlers::get_watch)
@@ -241,5 +300,4 @@ pub fn api_router() -> Router<EngineState> {
         .route("/api/v1/alerts/{id}/read", post(handlers::mark_alert_read))
         .route("/api/v1/export", get(handlers::export_person))
         .route("/api/v1/admin/audit", get(handlers::list_audit))
-        .fallback(handlers::not_found)
 }

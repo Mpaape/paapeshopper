@@ -26,7 +26,10 @@ impl AccountState {
             (self, next),
             (Self::Disconnected, Self::Connecting)
                 | (Self::Connecting, Self::Active | Self::ActionRequired)
-                | (Self::Active, Self::Expired | Self::ActionRequired | Self::Revoked)
+                | (
+                    Self::Active,
+                    Self::Expired | Self::ActionRequired | Self::Revoked
+                )
                 | (Self::ActionRequired, Self::Connecting)
                 | (Self::Expired, Self::Connecting)
                 | (Self::Revoked, Self::Disconnected)
@@ -56,7 +59,11 @@ pub struct SourceAccount {
 }
 
 impl SourceAccount {
-    pub fn transition(&mut self, next: AccountState, now: OffsetDateTime) -> Result<(), DomainError> {
+    pub fn transition(
+        &mut self,
+        next: AccountState,
+        now: OffsetDateTime,
+    ) -> Result<(), DomainError> {
         if self.state == next {
             return Ok(());
         }

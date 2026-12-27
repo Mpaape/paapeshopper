@@ -87,7 +87,11 @@ impl Transform {
 
 fn unsupported_locale(locale: &str) -> bool {
     !matches!(
-        locale.trim().to_ascii_lowercase().replace('_', "-").as_str(),
+        locale
+            .trim()
+            .to_ascii_lowercase()
+            .replace('_', "-")
+            .as_str(),
         "pt-br" | "pt" | "en-us" | "en" | "de-de"
     )
 }
@@ -438,14 +442,19 @@ mod tests {
         let out = apply_pipeline("/item/42?x=1", &pipeline, &base()).unwrap();
         assert_eq!(
             out,
-            ExtractedValue::Url(ValidatedUrl::parse("https://example.invalid/item/42?x=1").unwrap())
+            ExtractedValue::Url(
+                ValidatedUrl::parse("https://example.invalid/item/42?x=1").unwrap()
+            )
         );
         assert!(apply_pipeline("javascript:alert(1)", &pipeline, &base()).is_err());
     }
 
     #[test]
     fn regex_replace_is_bounded_and_literal_safe() {
-        let regex = RegexBuilder::new(r"\s+").size_limit(1 << 20).build().unwrap();
+        let regex = RegexBuilder::new(r"\s+")
+            .size_limit(1 << 20)
+            .build()
+            .unwrap();
         let pipeline = vec![Transform::RegexReplace {
             regex,
             replacement: " ".into(),
@@ -494,4 +503,3 @@ mod tests {
         .is_err());
     }
 }
-

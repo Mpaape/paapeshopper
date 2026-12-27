@@ -40,12 +40,14 @@ fn binding_value(binding: Binding, query: &SourceQuery) -> Option<String> {
     match binding {
         Binding::QueryText => Some(query.text.clone()),
         Binding::Page => Some(query.page.to_string()),
-        Binding::MinPrice => query.min_price.as_ref().map(|m| {
-            plain_decimal(m.minor_units(), m.currency().exponent())
-        }),
-        Binding::MaxPrice => query.max_price.as_ref().map(|m| {
-            plain_decimal(m.minor_units(), m.currency().exponent())
-        }),
+        Binding::MinPrice => query
+            .min_price
+            .as_ref()
+            .map(|m| plain_decimal(m.minor_units(), m.currency().exponent())),
+        Binding::MaxPrice => query
+            .max_price
+            .as_ref()
+            .map(|m| plain_decimal(m.minor_units(), m.currency().exponent())),
         Binding::Condition => query.condition.map(|c| c.as_str().to_owned()),
         Binding::Category => query.category.clone(),
         Binding::City => query.location.as_ref().and_then(|l| l.city.clone()),
@@ -53,7 +55,10 @@ fn binding_value(binding: Binding, query: &SourceQuery) -> Option<String> {
     }
 }
 
-fn allowed_request_url(source: &CompiledSource, url: ValidatedUrl) -> Result<ValidatedUrl, SourceError> {
+fn allowed_request_url(
+    source: &CompiledSource,
+    url: ValidatedUrl,
+) -> Result<ValidatedUrl, SourceError> {
     let host = url.host().unwrap_or_default();
     if source.descriptor.host_allowed(&host) {
         Ok(url)
@@ -86,9 +91,11 @@ pub fn build_search_request(
             }
         }
     }
-    allowed_request_url(source, ValidatedUrl::parse(parsed.as_str()).map_err(|_| {
-        source_err(ErrorCode::InvalidRequest, "search request URL is invalid")
-    })?)
+    allowed_request_url(
+        source,
+        ValidatedUrl::parse(parsed.as_str())
+            .map_err(|_| source_err(ErrorCode::InvalidRequest, "search request URL is invalid"))?,
+    )
 }
 
 /// Builds the URL of one listing page, encoding `native_id` as a path segment.
@@ -98,10 +105,7 @@ pub fn build_listing_request(
     native_id: &str,
 ) -> Result<ValidatedUrl, SourceError> {
     let native_id = native_id.trim();
-    if native_id.is_empty()
-        || native_id.len() > 128
-        || native_id.chars().any(|c| c.is_control())
-    {
+    if native_id.is_empty() || native_id.len() > 128 || native_id.chars().any(|c| c.is_control()) {
         return Err(source_err(ErrorCode::InvalidRequest, "invalid native id"));
     }
     let encoded = utf8_percent_encode(native_id, PATH_SEGMENT).to_string();
@@ -132,7 +136,10 @@ pub fn resolve_native_from_url(
     if raw_native.is_empty() || raw_native.contains('/') {
         return None;
     }
-    let native_id = percent_decode_str(raw_native).decode_utf8().ok()?.to_string();
+    let native_id = percent_decode_str(raw_native)
+        .decode_utf8()
+        .ok()?
+        .to_string();
     if native_id.is_empty() || native_id.len() > 128 || native_id.chars().any(|c| c.is_control()) {
         return None;
     }
@@ -159,7 +166,10 @@ pub fn extract_search_page(
         Transport::Html => {
             let document = Html::parse_document(body);
             let Some(Locator::Css(items_selector)) = &op.items else {
-                return Err(source_err(ErrorCode::InternalError, "compiled plan has no items locator"));
+                return Err(source_err(
+                    ErrorCode::InternalError,
+                    "compiled plan has no items locator",
+                ));
             };
             let elements: Vec<ElementRef<'_>> = document.select(items_selector).collect();
             if elements.is_empty() {
@@ -194,11 +204,13 @@ pub fn extract_search_page(
             finish_search_page(op, query, listings, rejected)
         }
         Transport::Json => {
-            let document: Json = serde_json::from_str(body).map_err(|_| {
-                source_err(ErrorCode::InvalidPayload, "response is not valid JSON")
-            })?;
+            let document: Json = serde_json::from_str(body)
+                .map_err(|_| source_err(ErrorCode::InvalidPayload, "response is not valid JSON"))?;
             let Some(Locator::Json(path)) = &op.items else {
-                return Err(source_err(ErrorCode::InternalError, "compiled plan has no items locator"));
+                return Err(source_err(
+                    ErrorCode::InternalError,
+                    "compiled plan has no items locator",
+                ));
             };
             let items = match json_path(&document, path) {
                 Some(Json::Array(items)) => items,
@@ -266,11 +278,12 @@ fn finish_search_page(
             format!("{rejected} items were returned but none was a valid listing"),
         ));
     }
-    let next_page = if op.spec.pagination && !listings.is_empty() && query.page < op.spec.max_pages as u32 {
-        Some(query.page + 1)
-    } else {
-        None
-    };
+    let next_page =
+        if op.spec.pagination && !listings.is_empty() && query.page < op.spec.max_pages as u32 {
+            Some(query.page + 1)
+        } else {
+            None
+        };
     Ok(SourcePage {
         listings,
         next_page,
@@ -295,16 +308,21 @@ pub fn extract_listing(
             let root = document.root_element();
             let raw_of = |field: &CompiledField| extract_html_field_from(root, field);
             build_draft(source, op, request_url, Some(native_id), &raw_of).map_err(|reason| {
-                source_err(ErrorCode::InvalidListing, format!("listing page is invalid: {reason}"))
+                source_err(
+                    ErrorCode::InvalidListing,
+                    format!("listing page is invalid: {reason}"),
+                )
             })
         }
         Transport::Json => {
-            let document: Json = serde_json::from_str(body).map_err(|_| {
-                source_err(ErrorCode::InvalidPayload, "response is not valid JSON")
-            })?;
+            let document: Json = serde_json::from_str(body)
+                .map_err(|_| source_err(ErrorCode::InvalidPayload, "response is not valid JSON"))?;
             let raw_of = |field: &CompiledField| extract_json_field(&document, field);
             build_draft(source, op, request_url, Some(native_id), &raw_of).map_err(|reason| {
-                source_err(ErrorCode::InvalidListing, format!("listing page is invalid: {reason}"))
+                source_err(
+                    ErrorCode::InvalidListing,
+                    format!("listing page is invalid: {reason}"),
+                )
             })
         }
     }
@@ -536,7 +554,10 @@ fn build_draft(
         }
     }
     let url = url.ok_or("listing has no URL")?;
-    if !url.host().is_some_and(|h| source.descriptor.host_allowed(&h)) {
+    if !url
+        .host()
+        .is_some_and(|h| source.descriptor.host_allowed(&h))
+    {
         return Err("listing URL host is outside the declared domains".into());
     }
     provenance.push(FieldProvenance {
@@ -675,7 +696,9 @@ operations:
             text: text.into(),
             page,
             min_price: None,
-            max_price: Some(Money::new(shopper_domain::Currency::parse("BRL").unwrap(), 25_000).unwrap()),
+            max_price: Some(
+                Money::new(shopper_domain::Currency::parse("BRL").unwrap(), 25_000).unwrap(),
+            ),
             condition: Some(Condition::Used),
             category: None,
             location: Some(LocationFilter {
@@ -716,14 +739,24 @@ operations:
         );
         let detail = source.operation(OperationName::GetListing).unwrap();
         let listing = build_listing_request(&source, detail, "snes 1/2").unwrap();
-        assert_eq!(listing.as_str(), "https://example.invalid/item/snes%201%2F2");
         assert_eq!(
-            resolve_native_from_url(&source, &ValidatedUrl::parse("https://example.invalid/item/snes%201%2F2").unwrap())
-                .unwrap()
-                .native_id,
+            listing.as_str(),
+            "https://example.invalid/item/snes%201%2F2"
+        );
+        assert_eq!(
+            resolve_native_from_url(
+                &source,
+                &ValidatedUrl::parse("https://example.invalid/item/snes%201%2F2").unwrap()
+            )
+            .unwrap()
+            .native_id,
             "snes 1/2"
         );
-        assert!(resolve_native_from_url(&source, &ValidatedUrl::parse("https://other.invalid/item/1").unwrap()).is_none());
+        assert!(resolve_native_from_url(
+            &source,
+            &ValidatedUrl::parse("https://other.invalid/item/1").unwrap()
+        )
+        .is_none());
     }
 
     #[test]
@@ -748,12 +781,21 @@ operations:
         assert_eq!(installments.count, 10);
         assert_eq!(installments.amount.minor_units(), 10_999);
         assert_eq!(first.condition, Condition::Used);
-        assert_eq!(first.description.as_deref(), Some("Console & dois controles"));
-        assert_eq!(first.image_url.as_ref().unwrap().as_str(), "https://example.invalid/img/snes.jpg");
+        assert_eq!(
+            first.description.as_deref(),
+            Some("Console & dois controles")
+        );
+        assert_eq!(
+            first.image_url.as_ref().unwrap().as_str(),
+            "https://example.invalid/img/snes.jpg"
+        );
         let location = first.location.as_ref().unwrap();
         assert_eq!(location.city.as_deref(), Some("Rio de Janeiro"));
         assert_eq!(location.state.as_deref(), Some("RJ"));
-        assert!(first.provenance.iter().any(|p| p.field == "price" && p.method == "css"));
+        assert!(first
+            .provenance
+            .iter()
+            .any(|p| p.field == "price" && p.method == "css"));
 
         // The second listing has no price: it stays valid with price unknown.
         let second = &page.listings[1];
@@ -900,17 +942,33 @@ operations:
         )
         .unwrap();
         assert_eq!(page.listings.len(), 1);
-        assert_eq!(page.listings[0].price.as_ref().unwrap().minor_units(), 90_000);
-        assert_eq!(page.listings[0].location.as_ref().unwrap().city.as_deref(), Some("Niterói"));
+        assert_eq!(
+            page.listings[0].price.as_ref().unwrap().minor_units(),
+            90_000
+        );
+        assert_eq!(
+            page.listings[0].location.as_ref().unwrap().city.as_deref(),
+            Some("Niterói")
+        );
 
         // Empty array at declared path is explicit JSON evidence.
-        let empty = extract_search_page(&source, op, &request, &query("snes", 1), r#"{"data":{"results":[]}}"#).unwrap();
+        let empty = extract_search_page(
+            &source,
+            op,
+            &request,
+            &query("snes", 1),
+            r#"{"data":{"results":[]}}"#,
+        )
+        .unwrap();
         assert!(empty.valid_empty);
         // Missing path is drift.
-        let drift = extract_search_page(&source, op, &request, &query("snes", 1), r#"{"other":[]}"#).unwrap_err();
+        let drift =
+            extract_search_page(&source, op, &request, &query("snes", 1), r#"{"other":[]}"#)
+                .unwrap_err();
         assert_eq!(drift.code, ErrorCode::SelectorDrift);
         // Invalid payload is typed.
-        let bad = extract_search_page(&source, op, &request, &query("snes", 1), "not json").unwrap_err();
+        let bad =
+            extract_search_page(&source, op, &request, &query("snes", 1), "not json").unwrap_err();
         assert_eq!(bad.code, ErrorCode::InvalidPayload);
 
         let detail = source.operation(OperationName::GetListing).unwrap();

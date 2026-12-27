@@ -2,7 +2,9 @@
 //! The exact arithmetic lives in `shopper-domain::money`; this module is the
 //! extraction-facing entry point.
 
-use shopper_domain::{parse_installments, parse_localized, Currency, DomainError, Installments, Money};
+use shopper_domain::{
+    parse_installments, parse_localized, Currency, DomainError, Installments, Money,
+};
 
 pub fn parse_money(text: &str, locale: &str, currency: &str) -> Result<Money, DomainError> {
     let currency = Currency::parse(currency)?;

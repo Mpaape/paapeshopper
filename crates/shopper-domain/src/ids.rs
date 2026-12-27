@@ -247,6 +247,8 @@ mod tests {
     fn suffix_is_26_lowercase_characters() {
         let s = id_suffix(0);
         assert_eq!(s.len(), 26);
-        assert!(s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()));
+        assert!(s
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()));
     }
 }

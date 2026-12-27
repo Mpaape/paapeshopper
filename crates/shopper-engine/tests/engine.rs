@@ -11,8 +11,8 @@ use shopper_domain::search::{
 };
 use shopper_domain::source::{
     AccessBasis, AuthKind, HealthState, OperationName, OperationSpec, ReadContext,
-    ResolvedNativeKey, SourceAdapter, SourceDescriptor, SourceHealth, SourcePage, SourcePolicy,
-    SourceQuery, SourceRegistry, SourceKind,
+    ResolvedNativeKey, SourceAdapter, SourceDescriptor, SourceHealth, SourceKind, SourcePage,
+    SourcePolicy, SourceQuery, SourceRegistry,
 };
 use shopper_domain::watch::{NewWatch, WatchKind, WatchRule};
 use shopper_domain::{
@@ -47,9 +47,15 @@ async fn run_search(
     req: SearchRequest,
 ) -> shopper_domain::search::SearchPage {
     let run = engine.start_search(who, req).await.unwrap();
-    let state = engine.wait_for_search(&run.id, Duration::from_secs(5)).await.unwrap();
+    let state = engine
+        .wait_for_search(&run.id, Duration::from_secs(5))
+        .await
+        .unwrap();
     assert!(state.is_terminal(), "search did not finish: {state:?}");
-    engine.search_page(who, &run.id, None, Some(100)).await.unwrap()
+    engine
+        .search_page(who, &run.id, None, Some(100))
+        .await
+        .unwrap()
 }
 
 // ---------------------------------------------------------------------------
@@ -76,14 +82,25 @@ async fn search_filters_sorts_dedups_and_reports_every_state() {
     assert_eq!(page.status, SearchState::Complete);
     assert!(page.sources.iter().all(|s| s.status == SourceRunState::Ok));
     // Both sources answered structurally.
-    assert_eq!(page.total, 3, "items: {:?}", page.items.iter().map(|c| &c.title).collect::<Vec<_>>());
+    assert_eq!(
+        page.total,
+        3,
+        "items: {:?}",
+        page.items.iter().map(|c| &c.title).collect::<Vec<_>>()
+    );
     let titles: Vec<&str> = page.items.iter().map(|c| c.title.as_str()).collect();
     // Relevance: titles with the phrase "snes ..." first; ties by published_at
     // then listing id. No duplicate snes-2 even though page 2 repeated it.
     assert!(titles.contains(&"SNES original completo"));
     assert!(titles.contains(&"SNES Original completo com manuais"));
     assert!(titles.contains(&"SNES usado com dois controles"));
-    assert_eq!(page.items.iter().filter(|c| c.title == "SNES usado com dois controles").count(), 1);
+    assert_eq!(
+        page.items
+            .iter()
+            .filter(|c| c.title == "SNES usado com dois controles")
+            .count(),
+        1
+    );
     assert_eq!(page.items[0].title, "SNES Original completo com manuais");
     assert_eq!(page.items[2].title, "SNES usado com dois controles");
     for card in &page.items {
@@ -93,17 +110,36 @@ async fn search_filters_sorts_dedups_and_reports_every_state() {
     }
     // Unknown and out-of-range items are counted, never silently accepted.
     let excluded = &page.excluded;
-    assert_eq!(excluded.get("excluded_unknown_price").copied(), Some(2), "{excluded:?}");
-    assert_eq!(excluded.get("excluded_price_out_of_range").copied(), Some(3), "{excluded:?}");
+    assert_eq!(
+        excluded.get("excluded_unknown_price").copied(),
+        Some(2),
+        "{excluded:?}"
+    );
+    assert_eq!(
+        excluded.get("excluded_price_out_of_range").copied(),
+        Some(3),
+        "{excluded:?}"
+    );
     // Filters not enforced server-side are reported honestly, text is applied.
     assert!(page.applied_filters.contains(&"text".to_string()));
     assert!(page.unsupported_filters.contains(&"price_max".to_string()));
     assert!(page.unsupported_filters.contains(&"condition".to_string()));
-    assert!(!page.unsupported_filters.iter().any(|f| f == "order:relevance"));
+    assert!(!page
+        .unsupported_filters
+        .iter()
+        .any(|f| f == "order:relevance"));
 
     // The per-source statuses carry their own counts.
-    let loja = page.sources.iter().find(|s| s.source_id.as_str() == "loja-exemplo").unwrap();
-    let class = page.sources.iter().find(|s| s.source_id.as_str() == "classificados-exemplo").unwrap();
+    let loja = page
+        .sources
+        .iter()
+        .find(|s| s.source_id.as_str() == "loja-exemplo")
+        .unwrap();
+    let class = page
+        .sources
+        .iter()
+        .find(|s| s.source_id.as_str() == "classificados-exemplo")
+        .unwrap();
     assert_eq!(loja.count, 2);
     assert_eq!(class.count, 1);
     assert!(loja.latency_ms.is_some());
@@ -120,11 +156,19 @@ async fn partial_results_keep_source_states_separate() {
     assert_eq!(page.status, SearchState::Partial);
     assert!(page.partial);
     assert!(!page.items.is_empty());
-    let expired = page.sources.iter().find(|s| s.source_id.as_str() == "fonte-expirada").unwrap();
+    let expired = page
+        .sources
+        .iter()
+        .find(|s| s.source_id.as_str() == "fonte-expirada")
+        .unwrap();
     assert_eq!(expired.status, SourceRunState::AuthRequired);
     assert_eq!(expired.error_code, Some(ErrorCode::AuthRequired));
     assert_eq!(expired.count, 0);
-    let loja = page.sources.iter().find(|s| s.source_id.as_str() == "loja-exemplo").unwrap();
+    let loja = page
+        .sources
+        .iter()
+        .find(|s| s.source_id.as_str() == "loja-exemplo")
+        .unwrap();
     assert_eq!(loja.status, SourceRunState::Ok);
 }
 
@@ -148,7 +192,11 @@ async fn unknown_price_listing_is_kept_without_ceiling_and_excluded_with_one() {
     let h = harness().await;
     let ana = principal("ana");
     let all = run_search(&h.engine, &ana, request("snes", &["loja-exemplo"])).await;
-    let unknown = all.items.iter().find(|c| c.title == "Console SNES para peças").expect("unknown price item must appear without a ceiling");
+    let unknown = all
+        .items
+        .iter()
+        .find(|c| c.title == "Console SNES para peças")
+        .expect("unknown price item must appear without a ceiling");
     assert!(unknown.price.is_none());
     assert_eq!(unknown.price_kind, PriceKind::Unknown);
     assert_eq!(unknown.condition, Condition::ForParts);
@@ -161,8 +209,18 @@ async fn unknown_price_listing_is_kept_without_ceiling_and_excluded_with_one() {
         ..request("snes", &["loja-exemplo"])
     };
     let capped = run_search(&h.engine, &ana, req).await;
-    assert!(capped.items.iter().all(|c| c.title != "Console SNES para peças"));
-    assert!(capped.excluded.get("excluded_unknown_price").copied().unwrap_or(0) >= 1);
+    assert!(capped
+        .items
+        .iter()
+        .all(|c| c.title != "Console SNES para peças"));
+    assert!(
+        capped
+            .excluded
+            .get("excluded_unknown_price")
+            .copied()
+            .unwrap_or(0)
+            >= 1
+    );
 }
 
 #[tokio::test]
@@ -186,7 +244,13 @@ async fn unsupported_location_filter_is_reported_and_never_confirms_geography() 
     assert_eq!(page.status, SearchState::Complete);
     assert!(page.items.is_empty());
     assert!(page.unsupported_filters.contains(&"location".to_string()));
-    assert!(page.excluded.get("excluded_unconfirmed_location").copied().unwrap_or(0) >= 1);
+    assert!(
+        page.excluded
+            .get("excluded_unconfirmed_location")
+            .copied()
+            .unwrap_or(0)
+            >= 1
+    );
 }
 
 #[tokio::test]
@@ -198,14 +262,31 @@ async fn price_order_orders_comparable_prices_and_keeps_unknown_last() {
         ..request("snes", &["loja-exemplo", "classificados-exemplo"])
     };
     let page = run_search(&h.engine, &ana, req).await;
-    let amounts: Vec<Option<i64>> = page.items.iter().map(|c| c.price.as_ref().map(|m| m.minor_units())).collect();
+    let amounts: Vec<Option<i64>> = page
+        .items
+        .iter()
+        .map(|c| c.price.as_ref().map(|m| m.minor_units()))
+        .collect();
     // Known fixed prices ascending first: 22000, 23000, 24000, 109990, 120000, 249900; unknown last.
-    assert_eq!(&amounts[..6], &[Some(22_000), Some(23_000), Some(24_000), Some(109_990), Some(120_000), Some(249_900)]);
+    assert_eq!(
+        &amounts[..6],
+        &[
+            Some(22_000),
+            Some(23_000),
+            Some(24_000),
+            Some(109_990),
+            Some(120_000),
+            Some(249_900)
+        ]
+    );
     assert_eq!(amounts[6], None);
     assert_eq!(amounts[7], None);
-    assert!(page.unsupported_filters.contains(&"order:price_asc".to_string()));
+    assert!(page
+        .unsupported_filters
+        .contains(&"order:price_asc".to_string()));
 
-    let unknown_only = run_search(&h.engine, &ana, request("snes", &["classificados-exemplo"])).await;
+    let unknown_only =
+        run_search(&h.engine, &ana, request("snes", &["classificados-exemplo"])).await;
     let sorted_newest = run_search(
         &h.engine,
         &ana,
@@ -228,34 +309,76 @@ async fn search_pagination_cursor_is_signed_bound_to_person_and_run() {
         .start_search(&ana, request("snes", &["loja-exemplo"]))
         .await
         .unwrap();
-    h.engine.wait_for_search(&run.id, Duration::from_secs(5)).await.unwrap();
+    h.engine
+        .wait_for_search(&run.id, Duration::from_secs(5))
+        .await
+        .unwrap();
 
-    let first = h.engine.search_page(&ana, &run.id, None, Some(2)).await.unwrap();
+    let first = h
+        .engine
+        .search_page(&ana, &run.id, None, Some(2))
+        .await
+        .unwrap();
     assert_eq!(first.items.len(), 2);
     assert_eq!(first.total, 5);
-    let cursor = first.next_cursor.clone().expect("more results must carry a cursor");
-    let second = h.engine.search_page(&ana, &run.id, Some(&cursor), Some(10)).await.unwrap();
+    let cursor = first
+        .next_cursor
+        .clone()
+        .expect("more results must carry a cursor");
+    let second = h
+        .engine
+        .search_page(&ana, &run.id, Some(&cursor), Some(10))
+        .await
+        .unwrap();
     assert_eq!(second.items.len(), 3);
     assert!(second.next_cursor.is_none());
-    let mut seen: Vec<String> = first.items.iter().chain(second.items.iter()).map(|c| c.listing_id.to_string()).collect();
+    let mut seen: Vec<String> = first
+        .items
+        .iter()
+        .chain(second.items.iter())
+        .map(|c| c.listing_id.to_string())
+        .collect();
     seen.sort();
     seen.dedup();
     assert_eq!(seen.len(), 5, "ids never repeat across pages of a search");
 
     // Tampered cursor is refused.
-    let err = h.engine.search_page(&ana, &run.id, Some(&format!("{cursor}x")), Some(10)).await.unwrap_err();
+    let err = h
+        .engine
+        .search_page(&ana, &run.id, Some(&format!("{cursor}x")), Some(10))
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::InvalidCursor);
     // Another person's cursor is refused on this run (and the run itself is not theirs).
-    let rui_run = h.engine.start_search(&rui, request("snes", &["loja-exemplo"])).await.unwrap();
-    h.engine.wait_for_search(&rui_run.id, Duration::from_secs(5)).await.unwrap();
-    let err = h.engine.search_page(&rui, &rui_run.id, Some(&cursor), Some(10)).await.unwrap_err();
+    let rui_run = h
+        .engine
+        .start_search(&rui, request("snes", &["loja-exemplo"]))
+        .await
+        .unwrap();
+    h.engine
+        .wait_for_search(&rui_run.id, Duration::from_secs(5))
+        .await
+        .unwrap();
+    let err = h
+        .engine
+        .search_page(&rui, &rui_run.id, Some(&cursor), Some(10))
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::InvalidCursor);
-    let err = h.engine.search_page(&rui, &run.id, None, None).await.unwrap_err();
+    let err = h
+        .engine
+        .search_page(&rui, &run.id, None, None)
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::NotFound);
 
     // Expired cursor is refused once the clock moves past its validity.
     h.clock.advance(time::Duration::days(8));
-    let err = h.engine.search_page(&ana, &run.id, Some(&cursor), Some(10)).await.unwrap_err();
+    let err = h
+        .engine
+        .search_page(&ana, &run.id, Some(&cursor), Some(10))
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::InvalidCursor);
 }
 
@@ -268,11 +391,19 @@ async fn default_sources_consult_enabled_eligible_ones_only_and_report_failures(
     // the search is partial and says which source needs attention.
     assert_eq!(page.status, SearchState::Partial);
     assert_eq!(page.sources.len(), 3);
-    assert!(page.sources.iter().any(|s| s.source_id.as_str() == "fonte-expirada" && s.status == SourceRunState::AuthRequired));
+    assert!(page
+        .sources
+        .iter()
+        .any(|s| s.source_id.as_str() == "fonte-expirada"
+            && s.status == SourceRunState::AuthRequired));
     assert!(!page.items.is_empty());
 
     // An unknown explicit source is a request error, not a silent omission.
-    let err = h.engine.start_search(&ana, request("snes", &["nao-existe"])).await.unwrap_err();
+    let err = h
+        .engine
+        .start_search(&ana, request("snes", &["nao-existe"]))
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::InvalidRequest);
 }
 
@@ -285,7 +416,11 @@ async fn disabled_source_stops_future_calls_and_preserves_observations() {
     let saved_listing = first.items[0].listing_id.clone();
 
     let admin = principal("operator");
-    let view = h.engine.set_source_enabled(&admin, &source("loja-exemplo"), false).await.unwrap();
+    let view = h
+        .engine
+        .set_source_enabled(&admin, &source("loja-exemplo"), false)
+        .await
+        .unwrap();
     assert!(!view.enabled);
     assert!(view.executable_operations.is_empty());
 
@@ -304,11 +439,18 @@ async fn disabled_source_stops_future_calls_and_preserves_observations() {
         scopes: vec![shopper_domain::auth::Scope::SourcesRead],
         token_id: None,
     };
-    let err = h.engine.set_source_enabled(&limited, &source("loja-exemplo"), true).await.unwrap_err();
+    let err = h
+        .engine
+        .set_source_enabled(&limited, &source("loja-exemplo"), true)
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::Forbidden);
 
     // Re-enabling restores search.
-    h.engine.set_source_enabled(&admin, &source("loja-exemplo"), true).await.unwrap();
+    h.engine
+        .set_source_enabled(&admin, &source("loja-exemplo"), true)
+        .await
+        .unwrap();
     let page = run_search(&h.engine, &ana, request("snes", &["loja-exemplo"])).await;
     assert_eq!(page.status, SearchState::Complete);
     // The audit log records both admin changes.
@@ -336,24 +478,55 @@ async fn resolves_a_supported_url_reads_detail_and_prices() {
     let installments = detail.card.installments.as_ref().unwrap();
     assert_eq!(installments.count, 10);
     assert_eq!(installments.amount.minor_units(), 10_999);
-    assert_eq!(detail.attributes.get("voltagem").map(String::as_str), Some("110V"));
+    assert_eq!(
+        detail.attributes.get("voltagem").map(String::as_str),
+        Some("110V")
+    );
     assert_eq!(detail.card.category.as_deref(), Some("Games"));
-    assert_eq!(detail.card.seller.as_ref().unwrap().name.as_deref(), Some("Loja Exemplo"));
-    assert_eq!(detail.card.location.as_ref().unwrap().city.as_deref(), Some("Rio de Janeiro"));
+    assert_eq!(
+        detail.card.seller.as_ref().unwrap().name.as_deref(),
+        Some("Loja Exemplo")
+    );
+    assert_eq!(
+        detail.card.location.as_ref().unwrap().city.as_deref(),
+        Some("Rio de Janeiro")
+    );
     assert!(!detail.card.stale);
     // Provenance records extraction method and path for critical fields.
-    assert!(detail.provenance.iter().any(|p| p.field == "price" && p.method == "css"));
+    assert!(detail
+        .provenance
+        .iter()
+        .any(|p| p.field == "price" && p.method == "css"));
 
-    let prices = h.engine.listing_prices(&ana, &detail.card.listing_id).await.unwrap();
+    let prices = h
+        .engine
+        .listing_prices(&ana, &detail.card.listing_id)
+        .await
+        .unwrap();
     assert_eq!(prices.len(), 1);
     assert_eq!(prices[0].minor_units, 109_990);
 
     // Hosts outside every source, private addresses and wrong path shapes are refused.
-    let err = h.engine.resolve_url(&ana, "https://evil.invalid/item/1").await.unwrap_err();
-    assert!(matches!(err.code(), ErrorCode::NotFound | ErrorCode::PolicyBlocked));
-    let err = h.engine.resolve_url(&ana, "http://127.0.0.1/secret").await.unwrap_err();
+    let err = h
+        .engine
+        .resolve_url(&ana, "https://evil.invalid/item/1")
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err.code(),
+        ErrorCode::NotFound | ErrorCode::PolicyBlocked
+    ));
+    let err = h
+        .engine
+        .resolve_url(&ana, "http://127.0.0.1/secret")
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::PolicyBlocked);
-    let err = h.engine.resolve_url(&ana, "https://loja-exemplo.example.invalid/another/path").await.unwrap_err();
+    let err = h
+        .engine
+        .resolve_url(&ana, "https://loja-exemplo.example.invalid/another/path")
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::NotFoundConfirmed);
 }
 
@@ -387,20 +560,41 @@ async fn failed_refresh_marks_stale_and_never_marks_sold() {
     };
     let recorded = h
         .repo
-        .record_listing(&source_id, "public", &draft, datetime!(2026-12-27 10:00 UTC), "fonte-expirada@0.1.0")
+        .record_listing(
+            &source_id,
+            "public",
+            &draft,
+            datetime!(2026-12-27 10:00 UTC),
+            "fonte-expirada@0.1.0",
+        )
         .await
         .unwrap();
     // Make the observation old enough to pass the refresh spacing rule.
     assert!(recorded.created);
 
-    let err = h.engine.refresh_listing(&ana, &recorded.listing_id).await.unwrap_err();
+    let err = h
+        .engine
+        .refresh_listing(&ana, &recorded.listing_id)
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::AuthRequired);
-    let detail = h.engine.get_listing(&ana, &recorded.listing_id).await.unwrap();
-    assert!(detail.card.stale, "failed refresh must mark the last observation stale");
+    let detail = h
+        .engine
+        .get_listing(&ana, &recorded.listing_id)
+        .await
+        .unwrap();
+    assert!(
+        detail.card.stale,
+        "failed refresh must mark the last observation stale"
+    );
     assert_eq!(detail.card.availability, Availability::Available);
     assert_eq!(detail.card.price.as_ref().unwrap().minor_units(), 15_000);
     // Immediate second refresh is rate-limited instead of hammering the origin.
-    let err = h.engine.refresh_listing(&ana, &recorded.listing_id).await.unwrap_err();
+    let err = h
+        .engine
+        .refresh_listing(&ana, &recorded.listing_id)
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::TooManyRequests);
 }
 
@@ -421,18 +615,31 @@ async fn favorites_collections_and_idempotent_writes() {
     let body = serde_json::json!({ "listing_id": listing.as_str(), "note": "primeiro" });
     let (status1, first) = h
         .engine
-        .idempotent::<shopper_domain::ports::Favorite, _, _>(&ana.person_id, "add_favorite", Some("key-1"), &body, || async {
-            let fav = h.engine.add_favorite(&ana, &listing, Some("primeiro".into())).await?;
-            Ok((201, fav))
-        })
+        .idempotent::<shopper_domain::ports::Favorite, _, _>(
+            &ana.person_id,
+            "add_favorite",
+            Some("key-1"),
+            &body,
+            || async {
+                let fav = h
+                    .engine
+                    .add_favorite(&ana, &listing, Some("primeiro".into()))
+                    .await?;
+                Ok((201, fav))
+            },
+        )
         .await
         .unwrap();
     assert_eq!(status1, 201);
     let (status2, replay) = h
         .engine
-        .idempotent::<shopper_domain::ports::Favorite, _, _>(&ana.person_id, "add_favorite", Some("key-1"), &body, || async {
-            unreachable!("replay must not execute the operation again")
-        })
+        .idempotent::<shopper_domain::ports::Favorite, _, _>(
+            &ana.person_id,
+            "add_favorite",
+            Some("key-1"),
+            &body,
+            || async { unreachable!("replay must not execute the operation again") },
+        )
         .await
         .unwrap();
     assert_eq!(status2, 201);
@@ -454,31 +661,73 @@ async fn favorites_collections_and_idempotent_writes() {
     // Same key under another person is independent.
     let (_, rui_fav) = h
         .engine
-        .idempotent(&rui.person_id, "add_favorite", Some("key-1"), &body, || async {
-            let fav = h.engine.add_favorite(&rui, &listing, None).await?;
-            Ok((201, fav))
-        })
+        .idempotent(
+            &rui.person_id,
+            "add_favorite",
+            Some("key-1"),
+            &body,
+            || async {
+                let fav = h.engine.add_favorite(&rui, &listing, None).await?;
+                Ok((201, fav))
+            },
+        )
         .await
         .unwrap();
     assert_ne!(first, rui_fav);
 
     // Adding again without a key is idempotent by unique key.
     let again = h.engine.add_favorite(&ana, &listing, None).await.unwrap();
-    assert_eq!(again.id, serde_json::from_value::<shopper_domain::ports::Favorite>(first).unwrap().id);
+    assert_eq!(
+        again.id,
+        serde_json::from_value::<shopper_domain::ports::Favorite>(first)
+            .unwrap()
+            .id
+    );
     assert_eq!(h.engine.list_favorites(&ana).await.unwrap().len(), 1);
     assert_eq!(h.engine.list_favorites(&rui).await.unwrap().len(), 1);
 
     // Collections: private, renamed, items added/removed idempotently.
-    let col = h.engine.create_collection(&ana, "RetroGaming 2027").await.unwrap();
+    let col = h
+        .engine
+        .create_collection(&ana, "RetroGaming 2027")
+        .await
+        .unwrap();
     assert!(h.engine.list_collection_cards(&rui, &col.id).await.is_err());
-    assert!(h.engine.add_collection_item(&rui, &col.id, &listing).await.is_err());
-    assert!(h.engine.add_collection_item(&ana, &col.id, &listing).await.unwrap());
-    assert!(!h.engine.add_collection_item(&ana, &col.id, &listing).await.unwrap());
-    assert_eq!(h.engine.list_collection_cards(&ana, &col.id).await.unwrap().len(), 1);
-    let renamed = h.engine.rename_collection(&ana, &col.id, "Homelab").await.unwrap();
+    assert!(h
+        .engine
+        .add_collection_item(&rui, &col.id, &listing)
+        .await
+        .is_err());
+    assert!(h
+        .engine
+        .add_collection_item(&ana, &col.id, &listing)
+        .await
+        .unwrap());
+    assert!(!h
+        .engine
+        .add_collection_item(&ana, &col.id, &listing)
+        .await
+        .unwrap());
+    assert_eq!(
+        h.engine
+            .list_collection_cards(&ana, &col.id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    let renamed = h
+        .engine
+        .rename_collection(&ana, &col.id, "Homelab")
+        .await
+        .unwrap();
     assert_eq!(renamed.title, "Homelab");
     assert!(!h.engine.delete_collection(&rui, &col.id).await.unwrap());
-    assert!(h.engine.remove_collection_item(&ana, &col.id, &listing).await.unwrap());
+    assert!(h
+        .engine
+        .remove_collection_item(&ana, &col.id, &listing)
+        .await
+        .unwrap());
     assert!(h.engine.delete_collection(&ana, &col.id).await.unwrap());
 
     // Removing a favorite only affects the caller; it is idempotent.
@@ -500,33 +749,91 @@ async fn objects_of_another_person_are_not_found() {
     let listing = page.items[0].listing_id.clone();
     let watch = h
         .engine
-        .create_watch(&ana, NewWatch {
-            kind: WatchKind::Listing,
-            listing_id: Some(listing.clone()),
-            query: None,
-            rule: WatchRule::PriceBelow {
-                target: brl(500_000),
-                notify_first_below: false,
-                rearm_hysteresis_bps: 0,
+        .create_watch(
+            &ana,
+            NewWatch {
+                kind: WatchKind::Listing,
+                listing_id: Some(listing.clone()),
+                query: None,
+                rule: WatchRule::PriceBelow {
+                    target: brl(500_000),
+                    notify_first_below: false,
+                    rearm_hysteresis_bps: 0,
+                },
+                interval_seconds: Some(3600),
             },
-            interval_seconds: Some(3600),
-        })
+        )
         .await
         .unwrap();
     let col = h.engine.create_collection(&ana, "Minha").await.unwrap();
     h.engine.add_favorite(&ana, &listing, None).await.unwrap();
 
-    assert_eq!(h.engine.search_page(&rui, &page.search_id, None, None).await.unwrap_err().code(), ErrorCode::NotFound);
-    assert_eq!(h.engine.search_status(&rui, &page.search_id).await.unwrap_err().code(), ErrorCode::NotFound);
-    assert_eq!(h.engine.cancel_search(&rui, &page.search_id).await.unwrap_err().code(), ErrorCode::NotFound);
-    assert_eq!(h.engine.get_watch(&rui, &watch.id).await.unwrap_err().code(), ErrorCode::NotFound);
-    assert_eq!(h.engine.run_watch_now(&rui, &watch.id).await.unwrap_err().code(), ErrorCode::NotFound);
+    assert_eq!(
+        h.engine
+            .search_page(&rui, &page.search_id, None, None)
+            .await
+            .unwrap_err()
+            .code(),
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        h.engine
+            .search_status(&rui, &page.search_id)
+            .await
+            .unwrap_err()
+            .code(),
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        h.engine
+            .cancel_search(&rui, &page.search_id)
+            .await
+            .unwrap_err()
+            .code(),
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        h.engine
+            .get_watch(&rui, &watch.id)
+            .await
+            .unwrap_err()
+            .code(),
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        h.engine
+            .run_watch_now(&rui, &watch.id)
+            .await
+            .unwrap_err()
+            .code(),
+        ErrorCode::NotFound
+    );
     assert!(!h.engine.delete_watch(&rui, &watch.id).await.unwrap());
-    assert_eq!(h.engine.list_collection_cards(&rui, &col.id).await.unwrap_err().code(), ErrorCode::NotFound);
+    assert_eq!(
+        h.engine
+            .list_collection_cards(&rui, &col.id)
+            .await
+            .unwrap_err()
+            .code(),
+        ErrorCode::NotFound
+    );
     assert!(h.engine.list_favorites(&rui).await.unwrap().is_empty());
     assert!(h.engine.list_watches(&rui).await.unwrap().is_empty());
-    assert!(h.engine.list_alerts(&rui, false, 10).await.unwrap().is_empty());
-    assert_eq!(h.engine.get_listing(&rui, &listing).await.unwrap().card.listing_id, listing);
+    assert!(h
+        .engine
+        .list_alerts(&rui, false, 10)
+        .await
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        h.engine
+            .get_listing(&rui, &listing)
+            .await
+            .unwrap()
+            .card
+            .listing_id,
+        listing
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -543,26 +850,60 @@ async fn history_and_saved_searches_are_personal() {
     let history = h.engine.list_history(&ana, 10).await.unwrap();
     assert_eq!(history.len(), 2);
     assert!(h.engine.list_history(&rui, 10).await.unwrap().is_empty());
-    assert!(!h.engine.delete_history_entry(&rui, &history[0].id).await.unwrap());
-    assert!(h.engine.delete_history_entry(&ana, &history[0].id).await.unwrap());
+    assert!(!h
+        .engine
+        .delete_history_entry(&rui, &history[0].id)
+        .await
+        .unwrap());
+    assert!(h
+        .engine
+        .delete_history_entry(&ana, &history[0].id)
+        .await
+        .unwrap());
     assert_eq!(h.engine.clear_history(&ana).await.unwrap(), 1);
 
     let saved = h
         .engine
-        .create_saved_search(&ana, "SNES até 250".to_string(), SearchRequest {
-            filters: SearchFilters { max_price: Some(brl(25_000)), ..Default::default() },
-            ..request("snes", &["loja-exemplo"])
-        })
+        .create_saved_search(
+            &ana,
+            "SNES até 250".to_string(),
+            SearchRequest {
+                filters: SearchFilters {
+                    max_price: Some(brl(25_000)),
+                    ..Default::default()
+                },
+                ..request("snes", &["loja-exemplo"])
+            },
+        )
         .await
         .unwrap();
-    let paused = h.engine.update_saved_search(&ana, &saved.id, None, None, Some(true)).await.unwrap();
+    let paused = h
+        .engine
+        .update_saved_search(&ana, &saved.id, None, None, Some(true))
+        .await
+        .unwrap();
     assert!(paused.paused);
-    let err = h.engine.run_saved_search(&ana, &saved.id).await.unwrap_err();
+    let err = h
+        .engine
+        .run_saved_search(&ana, &saved.id)
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::Conflict);
-    assert!(h.engine.update_saved_search(&rui, &saved.id, Some("x".into()), None, None).await.is_err());
-    h.engine.update_saved_search(&ana, &saved.id, None, None, Some(false)).await.unwrap();
+    assert!(h
+        .engine
+        .update_saved_search(&rui, &saved.id, Some("x".into()), None, None)
+        .await
+        .is_err());
+    h.engine
+        .update_saved_search(&ana, &saved.id, None, None, Some(false))
+        .await
+        .unwrap();
     let rerun = h.engine.run_saved_search(&ana, &saved.id).await.unwrap();
-    let state = h.engine.wait_for_search(&rerun.id, Duration::from_secs(5)).await.unwrap();
+    let state = h
+        .engine
+        .wait_for_search(&rerun.id, Duration::from_secs(5))
+        .await
+        .unwrap();
     assert_eq!(state, SearchState::Complete);
     assert!(h.engine.delete_saved_search(&ana, &saved.id).await.unwrap());
     assert!(!h.engine.delete_saved_search(&rui, &saved.id).await.unwrap());
@@ -574,9 +915,19 @@ async fn history_and_saved_searches_are_personal() {
 
 #[tokio::test]
 async fn tokens_have_scopes_and_revocation() {
-    let h = harness_at(repo_fixtures(), datetime!(2026-12-27 15:00 UTC), Some("admin-secret-token-value-0001")).await;
+    let h = harness_at(
+        repo_fixtures(),
+        datetime!(2026-12-27 15:00 UTC),
+        Some("admin-secret-token-value-0001"),
+    )
+    .await;
     // Admin bootstrap token.
-    let admin = h.engine.authenticate("admin-secret-token-value-0001").await.unwrap().unwrap();
+    let admin = h
+        .engine
+        .authenticate("admin-secret-token-value-0001")
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(admin.person_id.as_str(), "operator");
     assert!(admin.has(shopper_domain::auth::Scope::AdminSources));
     assert!(h.engine.authenticate("wrong").await.unwrap().is_none());
@@ -587,7 +938,10 @@ async fn tokens_have_scopes_and_revocation() {
         .create_token(
             PersonId::parse("rui").unwrap(),
             "cli".into(),
-            vec![shopper_domain::auth::Scope::ListingsRead, shopper_domain::auth::Scope::FavoritesWrite],
+            vec![
+                shopper_domain::auth::Scope::ListingsRead,
+                shopper_domain::auth::Scope::FavoritesWrite,
+            ],
         )
         .await
         .unwrap();
@@ -598,11 +952,26 @@ async fn tokens_have_scopes_and_revocation() {
     assert_eq!(principal.person_id.as_str(), "rui");
     assert!(principal.has(shopper_domain::auth::Scope::FavoritesWrite));
     assert!(!principal.has(shopper_domain::auth::Scope::WatchesWrite));
-    assert_eq!(h.engine.list_tokens(&PersonId::parse("rui").unwrap()).await.unwrap().len(), 1);
+    assert_eq!(
+        h.engine
+            .list_tokens(&PersonId::parse("rui").unwrap())
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
 
-    assert!(h.engine.revoke_token(&PersonId::parse("rui").unwrap(), &record.id).await.unwrap());
+    assert!(h
+        .engine
+        .revoke_token(&PersonId::parse("rui").unwrap(), &record.id)
+        .await
+        .unwrap());
     assert!(h.engine.authenticate(&plaintext).await.unwrap().is_none());
-    assert!(!h.engine.revoke_token(&PersonId::parse("rui").unwrap(), &record.id).await.unwrap());
+    assert!(!h
+        .engine
+        .revoke_token(&PersonId::parse("rui").unwrap(), &record.id)
+        .await
+        .unwrap());
 }
 
 // ---------------------------------------------------------------------------
@@ -614,10 +983,18 @@ async fn accounts_report_unsupported_flows_and_revoke_owned_records() {
     let h = harness().await;
     let ana = principal("ana");
     // A source without auth methods needs no account.
-    let err = h.engine.connect_account(&ana, &source("loja-exemplo")).await.unwrap_err();
+    let err = h
+        .engine
+        .connect_account(&ana, &source("loja-exemplo"))
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::InvalidRequest);
     // Unknown source.
-    let err = h.engine.connect_account(&ana, &source("nao-existe")).await.unwrap_err();
+    let err = h
+        .engine
+        .connect_account(&ana, &source("nao-existe"))
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), ErrorCode::NotFound);
 
     let account = shopper_domain::accounts::SourceAccount {
@@ -634,10 +1011,20 @@ async fn accounts_report_unsupported_flows_and_revoke_owned_records() {
     h.repo.create_account(&account).await.unwrap();
     assert_eq!(h.engine.list_accounts(&ana).await.unwrap().len(), 1);
     let rui = principal("rui");
-    assert!(h.engine.revoke_account(&rui, &account.id).await.unwrap_err().code() == ErrorCode::NotFound);
+    assert!(
+        h.engine
+            .revoke_account(&rui, &account.id)
+            .await
+            .unwrap_err()
+            .code()
+            == ErrorCode::NotFound
+    );
     h.engine.revoke_account(&ana, &account.id).await.unwrap();
     let accounts = h.engine.list_accounts(&ana).await.unwrap();
-    assert_eq!(accounts[0].state, shopper_domain::accounts::AccountState::Revoked);
+    assert_eq!(
+        accounts[0].state,
+        shopper_domain::accounts::AccountState::Revoked
+    );
     // Export contains the personal data without any secret.
     let export = h.engine.export_person(&ana).await.unwrap();
     assert!(export.get("accounts").is_some());
@@ -658,21 +1045,45 @@ impl SourceAdapter for SlowAdapter {
         &self.descriptor
     }
 
-    async fn search(&self, _ctx: &ReadContext, _query: &SourceQuery) -> Result<SourcePage, SourceError> {
+    async fn search(
+        &self,
+        _ctx: &ReadContext,
+        _query: &SourceQuery,
+    ) -> Result<SourcePage, SourceError> {
         tokio::time::sleep(Duration::from_secs(30)).await;
-        Err(SourceError::new(ErrorCode::UpstreamTimeout, "slow source finished late"))
+        Err(SourceError::new(
+            ErrorCode::UpstreamTimeout,
+            "slow source finished late",
+        ))
     }
 
-    async fn get_listing(&self, _ctx: &ReadContext, _native_id: &str) -> Result<ListingDraft, SourceError> {
-        Err(SourceError::new(ErrorCode::UnsupportedOperation, "not supported"))
+    async fn get_listing(
+        &self,
+        _ctx: &ReadContext,
+        _native_id: &str,
+    ) -> Result<ListingDraft, SourceError> {
+        Err(SourceError::new(
+            ErrorCode::UnsupportedOperation,
+            "not supported",
+        ))
     }
 
-    async fn resolve_url(&self, _ctx: &ReadContext, _url: &ValidatedUrl) -> Result<ResolvedNativeKey, SourceError> {
-        Err(SourceError::new(ErrorCode::UnsupportedOperation, "not supported"))
+    async fn resolve_url(
+        &self,
+        _ctx: &ReadContext,
+        _url: &ValidatedUrl,
+    ) -> Result<ResolvedNativeKey, SourceError> {
+        Err(SourceError::new(
+            ErrorCode::UnsupportedOperation,
+            "not supported",
+        ))
     }
 
     async fn probe(&self, _ctx: &ReadContext) -> Result<SourceHealth, SourceError> {
-        Err(SourceError::new(ErrorCode::UnsupportedOperation, "not supported"))
+        Err(SourceError::new(
+            ErrorCode::UnsupportedOperation,
+            "not supported",
+        ))
     }
 }
 
@@ -739,7 +1150,9 @@ async fn cancel_frees_slots_and_leaves_no_running_state() {
     };
     let registry = WithSlowSource {
         inner: common::build_registry(&repo_fixtures()),
-        slow: Arc::new(SlowAdapter { descriptor: slow_descriptor }),
+        slow: Arc::new(SlowAdapter {
+            descriptor: slow_descriptor,
+        }),
     };
     let engine = Engine::new(
         h.repo.clone(),
@@ -757,12 +1170,21 @@ async fn cancel_frees_slots_and_leaves_no_running_state() {
     tokio::time::sleep(Duration::from_millis(40)).await;
     let state = engine.cancel_search(&ana, &run.id).await.unwrap();
     assert_eq!(state, SearchState::Cancelled);
-    let waited = engine.wait_for_search(&run.id, Duration::from_secs(3)).await.unwrap();
+    let waited = engine
+        .wait_for_search(&run.id, Duration::from_secs(3))
+        .await
+        .unwrap();
     assert_eq!(waited, SearchState::Cancelled);
     let status = engine.search_status(&ana, &run.id).await.unwrap();
     assert_eq!(status.status, SearchState::Cancelled);
-    assert!(!status.sources.iter().any(|s| matches!(s.status, SourceRunState::Pending | SourceRunState::Running)));
-    assert!(status.sources.iter().any(|s| s.source_id.as_str() == "fonte-lenta" && s.status == SourceRunState::Cancelled));
+    assert!(!status
+        .sources
+        .iter()
+        .any(|s| matches!(s.status, SourceRunState::Pending | SourceRunState::Running)));
+    assert!(status
+        .sources
+        .iter()
+        .any(|s| s.source_id.as_str() == "fonte-lenta" && s.status == SourceRunState::Cancelled));
 
     // The engine still serves new searches on the fast source.
     let page = run_search(&engine, &ana, request("snes", &["loja-exemplo"])).await;

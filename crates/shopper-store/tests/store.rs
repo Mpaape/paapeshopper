@@ -71,7 +71,9 @@ fn draft(native_id: &str, price: Option<i64>) -> ListingDraft {
 
 async fn open() -> (tempfile::TempDir, SqliteStore) {
     let dir = tempdir().unwrap();
-    let store = SqliteStore::open(&dir.path().join("shopper.db")).await.unwrap();
+    let store = SqliteStore::open(&dir.path().join("shopper.db"))
+        .await
+        .unwrap();
     (dir, store)
 }
 
@@ -84,13 +86,25 @@ fn money_helper_is_positive() {
 async fn record_listing_dedups_by_source_native_scope_and_keeps_price_history() {
     let (_dir, store) = open().await;
     let first = store
-        .record_listing(&source(), "public", &draft("snes-1", Some(109_990)), now(), "loja-exemplo@0.1.0")
+        .record_listing(
+            &source(),
+            "public",
+            &draft("snes-1", Some(109_990)),
+            now(),
+            "loja-exemplo@0.1.0",
+        )
         .await
         .unwrap();
     assert!(first.created);
     let later = now() + time::Duration::minutes(10);
     let second = store
-        .record_listing(&source(), "public", &draft("snes-1", Some(99_990)), later, "loja-exemplo@0.1.0")
+        .record_listing(
+            &source(),
+            "public",
+            &draft("snes-1", Some(99_990)),
+            later,
+            "loja-exemplo@0.1.0",
+        )
         .await
         .unwrap();
     assert!(!second.created);
@@ -105,23 +119,43 @@ async fn record_listing_dedups_by_source_native_scope_and_keeps_price_history() 
 
     // Another scope is another listing, not a collision.
     let other_scope = store
-        .record_listing(&source(), "account-x", &draft("snes-1", None), later, "loja-exemplo@0.1.0")
+        .record_listing(
+            &source(),
+            "account-x",
+            &draft("snes-1", None),
+            later,
+            "loja-exemplo@0.1.0",
+        )
         .await
         .unwrap();
     assert!(other_scope.created);
     assert_ne!(other_scope.listing_id, first.listing_id);
     assert!(other_scope.card.price.is_none());
 
-    let detail = store.get_listing_detail(&first.listing_id).await.unwrap().unwrap();
-    assert_eq!(detail.attributes.get("voltagem").map(String::as_str), Some("127V"));
-    assert_eq!(detail.card.seller.unwrap().name.as_deref(), Some("Loja Exemplo"));
+    let detail = store
+        .get_listing_detail(&first.listing_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        detail.attributes.get("voltagem").map(String::as_str),
+        Some("127V")
+    );
+    assert_eq!(
+        detail.card.seller.unwrap().name.as_deref(),
+        Some("Loja Exemplo")
+    );
 
     // A failed refresh marks the current observation stale without marking it sold/removed.
     store
         .mark_listing_refresh_failed(&first.listing_id, later + time::Duration::minutes(1))
         .await
         .unwrap();
-    let card = store.get_listing_card(&first.listing_id).await.unwrap().unwrap();
+    let card = store
+        .get_listing_card(&first.listing_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(card.stale);
     assert_eq!(card.availability, Availability::Available);
     assert_eq!(card.price.as_ref().unwrap().minor_units(), 99_990);
@@ -131,40 +165,88 @@ async fn record_listing_dedups_by_source_native_scope_and_keeps_price_history() 
 async fn favorites_are_idempotent_and_owned_by_person() {
     let (_dir, store) = open().await;
     let record = store
-        .record_listing(&source(), "public", &draft("snes-1", Some(20_000)), now(), "v1")
+        .record_listing(
+            &source(),
+            "public",
+            &draft("snes-1", Some(20_000)),
+            now(),
+            "v1",
+        )
         .await
         .unwrap();
     let ana = person("ana");
     let rui = person("rui");
 
-    let a1 = store.add_favorite(&ana, &record.listing_id, Some("para coleção"), now()).await.unwrap();
-    let a2 = store.add_favorite(&ana, &record.listing_id, None, now()).await.unwrap();
+    let a1 = store
+        .add_favorite(&ana, &record.listing_id, Some("para coleção"), now())
+        .await
+        .unwrap();
+    let a2 = store
+        .add_favorite(&ana, &record.listing_id, None, now())
+        .await
+        .unwrap();
     assert_eq!(a1.id, a2.id);
-    assert!(store.get_favorite(&rui, &record.listing_id).await.unwrap().is_none());
+    assert!(store
+        .get_favorite(&rui, &record.listing_id)
+        .await
+        .unwrap()
+        .is_none());
     assert!(store.list_favorites(&rui).await.unwrap().is_empty());
     let views = store.list_favorites(&ana).await.unwrap();
     assert_eq!(views.len(), 1);
     assert!(views[0].card.is_some());
 
     // Collections are private too.
-    let col = store.create_collection(&ana, "RetroGaming", now()).await.unwrap();
+    let col = store
+        .create_collection(&ana, "RetroGaming", now())
+        .await
+        .unwrap();
     assert!(store.get_collection(&rui, &col.id).await.unwrap().is_none());
     assert_eq!(
-        store.add_collection_item(&rui, &col.id, &record.listing_id, now()).await,
+        store
+            .add_collection_item(&rui, &col.id, &record.listing_id, now())
+            .await,
         Err(shopper_domain::DomainError::NotFound)
     );
-    assert!(store.add_collection_item(&ana, &col.id, &record.listing_id, now()).await.unwrap());
-    assert!(!store.add_collection_item(&ana, &col.id, &record.listing_id, now()).await.unwrap());
-    assert_eq!(store.list_collection_cards(&ana, &col.id).await.unwrap().unwrap().len(), 1);
-    assert!(store.list_collection_cards(&rui, &col.id).await.unwrap().is_none());
+    assert!(store
+        .add_collection_item(&ana, &col.id, &record.listing_id, now())
+        .await
+        .unwrap());
+    assert!(!store
+        .add_collection_item(&ana, &col.id, &record.listing_id, now())
+        .await
+        .unwrap());
+    assert_eq!(
+        store
+            .list_collection_cards(&ana, &col.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(store
+        .list_collection_cards(&rui, &col.id)
+        .await
+        .unwrap()
+        .is_none());
     assert!(!store.delete_collection(&rui, &col.id).await.unwrap());
 
     // Removing twice is idempotent.
-    assert!(store.remove_favorite(&ana, &record.listing_id).await.unwrap());
-    assert!(!store.remove_favorite(&ana, &record.listing_id).await.unwrap());
+    assert!(store
+        .remove_favorite(&ana, &record.listing_id)
+        .await
+        .unwrap());
+    assert!(!store
+        .remove_favorite(&ana, &record.listing_id)
+        .await
+        .unwrap());
     // Unknown listing cannot be favorited.
     let missing = ListingId::parse("lst_01j00000000000000000000000").unwrap();
-    assert_eq!(store.add_favorite(&ana, &missing, None, now()).await, Err(shopper_domain::DomainError::NotFound));
+    assert_eq!(
+        store.add_favorite(&ana, &missing, None, now()).await,
+        Err(shopper_domain::DomainError::NotFound)
+    );
 }
 
 #[tokio::test]
@@ -172,7 +254,13 @@ async fn search_runs_keep_request_results_and_cancel_state() {
     let (_dir, store) = open().await;
     let ana = person("ana");
     let record = store
-        .record_listing(&source(), "public", &draft("snes-1", Some(20_000)), now(), "v1")
+        .record_listing(
+            &source(),
+            "public",
+            &draft("snes-1", Some(20_000)),
+            now(),
+            "v1",
+        )
         .await
         .unwrap();
     let request = SearchRequest {
@@ -197,12 +285,18 @@ async fn search_runs_keep_request_results_and_cancel_state() {
         unsupported_filters: vec![],
     };
     let status = SourceStatus::pending(source());
-    store.create_search_run(&run, std::slice::from_ref(&status)).await.unwrap();
+    store
+        .create_search_run(&run, std::slice::from_ref(&status))
+        .await
+        .unwrap();
     let loaded = store.get_search_run(&run.id).await.unwrap().unwrap();
     assert_eq!(loaded.request, request);
     assert_eq!(loaded.state, SearchState::Queued);
 
-    store.replace_search_results(&run.id, std::slice::from_ref(&record.listing_id)).await.unwrap();
+    store
+        .replace_search_results(&run.id, std::slice::from_ref(&record.listing_id))
+        .await
+        .unwrap();
     let cards = store.search_cards(&run.id).await.unwrap();
     assert_eq!(cards.len(), 1);
     assert_eq!(cards[0].listing_id, record.listing_id);
@@ -224,12 +318,24 @@ async fn search_runs_keep_request_results_and_cancel_state() {
     // A finished search can no longer be cancelled.
     assert!(!store.cancel_search_run(&run.id, now()).await.unwrap());
 
-    store.add_search_history(&ana, &request, now()).await.unwrap();
-    store.add_search_history(&person("rui"), &request, now()).await.unwrap();
+    store
+        .add_search_history(&ana, &request, now())
+        .await
+        .unwrap();
+    store
+        .add_search_history(&person("rui"), &request, now())
+        .await
+        .unwrap();
     assert_eq!(store.list_search_history(&ana, 10).await.unwrap().len(), 1);
     let history = store.list_search_history(&ana, 10).await.unwrap();
-    assert!(!store.delete_search_history_entry(&person("rui"), &history[0].id).await.unwrap());
-    assert!(store.delete_search_history_entry(&ana, &history[0].id).await.unwrap());
+    assert!(!store
+        .delete_search_history_entry(&person("rui"), &history[0].id)
+        .await
+        .unwrap());
+    assert!(store
+        .delete_search_history_entry(&ana, &history[0].id)
+        .await
+        .unwrap());
     assert_eq!(store.clear_search_history(&ana).await.unwrap(), 0);
 }
 
@@ -251,7 +357,10 @@ async fn tokens_store_only_hashes_and_revoke_works() {
     let found = store.find_token_by_hash("hash-1").await.unwrap().unwrap();
     assert_eq!(found.scopes, record.scopes);
     assert!(store.list_tokens(&person("rui")).await.unwrap().is_empty());
-    assert!(!store.revoke_token(&person("rui"), &record.id, now()).await.unwrap());
+    assert!(!store
+        .revoke_token(&person("rui"), &record.id, now())
+        .await
+        .unwrap());
     assert!(store.revoke_token(&ana, &record.id, now()).await.unwrap());
     let found = store.find_token_by_hash("hash-1").await.unwrap().unwrap();
     assert!(!found.is_active());
@@ -268,19 +377,41 @@ async fn idempotency_keys_are_scoped_and_first_write_wins() {
         status_code: 200,
         response_json: "{\"ok\":true}".into(),
     };
-    assert!(store.get_idempotency(&ana, "add_favorite", "k1").await.unwrap().is_none());
-    store.put_idempotency(&ana, "add_favorite", "k1", &record, now()).await.unwrap();
+    assert!(store
+        .get_idempotency(&ana, "add_favorite", "k1")
+        .await
+        .unwrap()
+        .is_none());
+    store
+        .put_idempotency(&ana, "add_favorite", "k1", &record, now())
+        .await
+        .unwrap();
     // A second put with a different record does not overwrite the first.
     let other = shopper_domain::ports::IdempotencyRecord {
         request_hash: "body-b".into(),
         status_code: 409,
         response_json: "{}".into(),
     };
-    store.put_idempotency(&ana, "add_favorite", "k1", &other, now()).await.unwrap();
-    let stored = store.get_idempotency(&ana, "add_favorite", "k1").await.unwrap().unwrap();
+    store
+        .put_idempotency(&ana, "add_favorite", "k1", &other, now())
+        .await
+        .unwrap();
+    let stored = store
+        .get_idempotency(&ana, "add_favorite", "k1")
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(stored.request_hash, "body-a");
-    assert!(store.get_idempotency(&person("rui"), "add_favorite", "k1").await.unwrap().is_none());
-    assert!(store.get_idempotency(&ana, "remove_favorite", "k1").await.unwrap().is_none());
+    assert!(store
+        .get_idempotency(&person("rui"), "add_favorite", "k1")
+        .await
+        .unwrap()
+        .is_none());
+    assert!(store
+        .get_idempotency(&ana, "remove_favorite", "k1")
+        .await
+        .unwrap()
+        .is_none());
 }
 
 #[tokio::test]
@@ -294,14 +425,26 @@ async fn source_health_opens_circuit_after_three_failures_and_resets_on_success(
         latency_ms: Some(10),
         circuit_cooldown_seconds: 900,
     };
-    let h1 = store.record_source_outcome(&id, OperationName::Search, &failure).await.unwrap();
+    let h1 = store
+        .record_source_outcome(&id, OperationName::Search, &failure)
+        .await
+        .unwrap();
     assert_eq!(h1.state, shopper_domain::source::HealthState::Degraded);
     assert_eq!(h1.consecutive_failures, 1);
     assert!(h1.circuit_open_until.is_none());
-    store.record_source_outcome(&id, OperationName::Search, &failure).await.unwrap();
-    let h3 = store.record_source_outcome(&id, OperationName::Search, &failure).await.unwrap();
+    store
+        .record_source_outcome(&id, OperationName::Search, &failure)
+        .await
+        .unwrap();
+    let h3 = store
+        .record_source_outcome(&id, OperationName::Search, &failure)
+        .await
+        .unwrap();
     assert_eq!(h3.consecutive_failures, 3);
-    assert_eq!(h3.circuit_open_until, Some(now() + time::Duration::seconds(900)));
+    assert_eq!(
+        h3.circuit_open_until,
+        Some(now() + time::Duration::seconds(900))
+    );
     assert!(h3.circuit_open(now() + time::Duration::seconds(1)));
     assert!(!h3.circuit_open(now() + time::Duration::seconds(900)));
 
@@ -312,11 +455,17 @@ async fn source_health_opens_circuit_after_three_failures_and_resets_on_success(
         latency_ms: Some(5),
         circuit_cooldown_seconds: 900,
     };
-    let healthy = store.record_source_outcome(&id, OperationName::Search, &success).await.unwrap();
+    let healthy = store
+        .record_source_outcome(&id, OperationName::Search, &success)
+        .await
+        .unwrap();
     assert_eq!(healthy.state, shopper_domain::source::HealthState::Healthy);
     assert_eq!(healthy.consecutive_failures, 0);
     assert!(healthy.circuit_open_until.is_none());
-    assert_eq!(healthy.last_success_at, Some(now() + time::Duration::seconds(20)));
+    assert_eq!(
+        healthy.last_success_at,
+        Some(now() + time::Duration::seconds(20))
+    );
 
     // A blocked policy error sets Blocked, not just degraded.
     let blocked = SourceOutcome {
@@ -326,7 +475,10 @@ async fn source_health_opens_circuit_after_three_failures_and_resets_on_success(
         latency_ms: None,
         circuit_cooldown_seconds: 900,
     };
-    let h = store.record_source_outcome(&id, OperationName::Search, &blocked).await.unwrap();
+    let h = store
+        .record_source_outcome(&id, OperationName::Search, &blocked)
+        .await
+        .unwrap();
     assert_eq!(h.state, shopper_domain::source::HealthState::Blocked);
 }
 
@@ -368,13 +520,25 @@ async fn watch_commit_is_idempotent_and_writes_occurrence_with_outbox() {
     let (_dir, store) = open().await;
     let ana = person("ana");
     let record = store
-        .record_listing(&source(), "public", &draft("snes-1", Some(24_000)), now(), "v1")
+        .record_listing(
+            &source(),
+            "public",
+            &draft("snes-1", Some(24_000)),
+            now(),
+            "v1",
+        )
         .await
         .unwrap();
     let watch = listing_watch(record.listing_id.clone(), ana.clone());
     store.create_watch(&watch).await.unwrap();
 
-    let fingerprint = listing_fingerprint(&watch.id, "price_below", &record.listing_id, 1, watch.rule_version);
+    let fingerprint = listing_fingerprint(
+        &watch.id,
+        "price_below",
+        &record.listing_id,
+        1,
+        watch.rule_version,
+    );
     let occurrence = NewOccurrence {
         fingerprint: fingerprint.clone(),
         event_kind: "price_below".into(),
@@ -401,19 +565,42 @@ async fn watch_commit_is_idempotent_and_writes_occurrence_with_outbox() {
     assert_eq!(alerts[0].occurrence.fingerprint, fingerprint);
     assert!(alerts[0].card.is_some());
     assert_eq!(store.unread_alert_count(&ana).await.unwrap(), 1);
-    assert!(store.list_alerts(&person("rui"), false, 10).await.unwrap().is_empty());
+    assert!(store
+        .list_alerts(&person("rui"), false, 10)
+        .await
+        .unwrap()
+        .is_empty());
 
     // Outbox has exactly one row for the single logical occurrence.
-    let outbox = store.claim_outbox(now() + time::Duration::seconds(1), 10).await.unwrap();
+    let outbox = store
+        .claim_outbox(now() + time::Duration::seconds(1), 10)
+        .await
+        .unwrap();
     assert_eq!(outbox.len(), 1);
     assert_eq!(outbox[0].occurrence_id, first[0].id);
-    store.mark_outbox_delivered(outbox[0].id, now() + time::Duration::seconds(2)).await.unwrap();
-    assert!(store.claim_outbox(now() + time::Duration::seconds(3), 10).await.unwrap().is_empty());
+    store
+        .mark_outbox_delivered(outbox[0].id, now() + time::Duration::seconds(2))
+        .await
+        .unwrap();
+    assert!(store
+        .claim_outbox(now() + time::Duration::seconds(3), 10)
+        .await
+        .unwrap()
+        .is_empty());
 
     // Alert read is owner-scoped and idempotent.
-    assert!(!store.mark_alert_read(&person("rui"), &first[0].id, now()).await.unwrap());
-    assert!(store.mark_alert_read(&ana, &first[0].id, now()).await.unwrap());
-    assert!(store.mark_alert_read(&ana, &first[0].id, now()).await.unwrap());
+    assert!(!store
+        .mark_alert_read(&person("rui"), &first[0].id, now())
+        .await
+        .unwrap());
+    assert!(store
+        .mark_alert_read(&ana, &first[0].id, now())
+        .await
+        .unwrap());
+    assert!(store
+        .mark_alert_read(&ana, &first[0].id, now())
+        .await
+        .unwrap());
     assert_eq!(store.unread_alert_count(&ana).await.unwrap(), 0);
 
     let updated = store.get_watch(&ana, &watch.id).await.unwrap().unwrap();
@@ -430,7 +617,13 @@ async fn due_watches_are_leased_once_and_delete_is_owner_scoped() {
     let (_dir, store) = open().await;
     let ana = person("ana");
     let record = store
-        .record_listing(&source(), "public", &draft("snes-1", Some(24_000)), now(), "v1")
+        .record_listing(
+            &source(),
+            "public",
+            &draft("snes-1", Some(24_000)),
+            now(),
+            "v1",
+        )
         .await
         .unwrap();
     let watch = listing_watch(record.listing_id.clone(), ana.clone());
@@ -439,9 +632,20 @@ async fn due_watches_are_leased_once_and_delete_is_owner_scoped() {
     let leased = store.lease_due_watches(now(), 60, 10).await.unwrap();
     assert_eq!(leased.len(), 1);
     // A second worker gets nothing while the lease is active.
-    assert!(store.lease_due_watches(now() + time::Duration::seconds(30), 60, 10).await.unwrap().is_empty());
+    assert!(store
+        .lease_due_watches(now() + time::Duration::seconds(30), 60, 10)
+        .await
+        .unwrap()
+        .is_empty());
     // After the lease expires the watch can be leased again (crash recovery).
-    assert_eq!(store.lease_due_watches(now() + time::Duration::seconds(61), 60, 10).await.unwrap().len(), 1);
+    assert_eq!(
+        store
+            .lease_due_watches(now() + time::Duration::seconds(61), 60, 10)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
 
     assert!(!store.delete_watch(&person("rui"), &watch.id).await.unwrap());
     assert!(store.delete_watch(&ana, &watch.id).await.unwrap());
@@ -455,18 +659,33 @@ async fn backup_and_restore_recover_personal_data() {
     let (dir, store) = open().await;
     let ana = person("ana");
     let record = store
-        .record_listing(&source(), "public", &draft("snes-1", Some(24_000)), now(), "v1")
+        .record_listing(
+            &source(),
+            "public",
+            &draft("snes-1", Some(24_000)),
+            now(),
+            "v1",
+        )
         .await
         .unwrap();
-    store.add_favorite(&ana, &record.listing_id, Some("guardar"), now()).await.unwrap();
+    store
+        .add_favorite(&ana, &record.listing_id, Some("guardar"), now())
+        .await
+        .unwrap();
     let request = SearchRequest {
         query: "snes".into(),
         ..Default::default()
     }
     .validated()
     .unwrap();
-    store.add_search_history(&ana, &request, now()).await.unwrap();
-    store.create_saved_search(&ana, "SNES até 250", &request, now()).await.unwrap();
+    store
+        .add_search_history(&ana, &request, now())
+        .await
+        .unwrap();
+    store
+        .create_saved_search(&ana, "SNES até 250", &request, now())
+        .await
+        .unwrap();
     let watch = listing_watch(record.listing_id.clone(), ana.clone());
     store.create_watch(&watch).await.unwrap();
     let commit = WatchCommit {
@@ -491,9 +710,15 @@ async fn backup_and_restore_recover_personal_data() {
     let restored = SqliteStore::open_existing(&backup_path).await.unwrap();
     assert_eq!(restored.list_favorites(&ana).await.unwrap().len(), 1);
     assert_eq!(restored.list_watches(&ana).await.unwrap().len(), 1);
-    assert_eq!(restored.list_search_history(&ana, 10).await.unwrap().len(), 1);
+    assert_eq!(
+        restored.list_search_history(&ana, 10).await.unwrap().len(),
+        1
+    );
     assert_eq!(restored.list_saved_searches(&ana).await.unwrap().len(), 1);
-    assert_eq!(restored.list_alerts(&ana, false, 10).await.unwrap().len(), 1);
+    assert_eq!(
+        restored.list_alerts(&ana, false, 10).await.unwrap().len(),
+        1
+    );
     assert_eq!(restored.claim_outbox(now(), 10).await.unwrap().len(), 1);
     let exported = restored.export_person(&ana).await.unwrap();
     assert_eq!(exported["favorites"].as_array().unwrap().len(), 1);
@@ -527,11 +752,24 @@ async fn accounts_can_be_created_and_revoked_with_ownership() {
         Err(shopper_domain::DomainError::Conflict(_))
     ));
     assert_eq!(store.list_accounts(&ana).await.unwrap().len(), 1);
-    assert!(store.list_accounts(&person("rui")).await.unwrap().is_empty());
-    assert!(!store.revoke_account(&person("rui"), &account.id, now()).await.unwrap());
-    assert!(store.revoke_account(&ana, &account.id, now()).await.unwrap());
+    assert!(store
+        .list_accounts(&person("rui"))
+        .await
+        .unwrap()
+        .is_empty());
+    assert!(!store
+        .revoke_account(&person("rui"), &account.id, now())
+        .await
+        .unwrap());
+    assert!(store
+        .revoke_account(&ana, &account.id, now())
+        .await
+        .unwrap());
     let revoked = store.get_account(&ana, &account.id).await.unwrap().unwrap();
-    assert_eq!(revoked.state, shopper_domain::accounts::AccountState::Revoked);
+    assert_eq!(
+        revoked.state,
+        shopper_domain::accounts::AccountState::Revoked
+    );
 }
 
 #[tokio::test]

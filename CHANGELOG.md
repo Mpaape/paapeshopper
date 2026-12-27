@@ -53,3 +53,9 @@ All notable changes to PaapeShopper are recorded here. The format follows
   actions (favorite_add/remove with undo or confirm, watch_pause/resume),
   personal alert events paged by cursor and only for cores >= 0.17.0, and
   local text search over the person's favorites.
+- `paapeshopperd` daemon and CLI: `serve` composing the REST API, MCP, web
+  interface and paapeOS adapter with the background watch/outbox worker,
+  plus `migrate`, `token create|list|revoke`, `backup`, `source check` and a
+  one-shot `search` command; migration, backup and end-to-end tests cover
+  all four surfaces over a real TCP listener with the worker creating an
+  alert.

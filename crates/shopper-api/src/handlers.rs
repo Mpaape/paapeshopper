@@ -13,7 +13,10 @@ use serde_json::json;
 use shopper_domain::auth::Scope;
 use shopper_domain::search::{SearchRequest, SearchState};
 use shopper_domain::watch::{NewWatch, WatchPatch};
-use shopper_domain::{AccountId, CollectionId, HistoryId, ListingId, OccurrenceId, SavedSearchId, SearchId, SourceId, WatchId};
+use shopper_domain::{
+    AccountId, CollectionId, HistoryId, ListingId, OccurrenceId, SavedSearchId, SearchId, SourceId,
+    WatchId,
+};
 use shopper_engine::sources::SourceView;
 use shopper_engine::Engine;
 
@@ -31,30 +34,54 @@ pub async fn health_live() -> Json<HealthEnvelope> {
     })
 }
 
-pub async fn health_ready(State(engine): State<EngineState>) -> Result<Json<serde_json::Value>, ApiError> {
-    engine
-        .list_sources()
-        .await
-        .map_err(|_| ApiError::new(shopper_domain::ErrorCode::UpstreamUnavailable, "store is not ready"))?;
-    Ok(Json(json!({ "status": "ready", "version": env!("CARGO_PKG_VERSION") })))
+pub async fn health_ready(
+    State(engine): State<EngineState>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    engine.list_sources().await.map_err(|_| {
+        ApiError::new(
+            shopper_domain::ErrorCode::UpstreamUnavailable,
+            "store is not ready",
+        )
+    })?;
+    Ok(Json(
+        json!({ "status": "ready", "version": env!("CARGO_PKG_VERSION") }),
+    ))
 }
 
 /// Catalog of 112 candidates with honest coverage counters: nothing real is
 /// certified in this build, so every certified counter is zero.
-pub async fn catalog(Auth(auth): Auth, State(engine): State<EngineState>) -> Result<Json<serde_json::Value>, ApiError> {
+pub async fn catalog(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+) -> Result<Json<serde_json::Value>, ApiError> {
     let _ = &engine;
     auth.require(Scope::SourcesRead)?;
     let mut catalog: serde_json::Value =
-        serde_json::from_str(include_str!("../../../catalog/candidates.json"))
-            .map_err(|_| ApiError::new(shopper_domain::ErrorCode::InternalError, "catalog is unavailable"))?;
-    let candidates = catalog["candidates"].as_array().cloned().unwrap_or_default();
+        serde_json::from_str(include_str!("../../../catalog/candidates.json")).map_err(|_| {
+            ApiError::new(
+                shopper_domain::ErrorCode::InternalError,
+                "catalog is unavailable",
+            )
+        })?;
+    let candidates = catalog["candidates"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     let certified_search = candidates
         .iter()
-        .filter(|c| c["certified_operations"].as_array().is_some_and(|ops| ops.iter().any(|o| o == "search")))
+        .filter(|c| {
+            c["certified_operations"]
+                .as_array()
+                .is_some_and(|ops| ops.iter().any(|o| o == "search"))
+        })
         .count();
     let certified_detail = candidates
         .iter()
-        .filter(|c| c["certified_operations"].as_array().is_some_and(|ops| ops.iter().any(|o| o == "get_listing")))
+        .filter(|c| {
+            c["certified_operations"]
+                .as_array()
+                .is_some_and(|ops| ops.iter().any(|o| o == "get_listing"))
+        })
         .count();
     catalog["coverage"] = json!({
         "candidates": candidates.len(),
@@ -71,7 +98,10 @@ pub async fn catalog(Auth(auth): Auth, State(engine): State<EngineState>) -> Res
 // Sources
 // ---------------------------------------------------------------------------
 
-pub async fn list_sources(Auth(auth): Auth, State(engine): State<EngineState>) -> Result<Json<SourcesEnvelope>, ApiError> {
+pub async fn list_sources(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+) -> Result<Json<SourcesEnvelope>, ApiError> {
     auth.require(Scope::SourcesRead)?;
     let sources = engine.list_sources().await?;
     Ok(Json(SourcesEnvelope { sources }))
@@ -126,7 +156,10 @@ pub async fn probe_source(
 // Accounts
 // ---------------------------------------------------------------------------
 
-pub async fn list_accounts(Auth(auth): Auth, State(engine): State<EngineState>) -> Result<Json<AccountsEnvelope>, ApiError> {
+pub async fn list_accounts(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+) -> Result<Json<AccountsEnvelope>, ApiError> {
     auth.require(Scope::AccountsManage)?;
     let accounts = engine.list_accounts(&auth).await?;
     Ok(Json(AccountsEnvelope { accounts }))
@@ -238,35 +271,42 @@ pub async fn search_events(
     if initial.status.is_terminal() {
         let data = serde_json::to_string(&initial).unwrap_or_else(|_| "{}".into());
         let stream: std::pin::Pin<Box<dyn Stream<Item = Result<Event, Infallible>> + Send>> =
-            Box::pin(futures_util::stream::iter(vec![Ok(Event::default().event("status").data(data))]));
-        return Ok(Sse::new(stream).keep_alive(KeepAlive::default()).into_response());
+            Box::pin(futures_util::stream::iter(vec![Ok(Event::default()
+                .event("status")
+                .data(data))]));
+        return Ok(Sse::new(stream)
+            .keep_alive(KeepAlive::default())
+            .into_response());
     }
     let state = (Some(initial), receiver, id, false);
-    let stream = futures_util::stream::unfold(state, |(mut pending, mut rx, id, done)| async move {
-        if done {
-            return None;
-        }
-        if let Some(page) = pending.take() {
-            let terminal = page.status.is_terminal();
-            let data = serde_json::to_string(&page).unwrap_or_else(|_| "{}".into());
-            let event = Event::default().event("status").data(data);
-            return Some((Ok::<Event, Infallible>(event), (None, rx, id, terminal)));
-        }
-        loop {
-            match rx.recv().await {
-                Ok(update) if update.search_id == id => {
-                    let terminal = update.state.is_terminal();
-                    let data = serde_json::to_string(&update).unwrap_or_else(|_| "{}".into());
-                    let event = Event::default().event("status").data(data);
-                    return Some((Ok(event), (None, rx, id, terminal)));
-                }
-                Ok(_) => continue,
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => return None,
+    let stream =
+        futures_util::stream::unfold(state, |(mut pending, mut rx, id, done)| async move {
+            if done {
+                return None;
             }
-        }
-    });
-    Ok(Sse::new(stream).keep_alive(KeepAlive::default()).into_response())
+            if let Some(page) = pending.take() {
+                let terminal = page.status.is_terminal();
+                let data = serde_json::to_string(&page).unwrap_or_else(|_| "{}".into());
+                let event = Event::default().event("status").data(data);
+                return Some((Ok::<Event, Infallible>(event), (None, rx, id, terminal)));
+            }
+            loop {
+                match rx.recv().await {
+                    Ok(update) if update.search_id == id => {
+                        let terminal = update.state.is_terminal();
+                        let data = serde_json::to_string(&update).unwrap_or_else(|_| "{}".into());
+                        let event = Event::default().event("status").data(data);
+                        return Some((Ok(event), (None, rx, id, terminal)));
+                    }
+                    Ok(_) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return None,
+                }
+            }
+        });
+    Ok(Sse::new(stream)
+        .keep_alive(KeepAlive::default())
+        .into_response())
 }
 
 // ---------------------------------------------------------------------------
@@ -317,14 +357,20 @@ pub async fn listing_prices(
     auth.require(Scope::ListingsRead)?;
     let id = parse_listing(&id)?;
     let points = engine.listing_prices(&auth, &id).await?;
-    Ok(Json(PricesEnvelope { listing_id: id, points }))
+    Ok(Json(PricesEnvelope {
+        listing_id: id,
+        points,
+    }))
 }
 
 // ---------------------------------------------------------------------------
 // Favorites and collections
 // ---------------------------------------------------------------------------
 
-pub async fn list_favorites(Auth(auth): Auth, State(engine): State<EngineState>) -> Result<Json<FavoritesEnvelope>, ApiError> {
+pub async fn list_favorites(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+) -> Result<Json<FavoritesEnvelope>, ApiError> {
     auth.require(Scope::FavoritesRead)?;
     let items = engine.list_favorites(&auth).await?;
     Ok(Json(FavoritesEnvelope { items }))
@@ -338,12 +384,11 @@ pub async fn add_favorite(
 ) -> Result<Response, ApiError> {
     auth.require(Scope::FavoritesWrite)?;
     let key = idempotency_key(&headers);
-    let body_value = serde_json::to_value(&json!({
+    let body_value = json!({
         "listing_id": body.listing_id,
         "note": body.note,
         "collection_id": body.collection_id,
-    }))
-    .unwrap_or(serde_json::Value::Null);
+    });
     let (status, favorite) = engine
         .idempotent::<shopper_domain::ports::Favorite, _, _>(
             &auth.person_id,
@@ -382,7 +427,10 @@ fn parse_collection(id: &str) -> Result<CollectionId, ApiError> {
     CollectionId::parse(id).map_err(|e| ApiError::invalid(e.to_string()))
 }
 
-pub async fn list_collections(Auth(auth): Auth, State(engine): State<EngineState>) -> Result<Json<CollectionsEnvelope>, ApiError> {
+pub async fn list_collections(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+) -> Result<Json<CollectionsEnvelope>, ApiError> {
     auth.require(Scope::FavoritesRead)?;
     let collections = engine.list_collections(&auth).await?;
     Ok(Json(CollectionsEnvelope { collections }))
@@ -433,7 +481,9 @@ pub async fn update_collection(
 ) -> Result<Json<shopper_domain::ports::Collection>, ApiError> {
     auth.require(Scope::FavoritesWrite)?;
     let id = parse_collection(&id)?;
-    Ok(Json(engine.rename_collection(&auth, &id, &body.title).await?))
+    Ok(Json(
+        engine.rename_collection(&auth, &id, &body.title).await?,
+    ))
 }
 
 pub async fn delete_collection(
@@ -458,7 +508,9 @@ pub async fn add_collection_item(
 ) -> Result<Json<AddedEnvelope>, ApiError> {
     auth.require(Scope::FavoritesWrite)?;
     let id = parse_collection(&id)?;
-    let added = engine.add_collection_item(&auth, &id, &body.listing_id).await?;
+    let added = engine
+        .add_collection_item(&auth, &id, &body.listing_id)
+        .await?;
     Ok(Json(AddedEnvelope { added }))
 }
 
@@ -470,7 +522,9 @@ pub async fn remove_collection_item(
     auth.require(Scope::FavoritesWrite)?;
     let id = parse_collection(&id)?;
     let listing_id = parse_listing(&listing_id)?;
-    let removed = engine.remove_collection_item(&auth, &id, &listing_id).await?;
+    let removed = engine
+        .remove_collection_item(&auth, &id, &listing_id)
+        .await?;
     Ok(Json(AddedEnvelope { added: removed }))
 }
 
@@ -478,7 +532,10 @@ pub async fn remove_collection_item(
 // History and saved searches
 // ---------------------------------------------------------------------------
 
-pub async fn list_history(Auth(auth): Auth, State(engine): State<EngineState>) -> Result<Json<HistoryEnvelope>, ApiError> {
+pub async fn list_history(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+) -> Result<Json<HistoryEnvelope>, ApiError> {
     auth.require(Scope::HistoryRead)?;
     let items = engine.list_history(&auth, 200).await?;
     Ok(Json(HistoryEnvelope { items }))
@@ -498,13 +555,19 @@ pub async fn delete_history_entry(
     }
 }
 
-pub async fn clear_history(Auth(auth): Auth, State(engine): State<EngineState>) -> Result<Json<ClearedEnvelope>, ApiError> {
+pub async fn clear_history(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+) -> Result<Json<ClearedEnvelope>, ApiError> {
     auth.require(Scope::HistoryRead)?;
     let cleared = engine.clear_history(&auth).await?;
     Ok(Json(ClearedEnvelope { cleared }))
 }
 
-pub async fn list_saved_searches(Auth(auth): Auth, State(engine): State<EngineState>) -> Result<Json<SavedSearchesEnvelope>, ApiError> {
+pub async fn list_saved_searches(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+) -> Result<Json<SavedSearchesEnvelope>, ApiError> {
     auth.require(Scope::HistoryRead)?;
     let items = engine.list_saved_searches(&auth).await?;
     Ok(Json(SavedSearchesEnvelope { items }))
@@ -584,7 +647,10 @@ fn parse_watch(id: &str) -> Result<WatchId, ApiError> {
     WatchId::parse(id).map_err(|e| ApiError::invalid(e.to_string()))
 }
 
-pub async fn list_watches(Auth(auth): Auth, State(engine): State<EngineState>) -> Result<Json<WatchesEnvelope>, ApiError> {
+pub async fn list_watches(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+) -> Result<Json<WatchesEnvelope>, ApiError> {
     auth.require(Scope::WatchesRead)?;
     let watches = engine.list_watches(&auth).await?;
     Ok(Json(WatchesEnvelope { watches }))
@@ -694,11 +760,17 @@ pub async fn mark_alert_read(
 // Export, audit, fallback
 // ---------------------------------------------------------------------------
 
-pub async fn export_person(Auth(auth): Auth, State(engine): State<EngineState>) -> Result<Json<serde_json::Value>, ApiError> {
+pub async fn export_person(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+) -> Result<Json<serde_json::Value>, ApiError> {
     Ok(Json(engine.export_person(&auth).await?))
 }
 
-pub async fn list_audit(Auth(auth): Auth, State(engine): State<EngineState>) -> Result<Json<AuditEnvelope>, ApiError> {
+pub async fn list_audit(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+) -> Result<Json<AuditEnvelope>, ApiError> {
     auth.require(Scope::AdminSources)?;
     let entries = engine.list_audit(&auth, 200).await?;
     Ok(Json(AuditEnvelope { entries }))

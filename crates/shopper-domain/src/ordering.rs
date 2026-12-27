@@ -48,7 +48,12 @@ pub fn relevance_score(query: &str, title: &str, category: Option<&str>, native_
 }
 
 pub fn card_relevance(query: &str, card: &ListingCard) -> u32 {
-    relevance_score(query, &card.title, card.category.as_deref(), &card.native_id)
+    relevance_score(
+        query,
+        &card.title,
+        card.category.as_deref(),
+        &card.native_id,
+    )
 }
 
 fn kind_rank(kind: PriceKind) -> u8 {
@@ -100,24 +105,28 @@ pub fn compare_cards(
         }
         .then_with(|| card_relevance(query, b).cmp(&card_relevance(query, a)))
         .then_with(by_id),
-        SortOrder::PriceAsc | SortOrder::PriceDesc => {
-            match (price_key(a, reference_currency), price_key(b, reference_currency)) {
-                (Some(ka), Some(kb)) => {
-                    let base = ka.0.cmp(&kb.0).then_with(|| ka.1.cmp(&kb.1)).then_with(|| ka.2.cmp(&kb.2));
-                    let price_order = if order == SortOrder::PriceAsc {
-                        ka.3.cmp(&kb.3)
-                    } else {
-                        kb.3.cmp(&ka.3)
-                    };
-                    base.then(price_order)
-                }
-                (Some(_), None) => Ordering::Less,
-                (None, Some(_)) => Ordering::Greater,
-                (None, None) => Ordering::Equal,
+        SortOrder::PriceAsc | SortOrder::PriceDesc => match (
+            price_key(a, reference_currency),
+            price_key(b, reference_currency),
+        ) {
+            (Some(ka), Some(kb)) => {
+                let base =
+                    ka.0.cmp(&kb.0)
+                        .then_with(|| ka.1.cmp(&kb.1))
+                        .then_with(|| ka.2.cmp(&kb.2));
+                let price_order = if order == SortOrder::PriceAsc {
+                    ka.3.cmp(&kb.3)
+                } else {
+                    kb.3.cmp(&ka.3)
+                };
+                base.then(price_order)
             }
-            .then_with(|| card_relevance(query, b).cmp(&card_relevance(query, a)))
-            .then_with(by_id)
+            (Some(_), None) => Ordering::Less,
+            (None, Some(_)) => Ordering::Greater,
+            (None, None) => Ordering::Equal,
         }
+        .then_with(|| card_relevance(query, b).cmp(&card_relevance(query, a)))
+        .then_with(by_id),
     }
 }
 
@@ -179,7 +188,12 @@ mod tests {
     fn relevance_ranks_phrase_then_terms_deterministically() {
         let q = "snes original";
         let phrase = card("a", "SNES Original completo", None, PriceKind::Unknown);
-        let all_terms = card("b", "Console SNES em estado original", None, PriceKind::Unknown);
+        let all_terms = card(
+            "b",
+            "Console SNES em estado original",
+            None,
+            PriceKind::Unknown,
+        );
         let one_term = card("c", "SNES com dois controles", None, PriceKind::Unknown);
         let none = card("d", "Mega Drive", None, PriceKind::Unknown);
         assert!(card_relevance(q, &phrase) > card_relevance(q, &all_terms));

@@ -1,0 +1,415 @@
+//! `paapeshopperd`: daemon, schema migration, token management, backup,
+//! source manifest validation and a one-shot search for the command line.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use anyhow::{anyhow, bail, Context, Result};
+use clap::{Parser, Subcommand};
+use paapeos_app_sdk::Secret;
+use shopper_domain::auth::{Principal, Scope};
+use shopper_domain::search::{SearchFilters, SearchRequest, SortOrder};
+use shopper_domain::{Currency, Money, PersonId, SourceId, TokenId};
+use shopper_engine::{Engine, EngineConfig, SystemClock};
+use shopper_sources::Registry;
+use shopper_store::SqliteStore;
+use shopperd::ServeConfig;
+
+#[derive(Parser)]
+#[command(
+    name = "paapeshopperd",
+    version,
+    about = "PaapeShopper: deterministic marketplace search, monitoring and MCP"
+)]
+struct Cli {
+    /// SQLite database file (SQLite WAL is enabled automatically).
+    #[arg(
+        long,
+        global = true,
+        default_value = "data/shopper.db",
+        env = "SHOPPER_DB"
+    )]
+    db: PathBuf,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Serve the REST API, MCP, web interface, paapeOS adapter and scheduler
+    Serve(ServeArgs),
+    /// Create or update the database schema and exit
+    Migrate,
+    /// Manage personal bearer tokens
+    Token {
+        #[command(subcommand)]
+        command: TokenCommand,
+    },
+    /// Write a consistent online backup of the whole store
+    Backup {
+        /// Destination file (must not exist)
+        #[arg(long)]
+        to: PathBuf,
+    },
+    /// Validate source manifests and list what they declare
+    SourceCheck {
+        /// Directory with real manifests (default: ./sources when it exists)
+        #[arg(long)]
+        sources: Option<PathBuf>,
+        /// Directory with synthetic fixtures (routes.json + sources/)
+        #[arg(long)]
+        fixtures: Option<PathBuf>,
+    },
+    /// Run one search, wait for it and print the result page as JSON
+    Search(SearchArgs),
+}
+
+#[derive(clap::Args)]
+struct ServeArgs {
+    /// Address to listen on (keep it on loopback or a private network)
+    #[arg(long, default_value = "127.0.0.1:8787", env = "SHOPPER_BIND")]
+    bind: String,
+    /// Directory with reviewed real manifests (ignored when absent)
+    #[arg(long, env = "SHOPPER_SOURCES")]
+    sources: Option<PathBuf>,
+    /// Directory with synthetic fixture manifests and routes
+    #[arg(long, env = "SHOPPER_FIXTURES")]
+    fixtures: Option<PathBuf>,
+    /// Public base address of the web UI, used in links shown inside paapeOS
+    #[arg(long, env = "SHOPPER_WEB_BASE_URL")]
+    web_base_url: Option<String>,
+    /// Scheduler tick period in milliseconds
+    #[arg(long, default_value_t = 5000, env = "SHOPPER_WORKER_INTERVAL_MS")]
+    worker_interval_ms: u64,
+}
+
+#[derive(Subcommand)]
+enum TokenCommand {
+    /// Create a token; the plaintext is printed once and only its hash is stored
+    Create {
+        /// Opaque person key that owns the token
+        #[arg(long)]
+        person: String,
+        /// Human label for the token list
+        #[arg(long)]
+        label: String,
+        /// "all" or a comma-separated list of scopes:
+        /// sources:read,listings:read,history:read,favorites:read,favorites:write,
+        /// watches:read,watches:write,admin:sources,accounts:manage
+        #[arg(long, default_value = "all")]
+        scopes: String,
+    },
+    /// List tokens of a person (hashes are never shown)
+    List {
+        #[arg(long)]
+        person: String,
+    },
+    /// Revoke one token
+    Revoke {
+        #[arg(long)]
+        person: String,
+        #[arg(long)]
+        id: String,
+    },
+}
+
+#[derive(clap::Args)]
+struct SearchArgs {
+    /// Query text
+    #[arg(long)]
+    query: String,
+    /// Explicit source id (repeatable); absent means enabled eligible sources
+    #[arg(long = "source")]
+    sources: Vec<String>,
+    /// Directory with synthetic fixtures
+    #[arg(long)]
+    fixtures: Option<PathBuf>,
+    /// Directory with real manifests
+    #[arg(long)]
+    real_sources: Option<PathBuf>,
+    /// Maximum price in BRL centavos (e.g. 25000 = R$ 250,00)
+    #[arg(long)]
+    max_price_minor: Option<i64>,
+    /// Only this condition: new, used, refurbished, for_parts
+    #[arg(long)]
+    condition: Option<String>,
+    /// relevance, price_asc, price_desc, newest
+    #[arg(long, default_value = "relevance")]
+    order: String,
+    /// Maximum number of seconds to wait for sources
+    #[arg(long, default_value_t = 30)]
+    wait_seconds: u64,
+}
+
+fn parse_scopes(text: &str) -> Result<Vec<Scope>> {
+    let text = text.trim();
+    if text.eq_ignore_ascii_case("all") {
+        return Ok(Scope::ALL.to_vec());
+    }
+    let mut scopes = Vec::new();
+    for part in text.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        let scope = Scope::parse(part).map_err(|e| anyhow!(e.to_string()))?;
+        if !scopes.contains(&scope) {
+            scopes.push(scope);
+        }
+    }
+    if scopes.is_empty() {
+        bail!("at least one scope is required (or use --scopes all)");
+    }
+    Ok(scopes)
+}
+
+/// Engine with an empty registry, used by commands that only touch the store.
+async fn store_engine(db: &std::path::Path) -> Result<Arc<Engine>> {
+    let store = Arc::new(
+        SqliteStore::open(db)
+            .await
+            .map_err(|e| anyhow!("could not open database: {e}"))?,
+    );
+    Engine::new(
+        store,
+        Arc::new(Registry::new()),
+        Arc::new(SystemClock),
+        EngineConfig::default(),
+    )
+    .await
+    .map_err(|e| anyhow!(e.message()))
+}
+
+fn parse_condition(text: &str) -> Result<shopper_domain::Condition> {
+    match text.trim() {
+        "new" => Ok(shopper_domain::Condition::New),
+        "used" => Ok(shopper_domain::Condition::Used),
+        "refurbished" => Ok(shopper_domain::Condition::Refurbished),
+        "for_parts" => Ok(shopper_domain::Condition::ForParts),
+        other => bail!("unknown condition '{other}' (use new, used, refurbished or for_parts)"),
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let cli = Cli::parse();
+    match cli.command {
+        Command::Migrate => {
+            shopperd::migrate(&cli.db).await?;
+            println!("schema up to date at {}", cli.db.display());
+        }
+        Command::Backup { to } => {
+            shopperd::backup(&cli.db, &to).await?;
+            println!("backup written to {}", to.display());
+        }
+        Command::SourceCheck { sources, fixtures } => {
+            let sources = sources.or_else(|| {
+                let default = PathBuf::from("sources");
+                default.is_dir().then_some(default)
+            });
+            let lines = shopperd::check_sources(sources.as_deref(), fixtures.as_deref())?;
+            if lines.is_empty() {
+                println!("no source manifests found");
+            }
+            for line in lines {
+                println!("{line}");
+            }
+        }
+        Command::Token { command } => match command {
+            TokenCommand::Create {
+                person,
+                label,
+                scopes,
+            } => {
+                let engine = store_engine(&cli.db).await?;
+                let person = PersonId::parse(person.trim()).map_err(|e| anyhow!(e.to_string()))?;
+                let scopes = parse_scopes(&scopes)?;
+                let (record, plaintext) = engine
+                    .create_token(person, label, scopes)
+                    .await
+                    .map_err(|e| anyhow!(e.message()))?;
+                println!("token id: {}", record.id);
+                println!("person:   {}", record.person_id);
+                println!(
+                    "scopes:   {}",
+                    record
+                        .scopes
+                        .iter()
+                        .map(|s| s.as_str())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                );
+                println!("token:    {plaintext}");
+                eprintln!("Store this token now: it is shown once and only its hash is kept.");
+            }
+            TokenCommand::List { person } => {
+                let engine = store_engine(&cli.db).await?;
+                let person = PersonId::parse(person.trim()).map_err(|e| anyhow!(e.to_string()))?;
+                for record in engine
+                    .list_tokens(&person)
+                    .await
+                    .map_err(|e| anyhow!(e.message()))?
+                {
+                    println!(
+                        "{}  {}  scopes={}  label={}  revoked={}",
+                        record.id,
+                        record.created_at,
+                        record
+                            .scopes
+                            .iter()
+                            .map(|s| s.as_str())
+                            .collect::<Vec<_>>()
+                            .join(","),
+                        record.label,
+                        record.revoked_at.is_some()
+                    );
+                }
+            }
+            TokenCommand::Revoke { person, id } => {
+                let engine = store_engine(&cli.db).await?;
+                let person = PersonId::parse(person.trim()).map_err(|e| anyhow!(e.to_string()))?;
+                let id = TokenId::parse(id.trim()).map_err(|e| anyhow!(e.to_string()))?;
+                if engine
+                    .revoke_token(&person, &id)
+                    .await
+                    .map_err(|e| anyhow!(e.message()))?
+                {
+                    println!("token {id} revoked");
+                } else {
+                    bail!("token {id} was not found, is already revoked, or belongs to another person");
+                }
+            }
+        },
+        Command::Search(args) => {
+            let web_base_url = "http://127.0.0.1:8787".to_owned();
+            let running = shopperd::build(&ServeConfig {
+                db: cli.db.clone(),
+                bind: "127.0.0.1:0".into(),
+                sources_dir: args.real_sources.clone(),
+                fixtures_dir: args.fixtures.clone(),
+                web_base_url,
+                admin_token: None,
+                worker_interval_ms: 60_000,
+                paapeos_secret: None,
+            })
+            .await?;
+            let principal = Principal {
+                person_id: PersonId::parse("cli").map_err(|e| anyhow!(e.to_string()))?,
+                scopes: Scope::ALL.to_vec(),
+                token_id: None,
+            };
+            let request = SearchRequest {
+                query: args.query,
+                sources: args
+                    .sources
+                    .iter()
+                    .map(|s| SourceId::parse(s).map_err(|e| anyhow!(e.to_string())))
+                    .collect::<Result<Vec<_>>>()?,
+                filters: SearchFilters {
+                    max_price: args
+                        .max_price_minor
+                        .map(|cents| Money::new(Currency::parse("BRL").expect("BRL"), cents))
+                        .transpose()
+                        .map_err(|e| anyhow!(e.to_string()))?,
+                    conditions: args
+                        .condition
+                        .as_deref()
+                        .map(parse_condition)
+                        .transpose()?
+                        .into_iter()
+                        .collect(),
+                    ..Default::default()
+                },
+                order: SortOrder::parse(&args.order).map_err(|e| anyhow!(e.to_string()))?,
+                limit: Some(50),
+            };
+            let run = running
+                .engine
+                .start_search(&principal, request)
+                .await
+                .map_err(|e| anyhow!("search failed: {}", e.message()))?;
+            let state = running
+                .engine
+                .wait_for_search(&run.id, std::time::Duration::from_secs(args.wait_seconds))
+                .await
+                .map_err(|e| anyhow!(e.message()))?;
+            let page = running
+                .engine
+                .search_page(&principal, &run.id, None, Some(50))
+                .await
+                .map_err(|e| anyhow!(e.message()))?;
+            println!("{}", serde_json::to_string_pretty(&page)?);
+            if !state.is_terminal() {
+                eprintln!(
+                    "search {} still {state:?} after {}s",
+                    run.id, args.wait_seconds
+                );
+            }
+        }
+        Command::Serve(args) => {
+            let filter = std::env::var("RUST_LOG").unwrap_or_else(|_| "info".to_owned());
+            let _ = tracing_subscriber::fmt()
+                .with_env_filter(tracing_subscriber::EnvFilter::new(filter))
+                .with_writer(std::io::stderr)
+                .try_init();
+            let admin_token = std::env::var("SHOPPER_ADMIN_TOKEN")
+                .ok()
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty());
+            let paapeos_secret = Secret::from_env().ok();
+            if paapeos_secret.is_none() {
+                tracing::info!(
+                    "paapeOS app protocol not mounted: PAAPEOS_APP_SECRET(_FILE) is not set"
+                );
+            }
+            let web_base_url = args.web_base_url.unwrap_or_else(|| {
+                let host = if args.bind.starts_with("0.0.0.0:") || args.bind.starts_with("[::]:") {
+                    format!(
+                        "127.0.0.1:{}",
+                        args.bind.rsplit(':').next().unwrap_or("8787")
+                    )
+                } else {
+                    args.bind.clone()
+                };
+                format!("http://{host}")
+            });
+            let config = ServeConfig {
+                db: cli.db.clone(),
+                bind: args.bind.clone(),
+                sources_dir: args.sources.clone(),
+                fixtures_dir: args.fixtures.clone(),
+                web_base_url,
+                admin_token: admin_token.clone(),
+                worker_interval_ms: args.worker_interval_ms,
+                paapeos_secret,
+            };
+            let running = shopperd::build(&config).await?;
+            if admin_token.is_none() {
+                tracing::info!("no SHOPPER_ADMIN_TOKEN set: only database tokens can authenticate");
+            }
+            let listener = tokio::net::TcpListener::bind(&config.bind)
+                .await
+                .with_context(|| format!("could not bind {}", config.bind))?;
+            let local = listener.local_addr()?;
+            eprintln!(
+                "paapeshopperd listening on http://{local} (db: {})",
+                config.db.display()
+            );
+            let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+            let worker = shopperd::spawn_worker(
+                running.engine.clone(),
+                config.worker_interval_ms,
+                shutdown_rx,
+            );
+            let serve =
+                axum::serve(listener, running.app.clone()).with_graceful_shutdown(async move {
+                    let _ = tokio::signal::ctrl_c().await;
+                });
+            let result = serve.await;
+            let _ = shutdown_tx.send(true);
+            let _ = worker.await;
+            result.context("server error")?;
+        }
+    }
+    Ok(())
+}

@@ -31,7 +31,11 @@ fn fixtures_root() -> PathBuf {
 
 async fn harness() -> Harness {
     let dir = tempdir().unwrap();
-    let repo = Arc::new(SqliteStore::open(&dir.path().join("shopper.db")).await.unwrap());
+    let repo = Arc::new(
+        SqliteStore::open(&dir.path().join("shopper.db"))
+            .await
+            .unwrap(),
+    );
     let fetcher = Arc::new(FixtureFetcher::load(&fixtures_root()).unwrap());
     let mut registry = Registry::new();
     registry
@@ -58,7 +62,12 @@ async fn harness() -> Harness {
     }
 }
 
-async fn post_raw(router: &Router, token: Option<&str>, body: &str, origin: Option<&str>) -> (StatusCode, Value) {
+async fn post_raw(
+    router: &Router,
+    token: Option<&str>,
+    body: &str,
+    origin: Option<&str>,
+) -> (StatusCode, Value) {
     let mut builder = Request::builder()
         .method(Method::POST)
         .uri("/mcp")
@@ -77,7 +86,8 @@ async fn post_raw(router: &Router, token: Option<&str>, body: &str, origin: Opti
     let value = if bytes.is_empty() {
         Value::Null
     } else {
-        serde_json::from_slice(&bytes).unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into_owned()))
+        serde_json::from_slice(&bytes)
+            .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into_owned()))
     };
     (status, value)
 }
@@ -108,10 +118,22 @@ fn ok_result(body: &Value) -> &Value {
 async fn handshake_lists_scoped_tools_with_truthful_annotations() {
     let h = harness().await;
     // Authentication is required before any MCP message.
-    let (status, body) = post_raw(&h.router, None, &json!({"jsonrpc":"2.0","id":1,"method":"ping"}).to_string(), None).await;
+    let (status, body) = post_raw(
+        &h.router,
+        None,
+        &json!({"jsonrpc":"2.0","id":1,"method":"ping"}).to_string(),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["error"]["code"], -32001);
-    let (status, _) = post_raw(&h.router, Some("wrong-token"), &json!({"jsonrpc":"2.0","id":1,"method":"ping"}).to_string(), None).await;
+    let (status, _) = post_raw(
+        &h.router,
+        Some("wrong-token"),
+        &json!({"jsonrpc":"2.0","id":1,"method":"ping"}).to_string(),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
     // Initialize echoes a supported protocol revision and offers another one otherwise.
@@ -129,21 +151,47 @@ async fn handshake_lists_scoped_tools_with_truthful_annotations() {
     assert_eq!(init_new["result"]["protocolVersion"], "2025-06-18");
 
     // Notifications are accepted with 202 and no body.
-    let (status, body) = rpc(&h.router, ADMIN, json!({"jsonrpc":"2.0","method":"notifications/initialized"})).await;
+    let (status, body) = rpc(
+        &h.router,
+        ADMIN,
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+    )
+    .await;
     assert_eq!(status, StatusCode::ACCEPTED);
     assert!(body.is_null());
 
-    let (_, ping) = rpc(&h.router, ADMIN, json!({"jsonrpc":"2.0","id":3,"method":"ping"})).await;
+    let (_, ping) = rpc(
+        &h.router,
+        ADMIN,
+        json!({"jsonrpc":"2.0","id":3,"method":"ping"}),
+    )
+    .await;
     assert_eq!(ping["result"], json!({}));
 
     // tools/list: 14 tools with truthful annotations.
-    let (_, list) = rpc(&h.router, ADMIN, json!({"jsonrpc":"2.0","id":4,"method":"tools/list"})).await;
+    let (_, list) = rpc(
+        &h.router,
+        ADMIN,
+        json!({"jsonrpc":"2.0","id":4,"method":"tools/list"}),
+    )
+    .await;
     let tools = list["result"]["tools"].as_array().unwrap();
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
     let expected = [
-        "list_sources", "search_listings", "get_search_results", "get_listing", "get_price_history",
-        "list_favorites", "list_watches", "list_alerts", "add_favorite", "remove_favorite",
-        "create_watch", "update_watch", "pause_watch", "delete_watch",
+        "list_sources",
+        "search_listings",
+        "get_search_results",
+        "get_listing",
+        "get_price_history",
+        "list_favorites",
+        "list_watches",
+        "list_alerts",
+        "add_favorite",
+        "remove_favorite",
+        "create_watch",
+        "update_watch",
+        "pause_watch",
+        "delete_watch",
     ];
     assert_eq!(names.len(), expected.len());
     for name in expected {
@@ -153,18 +201,27 @@ async fn handshake_lists_scoped_tools_with_truthful_annotations() {
     assert_eq!(tool("list_sources")["annotations"]["readOnlyHint"], true);
     assert_eq!(tool("list_sources")["annotations"]["openWorldHint"], false);
     assert_eq!(tool("search_listings")["annotations"]["readOnlyHint"], true);
-    assert_eq!(tool("search_listings")["annotations"]["openWorldHint"], true);
+    assert_eq!(
+        tool("search_listings")["annotations"]["openWorldHint"],
+        true
+    );
     assert_eq!(tool("add_favorite")["annotations"]["readOnlyHint"], false);
     assert_eq!(tool("add_favorite")["annotations"]["idempotentHint"], true);
     assert_eq!(tool("add_favorite")["annotations"]["openWorldHint"], false);
-    assert_eq!(tool("remove_favorite")["annotations"]["destructiveHint"], true);
+    assert_eq!(
+        tool("remove_favorite")["annotations"]["destructiveHint"],
+        true
+    );
     assert_eq!(tool("delete_watch")["annotations"]["destructiveHint"], true);
     assert_eq!(tool("pause_watch")["annotations"]["destructiveHint"], false);
     for t in tools {
         assert!(t["inputSchema"].is_object(), "{} has no schema", t["name"]);
     }
     // AC-26: no purchase, checkout, contact, cookie, browser or free-fetch tool exists.
-    for forbidden in ["buy", "purchase", "checkout", "pay", "contact", "cookie", "fetch", "execute", "browser", "open_url"] {
+    for forbidden in [
+        "buy", "purchase", "checkout", "pay", "contact", "cookie", "fetch", "execute", "browser",
+        "open_url",
+    ] {
         assert!(
             !names.iter().any(|n| n.contains(forbidden)),
             "forbidden capability exposed: {forbidden}"
@@ -190,32 +247,89 @@ async fn search_listing_price_and_source_tools_work_through_mcp() {
     assert_eq!(search["status"], "complete");
     assert_eq!(search["total"], 3);
     assert_eq!(search["items"].as_array().unwrap().len(), 3);
-    assert!(search["unsupported_filters"].as_array().unwrap().contains(&json!("price_max")));
-    assert!(result["content"][0]["text"].as_str().unwrap().contains("untrusted"));
+    assert!(search["unsupported_filters"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("price_max")));
+    assert!(result["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("untrusted"));
     let search_id = search["search_id"].as_str().unwrap().to_owned();
-    let first_listing = search["items"][0]["listing_id"].as_str().unwrap().to_owned();
+    let first_listing = search["items"][0]["listing_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
 
     // Poll page by id.
-    let page = call_tool(&h.router, ADMIN, "get_search_results", json!({ "search_id": search_id, "limit": 2 })).await;
+    let page = call_tool(
+        &h.router,
+        ADMIN,
+        "get_search_results",
+        json!({ "search_id": search_id, "limit": 2 }),
+    )
+    .await;
     let page = ok_result(&page);
-    assert_eq!(page["structuredContent"]["items"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        page["structuredContent"]["items"].as_array().unwrap().len(),
+        2
+    );
     assert!(page["structuredContent"]["next_cursor"].is_string());
 
     // Listing detail and price history.
-    let listing = call_tool(&h.router, ADMIN, "get_listing", json!({ "listing_id": first_listing })).await;
+    let listing = call_tool(
+        &h.router,
+        ADMIN,
+        "get_listing",
+        json!({ "listing_id": first_listing }),
+    )
+    .await;
     let listing = ok_result(&listing);
-    assert_eq!(listing["structuredContent"]["card"]["listing_id"], first_listing);
+    assert_eq!(
+        listing["structuredContent"]["card"]["listing_id"],
+        first_listing
+    );
     let text = listing["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains("Untrusted") || text.contains("untrusted"), "text: {text}");
-    let prices = call_tool(&h.router, ADMIN, "get_price_history", json!({ "listing_id": first_listing })).await;
+    assert!(
+        text.contains("Untrusted") || text.contains("untrusted"),
+        "text: {text}"
+    );
+    let prices = call_tool(
+        &h.router,
+        ADMIN,
+        "get_price_history",
+        json!({ "listing_id": first_listing }),
+    )
+    .await;
     let prices = ok_result(&prices);
-    assert_eq!(prices["structuredContent"]["points"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        prices["structuredContent"]["points"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
 
     // Resolve by URL goes only through an authorized source.
-    let resolved = call_tool(&h.router, ADMIN, "get_listing", json!({ "url": "https://loja-exemplo.example.invalid/item/snes-2" })).await;
+    let resolved = call_tool(
+        &h.router,
+        ADMIN,
+        "get_listing",
+        json!({ "url": "https://loja-exemplo.example.invalid/item/snes-2" }),
+    )
+    .await;
     let resolved = ok_result(&resolved);
-    assert_eq!(resolved["structuredContent"]["card"]["title"], "SNES usado com dois controles");
-    let refused = call_tool(&h.router, ADMIN, "get_listing", json!({ "url": "https://evil.invalid/item/1" })).await;
+    assert_eq!(
+        resolved["structuredContent"]["card"]["title"],
+        "SNES usado com dois controles"
+    );
+    let refused = call_tool(
+        &h.router,
+        ADMIN,
+        "get_listing",
+        json!({ "url": "https://evil.invalid/item/1" }),
+    )
+    .await;
     assert_eq!(refused["result"]["isError"], true);
 
     // Sources list with filters.
@@ -223,14 +337,34 @@ async fn search_listing_price_and_source_tools_work_through_mcp() {
     let sources = ok_result(&sources);
     let list = sources["structuredContent"]["sources"].as_array().unwrap();
     assert_eq!(list.len(), 3);
-    assert!(list.iter().any(|s| s["id"] == "loja-exemplo" && s["fixture"] == true));
-    let retail = call_tool(&h.router, ADMIN, "list_sources", json!({ "group": "retail" })).await;
+    assert!(list
+        .iter()
+        .any(|s| s["id"] == "loja-exemplo" && s["fixture"] == true));
+    let retail = call_tool(
+        &h.router,
+        ADMIN,
+        "list_sources",
+        json!({ "group": "retail" }),
+    )
+    .await;
     let retail = ok_result(&retail);
     let retail_list = retail["structuredContent"]["sources"].as_array().unwrap();
     assert_eq!(retail_list.len(), 1);
     assert_eq!(retail_list[0]["id"], "loja-exemplo");
-    let with_search = call_tool(&h.router, ADMIN, "list_sources", json!({ "capability": "search" })).await;
-    assert_eq!(ok_result(&with_search)["structuredContent"]["sources"].as_array().unwrap().len(), 3);
+    let with_search = call_tool(
+        &h.router,
+        ADMIN,
+        "list_sources",
+        json!({ "capability": "search" }),
+    )
+    .await;
+    assert_eq!(
+        ok_result(&with_search)["structuredContent"]["sources"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
 }
 
 #[tokio::test]
@@ -242,25 +376,59 @@ async fn write_without_scope_is_refused_and_creates_nothing() {
         .create_token(
             PersonId::parse("rui").unwrap(),
             "mcp-read".into(),
-            vec![Scope::SourcesRead, Scope::ListingsRead, Scope::FavoritesRead, Scope::WatchesRead],
+            vec![
+                Scope::SourcesRead,
+                Scope::ListingsRead,
+                Scope::FavoritesRead,
+                Scope::WatchesRead,
+            ],
         )
         .await
         .unwrap();
 
     let sources = call_tool(&h.router, &read_only, "list_sources", json!({})).await;
-    assert_eq!(ok_result(&sources)["structuredContent"]["sources"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        ok_result(&sources)["structuredContent"]["sources"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
 
-    let search = call_tool(&h.router, &read_only, "search_listings", json!({ "query": "snes", "sources": ["loja-exemplo"], "wait_ms": 3000 })).await;
-    let search = ok_result(&search);
-    let listing_id = search["structuredContent"]["items"][0]["listing_id"].as_str().unwrap().to_owned();
-    let name = search["structuredContent"]["items"][0]["title"].as_str().unwrap().to_owned();
-
-    let refused = call_tool(&h.router, &read_only, "add_favorite", json!({
-        "listing_id": listing_id, "idempotency_key": "rui-fav-1"
-    }))
+    let search = call_tool(
+        &h.router,
+        &read_only,
+        "search_listings",
+        json!({ "query": "snes", "sources": ["loja-exemplo"], "wait_ms": 3000 }),
+    )
     .await;
-    assert_eq!(refused["result"]["isError"], true, "write must be refused: {refused}");
-    assert!(refused["result"]["content"][0]["text"].as_str().unwrap().contains("forbidden"));
+    let search = ok_result(&search);
+    let listing_id = search["structuredContent"]["items"][0]["listing_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let name = search["structuredContent"]["items"][0]["title"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let refused = call_tool(
+        &h.router,
+        &read_only,
+        "add_favorite",
+        json!({
+            "listing_id": listing_id, "idempotency_key": "rui-fav-1"
+        }),
+    )
+    .await;
+    assert_eq!(
+        refused["result"]["isError"], true,
+        "write must be refused: {refused}"
+    );
+    assert!(refused["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("forbidden"));
     assert!(refused["result"].get("structuredContent").is_none());
 
     let refused_watch = call_tool(&h.router, &read_only, "create_watch", json!({
@@ -271,7 +439,10 @@ async fn write_without_scope_is_refused_and_creates_nothing() {
     }))
     .await;
     assert_eq!(refused_watch["result"]["isError"], true);
-    assert!(refused_watch["result"]["content"][0]["text"].as_str().unwrap().contains("forbidden"));
+    assert!(refused_watch["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("forbidden"));
 
     // Verify nothing was created for rui.
     let rui = Principal {
@@ -309,34 +480,70 @@ async fn favorite_and_watch_write_tools_are_idempotent_and_scoped() {
         token_id: None,
     };
 
-    let search = call_tool(&h.router, &ana_token, "search_listings", json!({ "query": "snes", "sources": ["loja-exemplo"], "wait_ms": 3000 })).await;
+    let search = call_tool(
+        &h.router,
+        &ana_token,
+        "search_listings",
+        json!({ "query": "snes", "sources": ["loja-exemplo"], "wait_ms": 3000 }),
+    )
+    .await;
     let search = ok_result(&search);
     let items = search["structuredContent"]["items"].as_array().unwrap();
-    let snes2 = items.iter().find(|i| i["title"] == "SNES usado com dois controles").unwrap();
+    let snes2 = items
+        .iter()
+        .find(|i| i["title"] == "SNES usado com dois controles")
+        .unwrap();
     let listing_id = snes2["listing_id"].as_str().unwrap().to_owned();
     assert_eq!(snes2["price"]["minor_units"], 22_000);
 
     // add_favorite idempotency: same key + same body replays; different body conflicts.
-    let add_args = json!({ "listing_id": listing_id, "note": "guardar", "idempotency_key": "ana-fav-1" });
+    let add_args =
+        json!({ "listing_id": listing_id, "note": "guardar", "idempotency_key": "ana-fav-1" });
     let first = call_tool(&h.router, &ana_token, "add_favorite", add_args.clone()).await;
     let first = ok_result(&first);
-    let favorite_id = first["structuredContent"]["id"].as_str().unwrap().to_owned();
+    let favorite_id = first["structuredContent"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let replay = call_tool(&h.router, &ana_token, "add_favorite", add_args).await;
     let replay = ok_result(&replay);
     assert_eq!(replay["structuredContent"]["id"], favorite_id);
-    let conflict = call_tool(&h.router, &ana_token, "add_favorite", json!({
-        "listing_id": listing_id, "note": "outra nota", "idempotency_key": "ana-fav-1"
-    }))
+    let conflict = call_tool(
+        &h.router,
+        &ana_token,
+        "add_favorite",
+        json!({
+            "listing_id": listing_id, "note": "outra nota", "idempotency_key": "ana-fav-1"
+        }),
+    )
     .await;
     assert_eq!(conflict["result"]["isError"], true);
-    assert!(conflict["result"]["content"][0]["text"].as_str().unwrap().contains("idempotency"));
+    assert!(conflict["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("idempotency"));
 
     let favorites = call_tool(&h.router, &ana_token, "list_favorites", json!({})).await;
     let favorites = ok_result(&favorites);
-    assert_eq!(favorites["structuredContent"]["items"].as_array().unwrap().len(), 1);
-    assert_eq!(favorites["structuredContent"]["items"][0]["favorite"]["id"], favorite_id);
+    assert_eq!(
+        favorites["structuredContent"]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        favorites["structuredContent"]["items"][0]["favorite"]["id"],
+        favorite_id
+    );
 
-    let remove = call_tool(&h.router, &ana_token, "remove_favorite", json!({ "listing_id": listing_id, "idempotency_key": "ana-rm-1" })).await;
+    let remove = call_tool(
+        &h.router,
+        &ana_token,
+        "remove_favorite",
+        json!({ "listing_id": listing_id, "idempotency_key": "ana-rm-1" }),
+    )
+    .await;
     assert_eq!(ok_result(&remove)["structuredContent"]["removed"], true);
 
     // create_watch -> run (through the engine) -> list_alerts -> pause -> update -> delete.
@@ -349,7 +556,10 @@ async fn favorite_and_watch_write_tools_are_idempotent_and_scoped() {
     }))
     .await;
     let created = ok_result(&created);
-    let watch_id = created["structuredContent"]["id"].as_str().unwrap().to_owned();
+    let watch_id = created["structuredContent"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     assert_eq!(created["structuredContent"]["rule_version"], 1);
     let replay = call_tool(&h.router, &ana_token, "create_watch", json!({
         "kind": "listing",
@@ -365,13 +575,34 @@ async fn favorite_and_watch_write_tools_are_idempotent_and_scoped() {
     let occurrences = h.engine.run_watch_now(&ana, &watch_id_typed).await.unwrap();
     assert_eq!(occurrences.len(), 1);
 
-    let alerts = call_tool(&h.router, &ana_token, "list_alerts", json!({ "unread": true })).await;
+    let alerts = call_tool(
+        &h.router,
+        &ana_token,
+        "list_alerts",
+        json!({ "unread": true }),
+    )
+    .await;
     let alerts = ok_result(&alerts);
-    assert_eq!(alerts["structuredContent"]["items"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        alerts["structuredContent"]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
     assert_eq!(alerts["structuredContent"]["unread"], 1);
-    assert_eq!(alerts["structuredContent"]["items"][0]["card"]["title"], "SNES usado com dois controles");
+    assert_eq!(
+        alerts["structuredContent"]["items"][0]["card"]["title"],
+        "SNES usado com dois controles"
+    );
 
-    let paused = call_tool(&h.router, &ana_token, "pause_watch", json!({ "watch_id": watch_id, "idempotency_key": "ana-pause-1" })).await;
+    let paused = call_tool(
+        &h.router,
+        &ana_token,
+        "pause_watch",
+        json!({ "watch_id": watch_id, "idempotency_key": "ana-pause-1" }),
+    )
+    .await;
     assert_eq!(ok_result(&paused)["structuredContent"]["state"], "paused");
 
     let updated = call_tool(&h.router, &ana_token, "update_watch", json!({
@@ -387,16 +618,43 @@ async fn favorite_and_watch_write_tools_are_idempotent_and_scoped() {
     assert_eq!(updated["structuredContent"]["rule_version"], 2);
     assert_eq!(updated["structuredContent"]["interval_seconds"], 1800);
 
-    let watches = call_tool(&h.router, &ana_token, "list_watches", json!({ "state": "paused" })).await;
-    assert_eq!(ok_result(&watches)["structuredContent"]["items"].as_array().unwrap().len(), 1);
+    let watches = call_tool(
+        &h.router,
+        &ana_token,
+        "list_watches",
+        json!({ "state": "paused" }),
+    )
+    .await;
+    assert_eq!(
+        ok_result(&watches)["structuredContent"]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
 
-    let deleted = call_tool(&h.router, &ana_token, "delete_watch", json!({ "watch_id": watch_id, "idempotency_key": "ana-del-1" })).await;
+    let deleted = call_tool(
+        &h.router,
+        &ana_token,
+        "delete_watch",
+        json!({ "watch_id": watch_id, "idempotency_key": "ana-del-1" }),
+    )
+    .await;
     assert_eq!(ok_result(&deleted)["structuredContent"]["deleted"], true);
     // Replaying the same key returns the original result, not "not found".
-    let replay = call_tool(&h.router, &ana_token, "delete_watch", json!({ "watch_id": watch_id, "idempotency_key": "ana-del-1" })).await;
+    let replay = call_tool(
+        &h.router,
+        &ana_token,
+        "delete_watch",
+        json!({ "watch_id": watch_id, "idempotency_key": "ana-del-1" }),
+    )
+    .await;
     assert_eq!(ok_result(&replay)["structuredContent"]["deleted"], true);
     let watches = call_tool(&h.router, &ana_token, "list_watches", json!({})).await;
-    assert!(ok_result(&watches)["structuredContent"]["items"].as_array().unwrap().is_empty());
+    assert!(ok_result(&watches)["structuredContent"]["items"]
+        .as_array()
+        .unwrap()
+        .is_empty());
 }
 
 #[tokio::test]
@@ -408,7 +666,10 @@ async fn protocol_errors_and_origin_checks_are_typed() {
         "jsonrpc":"2.0","id":1,"method":"tools/call","params":{ "name":"buy_now","arguments":{} }
     })).await;
     assert_eq!(unknown["error"]["code"], -32602);
-    assert!(unknown["error"]["message"].as_str().unwrap().contains("unknown tool"));
+    assert!(unknown["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("unknown tool"));
 
     // Missing required arguments -> invalid params.
     let (_, invalid) = rpc(&h.router, ADMIN, json!({
@@ -422,7 +683,12 @@ async fn protocol_errors_and_origin_checks_are_typed() {
     assert_eq!(invalid["error"]["code"], -32602);
 
     // Unknown method.
-    let (_, method) = rpc(&h.router, ADMIN, json!({"jsonrpc":"2.0","id":4,"method":"resources/list"})).await;
+    let (_, method) = rpc(
+        &h.router,
+        ADMIN,
+        json!({"jsonrpc":"2.0","id":4,"method":"resources/list"}),
+    )
+    .await;
     assert_eq!(method["error"]["code"], -32601);
 
     // Malformed JSON.

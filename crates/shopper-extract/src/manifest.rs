@@ -466,9 +466,8 @@ pub fn compile_manifest(raw: RawManifest) -> Result<CompiledSource, ManifestErro
     }
     let mut domains = Vec::new();
     for (i, domain) in raw.domains.iter().enumerate() {
-        let normalized = validate_domain(domain).map_err(|m| {
-            ManifestError::new(root.named("domains").index(i), m)
-        })?;
+        let normalized = validate_domain(domain)
+            .map_err(|m| ManifestError::new(root.named("domains").index(i), m))?;
         if domains.contains(&normalized) {
             return Err(ManifestError::new(
                 root.named("domains").index(i),
@@ -484,7 +483,9 @@ pub fn compile_manifest(raw: RawManifest) -> Result<CompiledSource, ManifestErro
     let base_host = base_url.host().unwrap_or_default();
     let host_allowed = |host: &str| {
         let host = host.trim_end_matches('.').to_ascii_lowercase();
-        domains.iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
+        domains
+            .iter()
+            .any(|d| host == *d || host.ends_with(&format!(".{d}")))
     };
     if base_url.scheme() != "https" {
         return Err(ManifestError::new(
@@ -513,7 +514,8 @@ pub fn compile_manifest(raw: RawManifest) -> Result<CompiledSource, ManifestErro
         }
     }
 
-    let policy = compile_policy(&raw.policy).map_err(|m| ManifestError::new(root.named("policy"), m))?;
+    let policy =
+        compile_policy(&raw.policy).map_err(|m| ManifestError::new(root.named("policy"), m))?;
     let descriptor_id = id.clone();
     let descriptor_name = name.clone();
     let descriptor_kind = raw.kind;
@@ -773,8 +775,7 @@ fn compile_operation(
     let mut seen_kinds = Vec::new();
     for (name, field_raw) in &raw.fields {
         let field_path = path.named("fields").named(name.clone());
-        let kind = parse_field_kind(name)
-            .map_err(|m| ManifestError::new(field_path.clone(), m))?;
+        let kind = parse_field_kind(name).map_err(|m| ManifestError::new(field_path.clone(), m))?;
         if seen_kinds.contains(&kind) {
             return Err(ManifestError::new(field_path, "duplicate field"));
         }
@@ -820,7 +821,8 @@ fn compile_operation(
     let item_url = match raw.item_url {
         Some(template) => {
             let template_path = path.named("item_url");
-            validate_item_url(&template).map_err(|m| ManifestError::new(template_path.clone(), m))?;
+            validate_item_url(&template)
+                .map_err(|m| ManifestError::new(template_path.clone(), m))?;
             if !template.contains("{native_id}") {
                 return Err(ManifestError::new(
                     template_path,
@@ -834,9 +836,9 @@ fn compile_operation(
                 ));
             }
             let sample = template.replace("{native_id}", "sample");
-            let joined = base_url
-                .join(&sample)
-                .map_err(|_| ManifestError::new(template_path.clone(), "item_url is not a valid URL"))?;
+            let joined = base_url.join(&sample).map_err(|_| {
+                ManifestError::new(template_path.clone(), "item_url is not a valid URL")
+            })?;
             let host = joined.host().unwrap_or_default();
             let allowed = domains
                 .iter()
@@ -896,10 +898,22 @@ fn compile_locator(
             Ok(Locator::Css(selector))
         }
         (Transport::Json, None, Some(json)) => Ok(Locator::Json(parse_json_path(json, path)?)),
-        (Transport::Html, None, Some(_)) => Err(ManifestError::new(path.clone(), "html transport uses css, not json")),
-        (Transport::Json, Some(_), None) => Err(ManifestError::new(path.clone(), "json transport uses json, not css")),
-        (_, None, None) => Err(ManifestError::new(path.clone(), "locator needs css or json")),
-        (_, Some(_), Some(_)) => Err(ManifestError::new(path.clone(), "locator takes only one of css or json")),
+        (Transport::Html, None, Some(_)) => Err(ManifestError::new(
+            path.clone(),
+            "html transport uses css, not json",
+        )),
+        (Transport::Json, Some(_), None) => Err(ManifestError::new(
+            path.clone(),
+            "json transport uses json, not css",
+        )),
+        (_, None, None) => Err(ManifestError::new(
+            path.clone(),
+            "locator needs css or json",
+        )),
+        (_, Some(_), Some(_)) => Err(ManifestError::new(
+            path.clone(),
+            "locator takes only one of css or json",
+        )),
     }
 }
 
@@ -908,10 +922,18 @@ fn compile_field_source(
     transport: Transport,
     path: &Path,
 ) -> Result<FieldSource, ManifestError> {
-    match (transport, raw.css.as_deref(), raw.attr.as_deref(), raw.json.as_deref()) {
+    match (
+        transport,
+        raw.css.as_deref(),
+        raw.attr.as_deref(),
+        raw.json.as_deref(),
+    ) {
         (Transport::Html, Some(css), attr, None) => {
             if let Some(attr) = attr {
-                if attr.is_empty() || attr.len() > 64 || attr.chars().any(|c| c.is_whitespace() || c.is_control()) {
+                if attr.is_empty()
+                    || attr.len() > 64
+                    || attr.chars().any(|c| c.is_whitespace() || c.is_control())
+                {
                     return Err(ManifestError::new(path.clone(), "invalid attribute name"));
                 }
             }
@@ -923,18 +945,19 @@ fn compile_field_source(
         (Transport::Json, None, None, Some(json)) => {
             Ok(FieldSource::Json(parse_json_path(json, path)?))
         }
-        (Transport::Html, _, _, Some(_)) => {
-            Err(ManifestError::new(path.clone(), "html field uses css, not json"))
-        }
+        (Transport::Html, _, _, Some(_)) => Err(ManifestError::new(
+            path.clone(),
+            "html field uses css, not json",
+        )),
         (Transport::Html, None, Some(_), None) => {
             Err(ManifestError::new(path.clone(), "attr requires css"))
         }
         (Transport::Html, None, None, None) => {
             Err(ManifestError::new(path.clone(), "field needs css"))
         }
-        (Transport::Json, Some(_), _, _) | (Transport::Json, _, Some(_), _) => {
-            Err(ManifestError::new(path.clone(), "json field uses json, not css or attr"))
-        }
+        (Transport::Json, Some(_), _, _) | (Transport::Json, _, Some(_), _) => Err(
+            ManifestError::new(path.clone(), "json field uses json, not css or attr"),
+        ),
         (Transport::Json, None, None, None) => {
             Err(ManifestError::new(path.clone(), "field needs json"))
         }
@@ -987,7 +1010,9 @@ fn parse_field_kind(name: &str) -> Result<FieldKind, String> {
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-'));
         if !valid {
-            return Err("attribute field names are 1 to 40 lowercase letters, digits, _ or -".into());
+            return Err(
+                "attribute field names are 1 to 40 lowercase letters, digits, _ or -".into(),
+            );
         }
         return Ok(FieldKind::Attribute(rest.to_owned()));
     }
@@ -1035,13 +1060,11 @@ fn validate_field_pipeline(
                 return err("installments takes exactly one terminal transform".into());
             }
         }
-        FieldKind::PublishedAt => {
-            match terminal {
-                None => {}
-                Some(Transform::Date { .. }) => {}
-                Some(_) => return err("published_at only accepts a date terminal transform".into()),
-            }
-        }
+        FieldKind::PublishedAt => match terminal {
+            None => {}
+            Some(Transform::Date { .. }) => {}
+            Some(_) => return err("published_at only accepts a date terminal transform".into()),
+        },
         FieldKind::Condition => match terminal {
             None => {}
             Some(Transform::Condition) => {}
@@ -1055,7 +1078,9 @@ fn validate_field_pipeline(
         FieldKind::Url | FieldKind::Image => match terminal {
             None => {}
             Some(Transform::AbsoluteUrl) => {}
-            Some(_) => return err("url fields only accept absolute_url as terminal transform".into()),
+            Some(_) => {
+                return err("url fields only accept absolute_url as terminal transform".into())
+            }
         },
         _ => {
             if terminal.is_some() {
@@ -1100,13 +1125,18 @@ fn validate_domain(domain: &str) -> Result<String, String> {
         || normalized.len() > 253
         || labels.len() < 2
         || !labels.iter().all(|l| valid_label(l))
-        || labels.last().is_some_and(|tld| tld.bytes().all(|b| b.is_ascii_digit()))
+        || labels
+            .last()
+            .is_some_and(|tld| tld.bytes().all(|b| b.is_ascii_digit()))
     {
         return Err(format!(
             "invalid domain '{domain}': expected a host name, not a URL, path or IP address"
         ));
     }
-    if normalized == "localhost" || normalized.ends_with(".localhost") || normalized.ends_with(".local") {
+    if normalized == "localhost"
+        || normalized.ends_with(".localhost")
+        || normalized.ends_with(".local")
+    {
         return Err(format!("domain '{domain}' is not a public host name"));
     }
     Ok(normalized)
@@ -1116,7 +1146,12 @@ fn validate_path(path: &str) -> Result<(), String> {
     if path.is_empty() || path.len() > 300 || !path.starts_with('/') {
         return Err("path must start with / and have at most 300 bytes".into());
     }
-    if path.contains("..") || path.contains("//") || path.contains('?') || path.contains('#') || path.contains('\\') {
+    if path.contains("..")
+        || path.contains("//")
+        || path.contains('?')
+        || path.contains('#')
+        || path.contains('\\')
+    {
         return Err("path must not contain .., //, ?, # or backslash".into());
     }
     if path.chars().any(|c| c.is_whitespace() || c.is_control()) {
@@ -1135,10 +1170,17 @@ fn validate_item_url(template: &str) -> Result<(), String> {
     if template.is_empty() || template.len() > 300 {
         return Err("item_url must have 1 to 300 bytes".into());
     }
-    if template.contains("..") || template.contains('?') || template.contains('#') || template.contains('\\') {
+    if template.contains("..")
+        || template.contains('?')
+        || template.contains('#')
+        || template.contains('\\')
+    {
         return Err("item_url must not contain .., ?, # or backslash".into());
     }
-    if template.chars().any(|c| c.is_whitespace() || c.is_control()) {
+    if template
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control())
+    {
         return Err("item_url must not contain whitespace or control characters".into());
     }
     Ok(())
@@ -1203,7 +1245,9 @@ operations:
     fn compiles_the_prd_style_html_manifest() {
         let compiled = load_manifest_str(VALID_HTML).unwrap();
         assert_eq!(compiled.descriptor.id.as_str(), "loja-exemplo");
-        assert!(compiled.descriptor.operation_is_executable(OperationName::Search));
+        assert!(compiled
+            .descriptor
+            .operation_is_executable(OperationName::Search));
         let op = compiled.operation(OperationName::Search).unwrap();
         assert_eq!(op.transport, Transport::Html);
         assert_eq!(op.query.len(), 2);
@@ -1214,14 +1258,18 @@ operations:
 
     #[test]
     fn refuses_unknown_keys_versions_and_scripts() {
-        let unknown_key = VALID_HTML.replace("    auth: none\n", "    auth: none\n    script: fetch('x')\n");
+        let unknown_key = VALID_HTML.replace(
+            "    auth: none\n",
+            "    auth: none\n    script: fetch('x')\n",
+        );
         assert!(load_manifest_str(&unknown_key).is_err());
 
         let bad_version = VALID_HTML.replace("schema_version: 1", "schema_version: 2");
         let err = load_manifest_str(&bad_version).unwrap_err();
         assert!(err.to_string().contains("schema_version"));
 
-        let script = VALID_HTML.replace("transform: [trim, decode_html]", "transform: [trim, eval]");
+        let script =
+            VALID_HTML.replace("transform: [trim, decode_html]", "transform: [trim, eval]");
         assert!(load_manifest_str(&script).is_err());
 
         let js_url = VALID_HTML.replace("method: GET", "method: POST");
@@ -1230,7 +1278,8 @@ operations:
 
     #[test]
     fn refuses_enabling_an_unauthorized_source_and_bad_domains() {
-        let pending = VALID_HTML.replace("access_basis: public_html", "access_basis: pending_review");
+        let pending =
+            VALID_HTML.replace("access_basis: public_html", "access_basis: pending_review");
         let err = load_manifest_str(&pending).unwrap_err();
         assert!(err.to_string().contains("enabled cannot be true"));
 
@@ -1240,9 +1289,18 @@ operations:
         let compiled = load_manifest_str(&disabled).unwrap();
         assert!(!compiled.descriptor.is_collectible());
 
-        for domain in ["https://example.invalid", "127.0.0.1", "localhost", "exa mple.org", "-bad.org"] {
+        for domain in [
+            "https://example.invalid",
+            "127.0.0.1",
+            "localhost",
+            "exa mple.org",
+            "-bad.org",
+        ] {
             let bad = VALID_HTML.replace("[\"example.invalid\"]", &format!("[\"{domain}\"]"));
-            assert!(load_manifest_str(&bad).is_err(), "domain {domain} should be refused");
+            assert!(
+                load_manifest_str(&bad).is_err(),
+                "domain {domain} should be refused"
+            );
         }
     }
 
@@ -1269,7 +1327,8 @@ operations:
         let bad_binding = VALID_HTML.replace("from: query.text", "from: url.anything");
         assert!(load_manifest_str(&bad_binding).is_err());
 
-        let json_in_html = VALID_HTML.replace("items: { css: \".offer\" }", "items: { json: \"items\" }");
+        let json_in_html =
+            VALID_HTML.replace("items: { css: \".offer\" }", "items: { json: \"items\" }");
         assert!(load_manifest_str(&json_in_html).is_err());
     }
 

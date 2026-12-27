@@ -10,7 +10,10 @@ use crate::error::EngineError;
 use crate::{source_not_found, Engine};
 
 impl Engine {
-    pub async fn list_accounts(&self, principal: &Principal) -> Result<Vec<SourceAccount>, EngineError> {
+    pub async fn list_accounts(
+        &self,
+        principal: &Principal,
+    ) -> Result<Vec<SourceAccount>, EngineError> {
         self.repo
             .list_accounts(&principal.person_id)
             .await
@@ -83,7 +86,10 @@ impl Engine {
     }
 
     /// Everything the installation holds about the caller, as JSON.
-    pub async fn export_person(&self, principal: &Principal) -> Result<serde_json::Value, EngineError> {
+    pub async fn export_person(
+        &self,
+        principal: &Principal,
+    ) -> Result<serde_json::Value, EngineError> {
         self.repo
             .export_person(&principal.person_id)
             .await

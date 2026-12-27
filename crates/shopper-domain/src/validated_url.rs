@@ -103,7 +103,9 @@ mod tests {
         assert!(ValidatedUrl::parse("https://user:pass@example.invalid/").is_err());
         assert!(ValidatedUrl::parse("not a url").is_err());
         assert!(ValidatedUrl::parse("https://example.invalid/").is_ok());
-        assert!(ValidatedUrl::parse(&format!("https://example.invalid/{}", "a".repeat(3000))).is_err());
+        assert!(
+            ValidatedUrl::parse(&format!("https://example.invalid/{}", "a".repeat(3000))).is_err()
+        );
     }
 
     #[test]

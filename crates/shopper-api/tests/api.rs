@@ -31,7 +31,11 @@ fn fixtures_root() -> PathBuf {
 
 async fn harness() -> Harness {
     let dir = tempdir().unwrap();
-    let repo = Arc::new(SqliteStore::open(&dir.path().join("shopper.db")).await.unwrap());
+    let repo = Arc::new(
+        SqliteStore::open(&dir.path().join("shopper.db"))
+            .await
+            .unwrap(),
+    );
     let fetcher = Arc::new(FixtureFetcher::load(&fixtures_root()).unwrap());
     let mut registry = Registry::new();
     registry
@@ -88,18 +92,37 @@ async fn call(
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned);
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
-    let value = serde_json::from_slice(&bytes).unwrap_or_else(|_| {
-        Value::String(String::from_utf8_lossy(&bytes).into_owned())
-    });
+    let value = serde_json::from_slice(&bytes)
+        .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into_owned()));
     (status, value, content_type)
 }
 
 async fn run_search(router: &Router, body: Value) -> Value {
-    let (status, search, _) = call(router, Method::POST, "/api/v1/searches", Some(ADMIN), Some(body), None).await;
-    assert_eq!(status, StatusCode::ACCEPTED, "create search failed: {search}");
+    let (status, search, _) = call(
+        router,
+        Method::POST,
+        "/api/v1/searches",
+        Some(ADMIN),
+        Some(body),
+        None,
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::ACCEPTED,
+        "create search failed: {search}"
+    );
     let id = search["id"].as_str().unwrap().to_owned();
     for _ in 0..200 {
-        let (_, page, _) = call(router, Method::GET, &format!("/api/v1/searches/{id}"), Some(ADMIN), None, None).await;
+        let (_, page, _) = call(
+            router,
+            Method::GET,
+            &format!("/api/v1/searches/{id}"),
+            Some(ADMIN),
+            None,
+            None,
+        )
+        .await;
         if page["status"].is_string() && page["status"] != "queued" && page["status"] != "running" {
             return page;
         }
@@ -111,10 +134,26 @@ async fn run_search(router: &Router, body: Value) -> Value {
 #[tokio::test]
 async fn health_endpoints_are_public_and_ready_reports_the_store() {
     let h = harness().await;
-    let (status, body, _) = call(&h.router, Method::GET, "/api/v1/health/live", None, None, None).await;
+    let (status, body, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/health/live",
+        None,
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["status"], "ok");
-    let (status, body, _) = call(&h.router, Method::GET, "/api/v1/health/ready", None, None, None).await;
+    let (status, body, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/health/ready",
+        None,
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["status"], "ready");
 }
@@ -123,11 +162,14 @@ async fn health_endpoints_are_public_and_ready_reports_the_store() {
 async fn missing_or_invalid_token_is_401_with_the_error_envelope() {
     let h = harness().await;
     for token in [None, Some("not-a-real-token")] {
-        let (status, body, _) = call(&h.router, Method::GET, "/api/v1/sources", token, None, None).await;
+        let (status, body, _) =
+            call(&h.router, Method::GET, "/api/v1/sources", token, None, None).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
         assert_eq!(body["code"], "unauthorized");
         assert_eq!(body["retryable"], false);
-        assert!(body["correlation_id"].as_str().is_some_and(|s| !s.is_empty()));
+        assert!(body["correlation_id"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty()));
     }
 }
 
@@ -144,16 +186,33 @@ async fn search_over_http_is_progressive_paged_and_streamed() {
         "order": "relevance",
         "limit": 25
     });
-    let (status, run, _) = call(&h.router, Method::POST, "/api/v1/searches", Some(ADMIN), Some(body), None).await;
+    let (status, run, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/searches",
+        Some(ADMIN),
+        Some(body),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::ACCEPTED);
     let id = run["id"].as_str().unwrap().to_owned();
     assert!(id.starts_with("srch_"));
 
     let mut terminal = None;
     for _ in 0..200 {
-        let (status, page, _) = call(&h.router, Method::GET, &format!("/api/v1/searches/{id}"), Some(ADMIN), None, None).await;
+        let (status, page, _) = call(
+            &h.router,
+            Method::GET,
+            &format!("/api/v1/searches/{id}"),
+            Some(ADMIN),
+            None,
+            None,
+        )
+        .await;
         assert_eq!(status, StatusCode::OK);
-        if page["status"] == "complete" || page["status"] == "partial" || page["status"] == "failed" {
+        if page["status"] == "complete" || page["status"] == "partial" || page["status"] == "failed"
+        {
             terminal = Some(page);
             break;
         }
@@ -163,10 +222,21 @@ async fn search_over_http_is_progressive_paged_and_streamed() {
     assert_eq!(page["status"], "complete");
     assert_eq!(page["partial"], false);
     assert_eq!(page["sources"].as_array().unwrap().len(), 2);
-    assert!(page["unsupported_filters"].as_array().unwrap().contains(&json!("price_max")));
+    assert!(page["unsupported_filters"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("price_max")));
 
     // Results with pagination.
-    let (status, results, _) = call(&h.router, Method::GET, &format!("/api/v1/searches/{id}/results?limit=2"), Some(ADMIN), None, None).await;
+    let (status, results, _) = call(
+        &h.router,
+        Method::GET,
+        &format!("/api/v1/searches/{id}/results?limit=2"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(results["total"], 3);
     assert_eq!(results["items"].as_array().unwrap().len(), 2);
@@ -207,14 +277,28 @@ async fn search_over_http_is_progressive_paged_and_streamed() {
         .unwrap();
     let response = h.router.clone().oneshot(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    assert!(response.headers().get("content-type").unwrap().to_str().unwrap().starts_with("text/event-stream"));
+    assert!(response
+        .headers()
+        .get("content-type")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .starts_with("text/event-stream"));
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     let text = String::from_utf8_lossy(&bytes);
     assert!(text.contains("event: status"), "sse body: {text}");
     assert!(text.contains("\"status\":\"complete\""), "sse body: {text}");
 
     // History recorded the query.
-    let (_, history, _) = call(&h.router, Method::GET, "/api/v1/history", Some(ADMIN), None, None).await;
+    let (_, history, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/history",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(history["items"].as_array().unwrap().len(), 1);
 }
 
@@ -223,15 +307,35 @@ async fn scopes_are_enforced_per_route() {
     let h = harness().await;
     let (record, plaintext) = h
         .engine
-        .create_token(PersonId::parse("rui").unwrap(), "read-only".into(), vec![Scope::ListingsRead])
+        .create_token(
+            PersonId::parse("rui").unwrap(),
+            "read-only".into(),
+            vec![Scope::ListingsRead],
+        )
         .await
         .unwrap();
     assert!(record.token_hash.len() == 64);
 
     // Allowed by listings:read.
-    let (status, _, _) = call(&h.router, Method::GET, "/api/v1/sources", Some(&plaintext), None, None).await;
+    let (status, _, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/sources",
+        Some(&plaintext),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    let (status, body, _) = call(&h.router, Method::GET, "/api/v1/favorites", Some(&plaintext), None, None).await;
+    let (status, body, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/favorites",
+        Some(&plaintext),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["code"], "forbidden");
 
@@ -251,38 +355,112 @@ async fn scopes_are_enforced_per_route() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["code"], "forbidden");
-    let (_, watches, _) = call(&h.router, Method::GET, "/api/v1/watches", Some(ADMIN), None, None).await;
+    let (_, watches, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/watches",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert!(watches["watches"].as_array().unwrap().is_empty());
 
     // Admin-only routes refuse a listings token.
-    let (status, _, _) = call(&h.router, Method::POST, "/api/v1/sources/loja-exemplo/disable", Some(&plaintext), None, None).await;
+    let (status, _, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/sources/loja-exemplo/disable",
+        Some(&plaintext),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    let (status, _, _) = call(&h.router, Method::GET, "/api/v1/admin/audit", Some(&plaintext), None, None).await;
+    let (status, _, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/admin/audit",
+        Some(&plaintext),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
     // The search route works with listings:read.
     let body = json!({ "query": "snes", "sources": ["loja-exemplo"] });
-    let (status, run, _) = call(&h.router, Method::POST, "/api/v1/searches", Some(&plaintext), Some(body), None).await;
+    let (status, run, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/searches",
+        Some(&plaintext),
+        Some(body),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::ACCEPTED);
     assert_eq!(run["person_id"], "rui");
     // Another person (admin = operator) cannot read rui's search.
     let id = run["id"].as_str().unwrap();
-    let (status, _, _) = call(&h.router, Method::GET, &format!("/api/v1/searches/{id}"), Some(ADMIN), None, None).await;
+    let (status, _, _) = call(
+        &h.router,
+        Method::GET,
+        &format!("/api/v1/searches/{id}"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
 async fn favorites_and_collections_are_idempotent_over_http() {
     let h = harness().await;
-    let page = run_search(&h.router, json!({ "query": "snes", "sources": ["loja-exemplo"] })).await;
-    let (_, results, _) = call(&h.router, Method::GET, &format!("/api/v1/searches/{}/results", page["search_id"].as_str().unwrap()), Some(ADMIN), None, None).await;
-    let listing_id = results["items"][0]["listing_id"].as_str().unwrap().to_owned();
+    let page = run_search(
+        &h.router,
+        json!({ "query": "snes", "sources": ["loja-exemplo"] }),
+    )
+    .await;
+    let (_, results, _) = call(
+        &h.router,
+        Method::GET,
+        &format!(
+            "/api/v1/searches/{}/results",
+            page["search_id"].as_str().unwrap()
+        ),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
+    let listing_id = results["items"][0]["listing_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
 
     // AC-19 over HTTP: same key + same body replays; different body conflicts.
     let body = json!({ "listing_id": listing_id, "note": "guardar" });
-    let (status, first, _) = call(&h.router, Method::POST, "/api/v1/favorites", Some(ADMIN), Some(body.clone()), Some(("idempotency-key", "fav-key-1"))).await;
+    let (status, first, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/favorites",
+        Some(ADMIN),
+        Some(body.clone()),
+        Some(("idempotency-key", "fav-key-1")),
+    )
+    .await;
     assert_eq!(status, StatusCode::CREATED);
-    let (status, replay, _) = call(&h.router, Method::POST, "/api/v1/favorites", Some(ADMIN), Some(body), Some(("idempotency-key", "fav-key-1"))).await;
+    let (status, replay, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/favorites",
+        Some(ADMIN),
+        Some(body),
+        Some(("idempotency-key", "fav-key-1")),
+    )
+    .await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(first["id"], replay["id"]);
     let (status, conflict, _) = call(
@@ -297,36 +475,108 @@ async fn favorites_and_collections_are_idempotent_over_http() {
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(conflict["code"], "idempotency_conflict");
 
-    let (status, favorites, _) = call(&h.router, Method::GET, "/api/v1/favorites", Some(ADMIN), None, None).await;
+    let (status, favorites, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/favorites",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(favorites["items"].as_array().unwrap().len(), 1);
     assert_eq!(favorites["items"][0]["favorite"]["note"], "guardar");
     assert!(favorites["items"][0]["card"]["title"].is_string());
 
     // Collections CRUD.
-    let (status, col, _) = call(&h.router, Method::POST, "/api/v1/collections", Some(ADMIN), Some(json!({ "title": "RetroGaming 2027" })), None).await;
+    let (status, col, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/collections",
+        Some(ADMIN),
+        Some(json!({ "title": "RetroGaming 2027" })),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::CREATED);
     let col_id = col["id"].as_str().unwrap().to_owned();
-    let (status, added, _) = call(&h.router, Method::POST, &format!("/api/v1/collections/{col_id}/items"), Some(ADMIN), Some(json!({ "listing_id": listing_id })), None).await;
+    let (status, added, _) = call(
+        &h.router,
+        Method::POST,
+        &format!("/api/v1/collections/{col_id}/items"),
+        Some(ADMIN),
+        Some(json!({ "listing_id": listing_id })),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(added["added"], true);
-    let (_, added_again, _) = call(&h.router, Method::POST, &format!("/api/v1/collections/{col_id}/items"), Some(ADMIN), Some(json!({ "listing_id": listing_id })), None).await;
+    let (_, added_again, _) = call(
+        &h.router,
+        Method::POST,
+        &format!("/api/v1/collections/{col_id}/items"),
+        Some(ADMIN),
+        Some(json!({ "listing_id": listing_id })),
+        None,
+    )
+    .await;
     assert_eq!(added_again["added"], false);
-    let (status, detail, _) = call(&h.router, Method::GET, &format!("/api/v1/collections/{col_id}"), Some(ADMIN), None, None).await;
+    let (status, detail, _) = call(
+        &h.router,
+        Method::GET,
+        &format!("/api/v1/collections/{col_id}"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(detail["items"].as_array().unwrap().len(), 1);
-    let (status, renamed, _) = call(&h.router, Method::PATCH, &format!("/api/v1/collections/{col_id}"), Some(ADMIN), Some(json!({ "title": "Homelab" })), None).await;
+    let (status, renamed, _) = call(
+        &h.router,
+        Method::PATCH,
+        &format!("/api/v1/collections/{col_id}"),
+        Some(ADMIN),
+        Some(json!({ "title": "Homelab" })),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(renamed["title"], "Homelab");
-    let (status, _, _) = call(&h.router, Method::DELETE, &format!("/api/v1/collections/{col_id}"), Some(ADMIN), None, None).await;
+    let (status, _, _) = call(
+        &h.router,
+        Method::DELETE,
+        &format!("/api/v1/collections/{col_id}"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let (status, missing, _) = call(&h.router, Method::GET, &format!("/api/v1/collections/{col_id}"), Some(ADMIN), None, None).await;
+    let (status, missing, _) = call(
+        &h.router,
+        Method::GET,
+        &format!("/api/v1/collections/{col_id}"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(missing["code"], "not_found");
 
     // Removing a favorite is idempotent.
     for _ in 0..2 {
-        let (status, _, _) = call(&h.router, Method::DELETE, &format!("/api/v1/favorites/{listing_id}"), Some(ADMIN), None, None).await;
+        let (status, _, _) = call(
+            &h.router,
+            Method::DELETE,
+            &format!("/api/v1/favorites/{listing_id}"),
+            Some(ADMIN),
+            None,
+            None,
+        )
+        .await;
         assert_eq!(status, StatusCode::NO_CONTENT);
     }
 }
@@ -357,41 +607,124 @@ async fn watches_and_alerts_flow_over_http() {
         },
         "interval_seconds": 3600
     });
-    let (status, watch, _) = call(&h.router, Method::POST, "/api/v1/watches", Some(ADMIN), Some(body), None).await;
+    let (status, watch, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/watches",
+        Some(ADMIN),
+        Some(body),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::CREATED, "watch create failed: {watch}");
     let watch_id = watch["id"].as_str().unwrap().to_owned();
     assert_eq!(watch["state"], "active");
 
-    let (status, ran, _) = call(&h.router, Method::POST, &format!("/api/v1/watches/{watch_id}/run"), Some(ADMIN), None, None).await;
+    let (status, ran, _) = call(
+        &h.router,
+        Method::POST,
+        &format!("/api/v1/watches/{watch_id}/run"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "watch run failed: {ran}");
     assert_eq!(ran["occurrences"].as_array().unwrap().len(), 1);
     let alert_id = ran["occurrences"][0]["id"].as_str().unwrap().to_owned();
 
-    let (status, alerts, _) = call(&h.router, Method::GET, "/api/v1/alerts?unread=true", Some(ADMIN), None, None).await;
+    let (status, alerts, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/alerts?unread=true",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(alerts["alerts"].as_array().unwrap().len(), 1);
     assert_eq!(alerts["unread"], 1);
-    assert_eq!(alerts["alerts"][0]["card"]["title"], "SNES usado com dois controles");
-    let (status, _, _) = call(&h.router, Method::POST, &format!("/api/v1/alerts/{alert_id}/read"), Some(ADMIN), None, None).await;
+    assert_eq!(
+        alerts["alerts"][0]["card"]["title"],
+        "SNES usado com dois controles"
+    );
+    let (status, _, _) = call(
+        &h.router,
+        Method::POST,
+        &format!("/api/v1/alerts/{alert_id}/read"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let (_, alerts, _) = call(&h.router, Method::GET, "/api/v1/alerts?unread=true", Some(ADMIN), None, None).await;
+    let (_, alerts, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/alerts?unread=true",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(alerts["alerts"].as_array().unwrap().len(), 0);
     assert_eq!(alerts["unread"], 0);
 
     // Pausing and deleting a watch.
-    let (status, paused, _) = call(&h.router, Method::PATCH, &format!("/api/v1/watches/{watch_id}"), Some(ADMIN), Some(json!({ "state": "paused" })), None).await;
+    let (status, paused, _) = call(
+        &h.router,
+        Method::PATCH,
+        &format!("/api/v1/watches/{watch_id}"),
+        Some(ADMIN),
+        Some(json!({ "state": "paused" })),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(paused["state"], "paused");
-    let (status, _, _) = call(&h.router, Method::DELETE, &format!("/api/v1/watches/{watch_id}"), Some(ADMIN), None, None).await;
+    let (status, _, _) = call(
+        &h.router,
+        Method::DELETE,
+        &format!("/api/v1/watches/{watch_id}"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let (status, _, _) = call(&h.router, Method::DELETE, &format!("/api/v1/watches/{watch_id}"), Some(ADMIN), None, None).await;
+    let (status, _, _) = call(
+        &h.router,
+        Method::DELETE,
+        &format!("/api/v1/watches/{watch_id}"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
     // Listing detail and history endpoints.
-    let (status, detail, _) = call(&h.router, Method::GET, &format!("/api/v1/listings/{listing_id}"), Some(ADMIN), None, None).await;
+    let (status, detail, _) = call(
+        &h.router,
+        Method::GET,
+        &format!("/api/v1/listings/{listing_id}"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(detail["card"]["price"]["minor_units"], 22_000);
-    let (status, prices, _) = call(&h.router, Method::GET, &format!("/api/v1/listings/{listing_id}/prices"), Some(ADMIN), None, None).await;
+    let (status, prices, _) = call(
+        &h.router,
+        Method::GET,
+        &format!("/api/v1/listings/{listing_id}/prices"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert!(!prices["points"].as_array().unwrap().is_empty());
 }
@@ -400,7 +733,15 @@ async fn watches_and_alerts_flow_over_http() {
 async fn invalid_input_and_unknown_routes_use_the_error_envelope() {
     let h = harness().await;
     // Domain validation error.
-    let (status, body, _) = call(&h.router, Method::POST, "/api/v1/searches", Some(ADMIN), Some(json!({ "query": "   " })), None).await;
+    let (status, body, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/searches",
+        Some(ADMIN),
+        Some(json!({ "query": "   " })),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["code"], "invalid_request");
     assert!(body["message"].as_str().unwrap().contains("query"));
@@ -420,27 +761,67 @@ async fn invalid_input_and_unknown_routes_use_the_error_envelope() {
     assert_eq!(value["code"], "invalid_request");
 
     // Bad identifiers.
-    let (status, body, _) = call(&h.router, Method::GET, "/api/v1/listings/lst_BAD", Some(ADMIN), None, None).await;
+    let (status, body, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/listings/lst_BAD",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["code"], "invalid_request");
 
     // Unknown route.
-    let (status, body, _) = call(&h.router, Method::GET, "/api/v1/does-not-exist", Some(ADMIN), None, None).await;
+    let (status, body, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/does-not-exist",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(body["code"], "not_found");
 
     // AC-17 through HTTP: private/foreign URLs are refused before fetching.
-    let (status, body, _) = call(&h.router, Method::POST, "/api/v1/listings/resolve", Some(ADMIN), Some(json!({ "url": "http://127.0.0.1/secret" })), None).await;
+    let (status, body, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/listings/resolve",
+        Some(ADMIN),
+        Some(json!({ "url": "http://127.0.0.1/secret" })),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["code"], "policy_blocked");
-    let (status, _, _) = call(&h.router, Method::POST, "/api/v1/listings/resolve", Some(ADMIN), Some(json!({ "url": "https://unknown.invalid/item/1" })), None).await;
+    let (status, _, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/listings/resolve",
+        Some(ADMIN),
+        Some(json!({ "url": "https://unknown.invalid/item/1" })),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
 async fn catalog_reports_honest_coverage_and_admin_routes_work() {
     let h = harness().await;
-    let (status, catalog, _) = call(&h.router, Method::GET, "/api/v1/catalog", Some(ADMIN), None, None).await;
+    let (status, catalog, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/catalog",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(catalog["count"], 112);
     assert_eq!(catalog["coverage"]["candidates"], 112);
@@ -448,43 +829,117 @@ async fn catalog_reports_honest_coverage_and_admin_routes_work() {
     assert_eq!(catalog["coverage"]["certified_detail"], 0);
     assert_eq!(catalog["candidates"].as_array().unwrap().len(), 112);
 
-    let (status, sources, _) = call(&h.router, Method::GET, "/api/v1/sources", Some(ADMIN), None, None).await;
+    let (status, sources, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/sources",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     let sources = sources["sources"].as_array().unwrap().clone();
-    assert!(sources.iter().any(|s| s["id"] == "loja-exemplo" && s["fixture"] == true && s["enabled"] == true));
-    let (_, catalog_source, _) = call(&h.router, Method::GET, "/api/v1/sources/loja-exemplo", Some(ADMIN), None, None).await;
+    assert!(sources
+        .iter()
+        .any(|s| s["id"] == "loja-exemplo" && s["fixture"] == true && s["enabled"] == true));
+    let (_, catalog_source, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/sources/loja-exemplo",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(catalog_source["version"], "0.1.0");
 
     // Disable / enable are audited.
-    let (status, disabled, _) = call(&h.router, Method::POST, "/api/v1/sources/loja-exemplo/disable", Some(ADMIN), None, None).await;
+    let (status, disabled, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/sources/loja-exemplo/disable",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(disabled["enabled"], false);
-    let (status, enabled, _) = call(&h.router, Method::POST, "/api/v1/sources/loja-exemplo/enable", Some(ADMIN), None, None).await;
+    let (status, enabled, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/sources/loja-exemplo/enable",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(enabled["enabled"], true);
-    let (status, audit, _) = call(&h.router, Method::GET, "/api/v1/admin/audit", Some(ADMIN), None, None).await;
+    let (status, audit, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/admin/audit",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     let entries = audit["entries"].as_array().unwrap();
     assert!(entries.iter().any(|e| e["operation"] == "source.disable"));
     assert!(entries.iter().any(|e| e["operation"] == "source.enable"));
 
     // Probe works on an enabled fixture source and records health.
-    let (status, probe, _) = call(&h.router, Method::POST, "/api/v1/sources/loja-exemplo/probe", Some(ADMIN), None, None).await;
+    let (status, probe, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/sources/loja-exemplo/probe",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "probe failed: {probe}");
     assert_eq!(probe["health"]["state"], "healthy");
 
     // Export carries personal data without secrets or token hashes.
-    let (status, export, _) = call(&h.router, Method::GET, "/api/v1/export", Some(ADMIN), None, None).await;
+    let (status, export, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/export",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(export["person_id"], "operator");
     assert!(export["favorites"].is_array());
     assert!(!export.to_string().contains(ADMIN));
 
     // Accounts connect answers honestly that interactive flows are not in this build.
-    let (status, body, _) = call(&h.router, Method::POST, "/api/v1/accounts/connect", Some(ADMIN), Some(json!({ "source_id": "loja-exemplo" })), None).await;
+    let (status, body, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/accounts/connect",
+        Some(ADMIN),
+        Some(json!({ "source_id": "loja-exemplo" })),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["code"], "invalid_request");
-    let (status, accounts, _) = call(&h.router, Method::GET, "/api/v1/accounts", Some(ADMIN), None, None).await;
+    let (status, accounts, _) = call(
+        &h.router,
+        Method::GET,
+        "/api/v1/accounts",
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert!(accounts["accounts"].as_array().unwrap().is_empty());
     let _ = TokenRecord {

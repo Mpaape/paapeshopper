@@ -156,8 +156,14 @@ impl SourceAdapter for ManifestAdapter {
         url: &ValidatedUrl,
     ) -> Result<ResolvedNativeKey, SourceError> {
         self.require_collectible()?;
-        if !self.source.descriptor.operation_is_executable(OperationName::GetListing)
-            && !self.source.descriptor.operation_is_executable(OperationName::Search)
+        if !self
+            .source
+            .descriptor
+            .operation_is_executable(OperationName::GetListing)
+            && !self
+                .source
+                .descriptor
+                .operation_is_executable(OperationName::Search)
         {
             return Err(SourceError::new(
                 ErrorCode::UnsupportedOperation,

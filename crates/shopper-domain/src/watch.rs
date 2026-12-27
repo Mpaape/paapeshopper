@@ -65,7 +65,13 @@ impl WatchRule {
 
     pub fn validate_for(&self, kind: WatchKind) -> Result<(), DomainError> {
         match (kind, self) {
-            (WatchKind::Listing, Self::PriceBelow { rearm_hysteresis_bps, .. }) => {
+            (
+                WatchKind::Listing,
+                Self::PriceBelow {
+                    rearm_hysteresis_bps,
+                    ..
+                },
+            ) => {
                 if *rearm_hysteresis_bps > 5000 {
                     return Err(DomainError::invalid(
                         "rearm_hysteresis_bps must be at most 5000 (50%)",
@@ -131,9 +137,7 @@ impl NewWatch {
         match self.kind {
             WatchKind::Listing => {
                 if self.listing_id.is_none() {
-                    return Err(DomainError::invalid(
-                        "a listing watch requires listing_id",
-                    ));
+                    return Err(DomainError::invalid("a listing watch requires listing_id"));
                 }
                 if self.query.is_some() {
                     return Err(DomainError::invalid(
@@ -176,7 +180,11 @@ pub struct WatchPatch {
 }
 
 impl Watch {
-    pub fn apply_patch(&mut self, patch: WatchPatch, now: OffsetDateTime) -> Result<(), DomainError> {
+    pub fn apply_patch(
+        &mut self,
+        patch: WatchPatch,
+        now: OffsetDateTime,
+    ) -> Result<(), DomainError> {
         if let Some(rule) = patch.rule {
             rule.validate_for(self.kind)?;
             if rule != self.rule {
@@ -272,9 +280,8 @@ pub fn evaluate_listing_rule(
             }
             // Not below now. Re-arm only once the price leaves the hysteresis
             // band above the target; without hysteresis, at the target itself.
-            let threshold = (target.minor_units() as i128)
-                * (10_000 + *rearm_hysteresis_bps as i128)
-                / 10_000;
+            let threshold =
+                (target.minor_units() as i128) * (10_000 + *rearm_hysteresis_bps as i128) / 10_000;
             let armed_price = (price.minor_units() as i128) >= threshold;
             if (previous.below && armed_price) || !previous.below_initialized {
                 next.below = false;
@@ -286,7 +293,10 @@ pub fn evaluate_listing_rule(
             previous,
             availability,
             "back_in_stock",
-            |prev, new| matches!(prev, Availability::OutOfStock | Availability::Removed) && new == Availability::Available,
+            |prev, new| {
+                matches!(prev, Availability::OutOfStock | Availability::Removed)
+                    && new == Availability::Available
+            },
         ),
         WatchRule::AvailabilityChanged => evaluate_availability_transition(
             previous,
@@ -437,13 +447,15 @@ mod tests {
         let mut state = ListingWatchState::default();
 
         // First observation above target: no event, armed.
-        let (event, next) = evaluate_listing_rule(&rule, &state, Some(&brl(30_000)), Availability::Unknown);
+        let (event, next) =
+            evaluate_listing_rule(&rule, &state, Some(&brl(30_000)), Availability::Unknown);
         assert!(event.is_none());
         state = next;
         assert!(!state.below && state.below_initialized);
 
         // Crosses below: one event, cycle 1.
-        let (event, next) = evaluate_listing_rule(&rule, &state, Some(&brl(24_000)), Availability::Unknown);
+        let (event, next) =
+            evaluate_listing_rule(&rule, &state, Some(&brl(24_000)), Availability::Unknown);
         let event = event.unwrap();
         assert_eq!(event.kind, "price_below");
         assert_eq!(event.cycle, 1);
@@ -452,19 +464,22 @@ mod tests {
 
         // Stays below across polls: no further events.
         for price in [24_000, 23_000, 20_000, 24_999] {
-            let (event, next) = evaluate_listing_rule(&rule, &state, Some(&brl(price)), Availability::Unknown);
+            let (event, next) =
+                evaluate_listing_rule(&rule, &state, Some(&brl(price)), Availability::Unknown);
             assert!(event.is_none(), "unexpected event at {price}");
             state = next;
         }
 
         // Returns to the target: re-arms without an event.
-        let (event, next) = evaluate_listing_rule(&rule, &state, Some(&brl(25_000)), Availability::Unknown);
+        let (event, next) =
+            evaluate_listing_rule(&rule, &state, Some(&brl(25_000)), Availability::Unknown);
         assert!(event.is_none());
         state = next;
         assert!(!state.below);
 
         // Crosses below again: new event with a new cycle -> new fingerprint.
-        let (event, next) = evaluate_listing_rule(&rule, &state, Some(&brl(24_000)), Availability::Unknown);
+        let (event, next) =
+            evaluate_listing_rule(&rule, &state, Some(&brl(24_000)), Availability::Unknown);
         let event = event.unwrap();
         assert_eq!(event.cycle, 2);
         assert_ne!(
@@ -491,29 +506,34 @@ mod tests {
     fn hysteresis_keeps_state_inside_band_before_rearming() {
         let rule = target_rule(10_000, 500); // rearm at 10_500
         let mut state = ListingWatchState::default();
-        let (_, next) = evaluate_listing_rule(&rule, &state, Some(&brl(9_000)), Availability::Unknown);
+        let (_, next) =
+            evaluate_listing_rule(&rule, &state, Some(&brl(9_000)), Availability::Unknown);
         state = next;
         assert!(state.below);
 
         // Price at target is not below, but inside the band: still not re-armed.
-        let (event, next) = evaluate_listing_rule(&rule, &state, Some(&brl(10_000)), Availability::Unknown);
+        let (event, next) =
+            evaluate_listing_rule(&rule, &state, Some(&brl(10_000)), Availability::Unknown);
         assert!(event.is_none());
         state = next;
         assert!(state.below);
 
         // Price back below: state was still below, so no duplicate event.
-        let (event, next) = evaluate_listing_rule(&rule, &state, Some(&brl(9_900)), Availability::Unknown);
+        let (event, next) =
+            evaluate_listing_rule(&rule, &state, Some(&brl(9_900)), Availability::Unknown);
         assert!(event.is_none());
         state = next;
 
         // Above the band: re-arm.
-        let (event, next) = evaluate_listing_rule(&rule, &state, Some(&brl(10_500)), Availability::Unknown);
+        let (event, next) =
+            evaluate_listing_rule(&rule, &state, Some(&brl(10_500)), Availability::Unknown);
         assert!(event.is_none());
         state = next;
         assert!(!state.below);
 
         // Below again fires cycle 2.
-        let (event, _) = evaluate_listing_rule(&rule, &state, Some(&brl(9_000)), Availability::Unknown);
+        let (event, _) =
+            evaluate_listing_rule(&rule, &state, Some(&brl(9_000)), Availability::Unknown);
         assert_eq!(event.unwrap().cycle, 2);
     }
 
@@ -542,7 +562,12 @@ mod tests {
             notify_first_below: false,
             rearm_hysteresis_bps: 0,
         };
-        let (event, state) = evaluate_listing_rule(&rule, &ListingWatchState::default(), Some(&brl(9_000)), Availability::Unknown);
+        let (event, state) = evaluate_listing_rule(
+            &rule,
+            &ListingWatchState::default(),
+            Some(&brl(9_000)),
+            Availability::Unknown,
+        );
         assert!(event.is_none());
         assert!(state.below && state.below_initialized && state.cycle == 0);
     }
@@ -565,7 +590,12 @@ mod tests {
         assert!(event.is_none());
 
         let changed = WatchRule::AvailabilityChanged;
-        let (event, next) = evaluate_listing_rule(&changed, &ListingWatchState::default(), None, Availability::Available);
+        let (event, next) = evaluate_listing_rule(
+            &changed,
+            &ListingWatchState::default(),
+            None,
+            Availability::Available,
+        );
         assert!(event.is_none());
         let (event, _) = evaluate_listing_rule(&changed, &next, None, Availability::Sold);
         assert_eq!(event.unwrap().kind, "availability_changed");
@@ -589,7 +619,9 @@ mod tests {
             kind: WatchKind::Listing,
             listing_id: Some(listing_id.clone()),
             query: None,
-            rule: WatchRule::NewResults { notify_existing: false },
+            rule: WatchRule::NewResults {
+                notify_existing: false
+            },
             interval_seconds: None,
         }
         .validated()

@@ -183,7 +183,11 @@ fn locale_key(locale: &str) -> Option<String> {
 ///
 /// Surrounding currency symbols, codes and words are ignored; digits,
 /// separators and a sign decide the value. Negative values are rejected.
-pub fn parse_localized(input: &str, locale: &str, currency: &Currency) -> Result<Money, DomainError> {
+pub fn parse_localized(
+    input: &str,
+    locale: &str,
+    currency: &Currency,
+) -> Result<Money, DomainError> {
     let locale = locale_key(locale).ok_or_else(|| {
         DomainError::with_code(
             crate::error::ErrorCode::UnsupportedLocale,
@@ -234,8 +238,12 @@ pub fn parse_localized(input: &str, locale: &str, currency: &Currency) -> Result
         _ => unreachable!(),
     };
     // A grouping separator in the fractional part is always wrong.
-    if frac_raw.contains(grouping_sep) || (frac_raw.is_empty() && kept.ends_with(decimal_sep) && decimal_parts.len() == 2) {
-        return Err(DomainError::invalid("malformed fractional part in money text"));
+    if frac_raw.contains(grouping_sep)
+        || (frac_raw.is_empty() && kept.ends_with(decimal_sep) && decimal_parts.len() == 2)
+    {
+        return Err(DomainError::invalid(
+            "malformed fractional part in money text",
+        ));
     }
 
     let groups: Vec<&str> = int_raw.split(grouping_sep).collect();
@@ -261,7 +269,9 @@ pub fn parse_localized(input: &str, locale: &str, currency: &Currency) -> Result
         )));
     }
     if !frac_raw.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(DomainError::invalid("malformed fractional part in money text"));
+        return Err(DomainError::invalid(
+            "malformed fractional part in money text",
+        ));
     }
     let mut all_digits = integer_digits;
     all_digits.push_str(frac_raw);
@@ -309,10 +319,7 @@ pub fn parse_installments(
                         ));
                     }
                     let amount = parse_localized(&input[after_x..], locale, currency)?;
-                    return Ok(Installments {
-                        count,
-                        amount,
-                    });
+                    return Ok(Installments { count, amount });
                 }
             }
         } else {
@@ -352,20 +359,70 @@ mod tests {
 
     #[test]
     fn parses_pt_br_amounts_exactly() {
-        assert_eq!(parse_localized("R$ 1.099,90", "pt-BR", &brl()).unwrap().minor_units(), 109_990);
-        assert_eq!(parse_localized("R$\u{a0}1.099,90", "pt-BR", &brl()).unwrap().minor_units(), 109_990);
-        assert_eq!(parse_localized("1.099,90", "pt-BR", &brl()).unwrap().minor_units(), 109_990);
-        assert_eq!(parse_localized("R$ 250", "pt-BR", &brl()).unwrap().minor_units(), 25_000);
-        assert_eq!(parse_localized("R$ 1.099", "pt-BR", &brl()).unwrap().minor_units(), 109_900);
-        assert_eq!(parse_localized("R$ 0,05", "pt-BR", &brl()).unwrap().minor_units(), 5);
-        assert_eq!(parse_localized("R$ 1.000.000,00", "pt-BR", &brl()).unwrap().minor_units(), 100_000_000);
+        assert_eq!(
+            parse_localized("R$ 1.099,90", "pt-BR", &brl())
+                .unwrap()
+                .minor_units(),
+            109_990
+        );
+        assert_eq!(
+            parse_localized("R$\u{a0}1.099,90", "pt-BR", &brl())
+                .unwrap()
+                .minor_units(),
+            109_990
+        );
+        assert_eq!(
+            parse_localized("1.099,90", "pt-BR", &brl())
+                .unwrap()
+                .minor_units(),
+            109_990
+        );
+        assert_eq!(
+            parse_localized("R$ 250", "pt-BR", &brl())
+                .unwrap()
+                .minor_units(),
+            25_000
+        );
+        assert_eq!(
+            parse_localized("R$ 1.099", "pt-BR", &brl())
+                .unwrap()
+                .minor_units(),
+            109_900
+        );
+        assert_eq!(
+            parse_localized("R$ 0,05", "pt-BR", &brl())
+                .unwrap()
+                .minor_units(),
+            5
+        );
+        assert_eq!(
+            parse_localized("R$ 1.000.000,00", "pt-BR", &brl())
+                .unwrap()
+                .minor_units(),
+            100_000_000
+        );
     }
 
     #[test]
     fn parses_en_us_amounts_exactly() {
-        assert_eq!(parse_localized("$1,099.90", "en-US", &usd()).unwrap().minor_units(), 109_990);
-        assert_eq!(parse_localized("1,099", "en-US", &usd()).unwrap().minor_units(), 109_900);
-        assert_eq!(parse_localized("0.99", "en-US", &usd()).unwrap().minor_units(), 99);
+        assert_eq!(
+            parse_localized("$1,099.90", "en-US", &usd())
+                .unwrap()
+                .minor_units(),
+            109_990
+        );
+        assert_eq!(
+            parse_localized("1,099", "en-US", &usd())
+                .unwrap()
+                .minor_units(),
+            109_900
+        );
+        assert_eq!(
+            parse_localized("0.99", "en-US", &usd())
+                .unwrap()
+                .minor_units(),
+            99
+        );
     }
 
     #[test]
@@ -376,8 +433,18 @@ mod tests {
         assert!(parse_localized("R$ -10,00", "pt-BR", &brl()).is_err());
         assert!(parse_localized("R$ 10,00", "pt-BR", &brl()).is_ok());
         assert!(parse_localized("R$ 10,00", "xx-YY", &brl()).is_err());
-        assert_eq!(parse_localized("¥ 1,000", "en-US", &Currency::parse("JPY").unwrap()).unwrap().minor_units(), 1000);
-        assert_eq!(parse_localized("1,234.5", "en-US", &Currency::parse("KWD").unwrap()).unwrap().minor_units(), 1_234_500);
+        assert_eq!(
+            parse_localized("¥ 1,000", "en-US", &Currency::parse("JPY").unwrap())
+                .unwrap()
+                .minor_units(),
+            1000
+        );
+        assert_eq!(
+            parse_localized("1,234.5", "en-US", &Currency::parse("KWD").unwrap())
+                .unwrap()
+                .minor_units(),
+            1_234_500
+        );
     }
 
     #[test]
@@ -421,7 +488,12 @@ mod tests {
         let one = parse_installments("10x de R$ 109,99", "pt-BR", &brl()).unwrap();
         let two = parse_installments("10x de R$ 109,99", "pt-BR", &brl()).unwrap();
         assert_eq!(one, two);
-        assert_ne!(one.count, parse_installments("12x de R$ 109,99", "pt-BR", &brl()).unwrap().count);
+        assert_ne!(
+            one.count,
+            parse_installments("12x de R$ 109,99", "pt-BR", &brl())
+                .unwrap()
+                .count
+        );
     }
 
     #[test]

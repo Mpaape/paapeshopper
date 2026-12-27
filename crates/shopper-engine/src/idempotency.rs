@@ -24,7 +24,9 @@ pub fn request_hash(body: &serde_json::Value) -> String {
 
 pub fn validate_key(key: &str) -> Result<(), EngineError> {
     let valid = (1..=128).contains(&key.len())
-        && key.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'));
+        && key
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'));
     if valid {
         Ok(())
     } else {
@@ -55,7 +57,10 @@ impl crate::Engine {
             return Ok((
                 status,
                 serde_json::to_value(value).map_err(|e| {
-                    EngineError::coded(ErrorCode::InternalError, format!("serialization failed: {e}"))
+                    EngineError::coded(
+                        ErrorCode::InternalError,
+                        format!("serialization failed: {e}"),
+                    )
                 })?,
             ));
         };
@@ -73,17 +78,27 @@ impl crate::Engine {
                     "this idempotency key was already used with a different request body",
                 ));
             }
-            let value: serde_json::Value = serde_json::from_str(&record.response_json).map_err(|_| {
-                EngineError::coded(ErrorCode::InternalError, "stored idempotent response is corrupt")
-            })?;
+            let value: serde_json::Value =
+                serde_json::from_str(&record.response_json).map_err(|_| {
+                    EngineError::coded(
+                        ErrorCode::InternalError,
+                        "stored idempotent response is corrupt",
+                    )
+                })?;
             return Ok((record.status_code, value));
         }
         let (status, value) = run().await?;
         let value_json = serde_json::to_value(value).map_err(|e| {
-            EngineError::coded(ErrorCode::InternalError, format!("serialization failed: {e}"))
+            EngineError::coded(
+                ErrorCode::InternalError,
+                format!("serialization failed: {e}"),
+            )
         })?;
         let response_json = serde_json::to_string(&value_json).map_err(|e| {
-            EngineError::coded(ErrorCode::InternalError, format!("serialization failed: {e}"))
+            EngineError::coded(
+                ErrorCode::InternalError,
+                format!("serialization failed: {e}"),
+            )
         })?;
         let record = IdempotencyRecord {
             request_hash: hash.clone(),
@@ -108,8 +123,8 @@ impl crate::Engine {
                     "this idempotency key was already used with a different request body",
                 ));
             }
-            let stored_value: serde_json::Value = serde_json::from_str(&stored.response_json)
-                .unwrap_or(value_json);
+            let stored_value: serde_json::Value =
+                serde_json::from_str(&stored.response_json).unwrap_or(value_json);
             return Ok((stored.status_code, stored_value));
         }
         Ok((status, value_json))

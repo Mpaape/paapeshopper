@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use maud::{html, Html, DOCTYPE};
 use shopper_domain::accounts::SourceAccount;
 use shopper_domain::auth::Principal;
-use shopper_domain::ports::{AlertView, AuditEntry, Collection, FavoriteView, SavedSearch, SearchHistoryEntry};
+use shopper_domain::ports::{
+    AlertView, AuditEntry, Collection, FavoriteView, SavedSearch, SearchHistoryEntry,
+};
 use shopper_domain::search::{ListingCard, ListingDetail, SearchPage, SearchState, SourceRunState};
 use shopper_domain::watch::{Watch, WatchKind, WatchRule, WatchState};
 use shopper_domain::{ListingId, Money, Offer, SourceId};
@@ -22,8 +24,14 @@ fn money(value: Option<&Money>) -> String {
 fn short_time(value: Option<time::OffsetDateTime>) -> String {
     match value {
         Some(dt) => {
-            let text = dt.format(&time::format_description::well_known::Rfc3339).unwrap_or_default();
-            if text.len() >= 16 { format!("{} {}", &text[..10], &text[11..16]) } else { text }
+            let text = dt
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default();
+            if text.len() >= 16 {
+                format!("{} {}", &text[..10], &text[11..16])
+            } else {
+                text
+            }
         }
         None => "—".to_owned(),
     }
@@ -284,7 +292,11 @@ pub fn explore(
     )
 }
 
-fn results_area(page: &SearchPage, names: &[(SourceId, String)], search_id: &shopper_domain::SearchId) -> Html {
+fn results_area(
+    page: &SearchPage,
+    names: &[(SourceId, String)],
+    search_id: &shopper_domain::SearchId,
+) -> Html {
     let terminal = page.status.is_terminal();
     let fragment_url = format!("/ui/search/{search_id}/fragment");
     html! {
@@ -393,7 +405,11 @@ fn condition_label(card: &ListingCard) -> String {
     }
 }
 
-pub fn search_fragment(page: &SearchPage, names: &[(SourceId, String)], search_id: &shopper_domain::SearchId) -> Html {
+pub fn search_fragment(
+    page: &SearchPage,
+    names: &[(SourceId, String)],
+    search_id: &shopper_domain::SearchId,
+) -> Html {
     results_area(page, names, search_id)
 }
 
@@ -876,7 +892,12 @@ pub fn alerts(
 // Sources, accounts, administration
 // ---------------------------------------------------------------------------
 
-pub fn sources(principal: &Principal, csrf: &str, sources: &[SourceView], catalog: &serde_json::Value) -> Html {
+pub fn sources(
+    principal: &Principal,
+    csrf: &str,
+    sources: &[SourceView],
+    catalog: &serde_json::Value,
+) -> Html {
     let can_admin = principal.has(shopper_domain::auth::Scope::AdminSources);
     let candidates = catalog["candidates"].as_array();
     let total = candidates.map_or(0, Vec::len);
@@ -893,7 +914,9 @@ pub fn sources(principal: &Principal, csrf: &str, sources: &[SourceView], catalo
     };
     let certified_search = certified_for("search");
     let certified_detail = certified_for("get_listing");
-    let blocked = candidates.map_or(0, |list| list.iter().filter(|c| c["status"] == "blocked").count());
+    let blocked = candidates.map_or(0, |list| {
+        list.iter().filter(|c| c["status"] == "blocked").count()
+    });
     layout(
         "Fontes",
         Some(principal),
@@ -1045,7 +1068,12 @@ pub fn accounts(principal: &Principal, csrf: &str, accounts: &[SourceAccount]) -
     )
 }
 
-pub fn admin(principal: &Principal, csrf: &str, audit: &[AuditEntry], sources: &[SourceView]) -> Html {
+pub fn admin(
+    principal: &Principal,
+    csrf: &str,
+    audit: &[AuditEntry],
+    sources: &[SourceView],
+) -> Html {
     let can_admin = principal.has(shopper_domain::auth::Scope::AdminSources);
     layout(
         "Administração",
