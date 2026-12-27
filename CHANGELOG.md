@@ -72,9 +72,16 @@ All notable changes to PaapeShopper are recorded here. The format follows
   `paapeos app validate .` and `paapeos app check ... --expect-buttons`,
   and installed in a live paapeOS 0.18.1 instance (listed under installed
   apps in section `shopping`, all four screens served).
+- Source manifest DSL: `{query}` path placeholder for path-based search,
+  `http_embedded_json` transport reading JSON from a declared HTML script tag
+  (such as `script#__NEXT_DATA__`), and JSON field fallback paths separated
+  by `|` (the first non-null scalar wins).
 
 ### Fixed
 
 - The container runtime image uses `useradd --home-dir` (GNU passwd) instead
   of the invalid `--home-directory` flag; the multi-stage linux/amd64 build
   and the resulting image were verified with Docker.
+- Money parsing accepts ungrouped integer parts with more than three digits
+  (for example `3824.15` or `R$ 1234,56`) while still rejecting malformed
+  grouping when separators are present.

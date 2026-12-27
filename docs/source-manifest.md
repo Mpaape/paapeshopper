@@ -48,7 +48,7 @@ Only `search` and `get_listing` exist in the DSL. Each declares:
 
 ```yaml
 search:
-  transport: http_html            # http_html | http_json
+  transport: http_html            # http_html | http_json | http_embedded_json
   auth: none                      # none | api_key | oauth | web_session
                                   # (any non-none value makes the adapter answer
                                   # auth_required until an account is supplied)
@@ -60,7 +60,7 @@ search:
     max_pages: 3                  # 1..20
   request:
     method: GET                   # only GET
-    path: /busca                  # no '..', '//', '?', '#', whitespace
+    path: /busca                  # no '..', '//', '?', '#', whitespace; may contain {query} once for path-based search
     query:
       q: { from: query.text }
       page: { from: cursor.page }
@@ -103,6 +103,11 @@ search:
   `query.page` (or `cursor.page`), `query.min_price`, `query.max_price`,
   `query.condition`, `query.category`, `query.city`, `query.state`.
   Parameter names: `[A-Za-z0-9_.-]{1,32}`. Absent values are omitted.
+- **Search path placeholder**: a search `request.path` may contain `{query}`
+  once, replaced by the URL-encoded search text (for origins whose search is a
+  path segment, such as `/busca/{query}`); `query.text` can then be bound in
+  the path instead of the query string. No other placeholder is allowed in a
+  search path, and only `{native_id}` (once) in a `get_listing` path.
 - **Fields**: `native_id`, `title`, `url`, `image`, `price`, `installments`,
   `condition`, `availability`, `published_at`, `description`, `city`,
   `state`, `seller`, `category`, `variant`, and `attr.<name>` (name
@@ -110,9 +115,14 @@ search:
   `title` and (`url` or `item_url`); `get_listing` requires `title` and
   (`url` or `item_url`).
 - **Locators**: for `http_html` a field is `{ css, attr? }` (CSS selector up
-  to 200 bytes); for `http_json` a field is `{ json }` (dot-separated keys,
-  up to 12 levels of `[A-Za-z0-9_-]{1,64}`). A mismatch between transport and
-  locator is a compile error.
+  to 200 bytes); for `http_json` and `http_embedded_json` a field is `{ json }`
+  (dot-separated keys, up to 12 levels of `[A-Za-z0-9_-]{1,64}`). In
+  `http_embedded_json`, `script: { css }` selects the HTML script tag whose
+  text is parsed as JSON (for example `script#__NEXT_DATA__`). A JSON field may
+  give up to 8 fallback paths separated by `|` (for example
+  `offer.priceWithDiscount|priceWithDiscount`); the first path that holds a
+  non-null scalar wins. Items and empty markers take a single path. A mismatch
+  between transport and locator is a compile error.
 - **Text transforms** (any order, no typed transform may be followed by
   another): `trim`, `collapse_whitespace`, `decode_html`, `nfc`, `nfkc`,
   `lowercase`, `strip_prefix {value}`, `strip_suffix {value}`,

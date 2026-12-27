@@ -12,7 +12,7 @@ const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'_')
     .remove(b'~');
-use scraper::{ElementRef, Html};
+use scraper::{ElementRef, Html, Selector};
 use serde_json::Value as Json;
 use shopper_domain::normalize::sanitize_text;
 use shopper_domain::source::{ResolvedNativeKey, SourcePage, SourceQuery};
@@ -77,9 +77,22 @@ pub fn build_search_request(
     op: &CompiledOperation,
     query: &SourceQuery,
 ) -> Result<ValidatedUrl, SourceError> {
+    let request_path = if op.path.contains("{query}") {
+        let text = query.text.trim();
+        if text.is_empty() {
+            return Err(source_err(
+                ErrorCode::InvalidRequest,
+                "search path needs a query text",
+            ));
+        }
+        let encoded = utf8_percent_encode(text, PATH_SEGMENT).to_string();
+        op.path.replace("{query}", &encoded)
+    } else {
+        op.path.clone()
+    };
     let joined = source
         .base_url
-        .join(&op.path)
+        .join(&request_path)
         .map_err(|_| source_err(ErrorCode::InvalidRequest, "search path cannot be resolved"))?;
     let mut parsed = url::Url::parse(joined.as_str())
         .map_err(|_| source_err(ErrorCode::InternalError, "invalid compiled request URL"))?;
@@ -153,6 +166,29 @@ fn truncate_chars(text: &str, max: usize) -> String {
     sanitize_text(text, max)
 }
 
+fn extract_embedded_json(op: &CompiledOperation, body: &str) -> Result<Json, SourceError> {
+    let selector = op.script.as_ref().ok_or_else(|| {
+        source_err(
+            ErrorCode::InternalError,
+            "compiled plan has no script selector",
+        )
+    })?;
+    let document = Html::parse_document(body);
+    let script = document.select(selector).next().ok_or_else(|| {
+        source_err(
+            ErrorCode::SelectorDrift,
+            "embedded JSON script tag was not found",
+        )
+    })?;
+    let text: String = script.text().collect();
+    serde_json::from_str(text.trim()).map_err(|_| {
+        source_err(
+            ErrorCode::InvalidPayload,
+            "embedded script is not valid JSON",
+        )
+    })
+}
+
 /// Extracts a search page. Returns `selector_drift` when zero items are found
 /// without structural evidence of an empty page (`AC-05`, `AC-06`).
 pub fn extract_search_page(
@@ -162,87 +198,21 @@ pub fn extract_search_page(
     query: &SourceQuery,
     body: &str,
 ) -> Result<SourcePage, SourceError> {
-    match op.transport {
-        Transport::Html => {
-            let document = Html::parse_document(body);
-            let Some(Locator::Css(items_selector)) = &op.items else {
-                return Err(source_err(
-                    ErrorCode::InternalError,
-                    "compiled plan has no items locator",
-                ));
+    if op.transport == Transport::Html {
+        let document = Html::parse_document(body);
+        let Some(Locator::Css(items_selector)) = &op.items else {
+            return Err(source_err(
+                ErrorCode::InternalError,
+                "compiled plan has no items locator",
+            ));
+        };
+        let elements: Vec<ElementRef<'_>> = document.select(items_selector).collect();
+        if elements.is_empty() {
+            let confirmed = match &op.empty_marker {
+                Some(Locator::Css(marker)) => document.select(marker).next().is_some(),
+                _ => false,
             };
-            let elements: Vec<ElementRef<'_>> = document.select(items_selector).collect();
-            if elements.is_empty() {
-                let confirmed = match &op.empty_marker {
-                    Some(Locator::Css(marker)) => document.select(marker).next().is_some(),
-                    _ => false,
-                };
-                if confirmed {
-                    return Ok(SourcePage {
-                        listings: Vec::new(),
-                        next_page: None,
-                        valid_empty: true,
-                        total_reported: None,
-                        extractor_version: op.extractor_version.clone(),
-                        rejected: 0,
-                    });
-                }
-                return Err(source_err(
-                    ErrorCode::SelectorDrift,
-                    "items selector matched nothing and no empty marker was present",
-                ));
-            }
-            let mut listings = Vec::new();
-            let mut rejected = 0u32;
-            for element in elements.iter().take(MAX_ITEMS_PER_PAGE) {
-                let raw_of = |field: &CompiledField| extract_html_field(element, field);
-                match build_draft(source, op, request_url, None, &raw_of) {
-                    Ok(draft) => listings.push(draft),
-                    Err(_) => rejected += 1,
-                }
-            }
-            finish_search_page(op, query, listings, rejected)
-        }
-        Transport::Json => {
-            let document: Json = serde_json::from_str(body)
-                .map_err(|_| source_err(ErrorCode::InvalidPayload, "response is not valid JSON"))?;
-            let Some(Locator::Json(path)) = &op.items else {
-                return Err(source_err(
-                    ErrorCode::InternalError,
-                    "compiled plan has no items locator",
-                ));
-            };
-            let items = match json_path(&document, path) {
-                Some(Json::Array(items)) => items,
-                Some(_) => {
-                    return Err(source_err(
-                        ErrorCode::SelectorDrift,
-                        "items path is not an array",
-                    ))
-                }
-                None => {
-                    let confirmed = match &op.empty_marker {
-                        Some(Locator::Json(marker)) => json_truthy(&document, marker),
-                        _ => false,
-                    };
-                    if confirmed {
-                        return Ok(SourcePage {
-                            listings: Vec::new(),
-                            next_page: None,
-                            valid_empty: true,
-                            total_reported: None,
-                            extractor_version: op.extractor_version.clone(),
-                            rejected: 0,
-                        });
-                    }
-                    return Err(source_err(
-                        ErrorCode::SelectorDrift,
-                        "items path matched nothing and the payload has no empty marker",
-                    ));
-                }
-            };
-            if items.is_empty() {
-                // A structured empty array at the declared path is explicit evidence.
+            if confirmed {
                 return Ok(SourcePage {
                     listings: Vec::new(),
                     next_page: None,
@@ -252,18 +222,92 @@ pub fn extract_search_page(
                     rejected: 0,
                 });
             }
-            let mut listings = Vec::new();
-            let mut rejected = 0u32;
-            for item in items.iter().take(MAX_ITEMS_PER_PAGE) {
-                let raw_of = |field: &CompiledField| extract_json_field(item, field);
-                match build_draft(source, op, request_url, None, &raw_of) {
-                    Ok(draft) => listings.push(draft),
-                    Err(_) => rejected += 1,
-                }
+            return Err(source_err(
+                ErrorCode::SelectorDrift,
+                "items selector matched nothing and no empty marker was present",
+            ));
+        }
+        let mut listings = Vec::new();
+        let mut rejected = 0u32;
+        for element in elements.iter().take(MAX_ITEMS_PER_PAGE) {
+            let raw_of = |field: &CompiledField| extract_html_field(element, field);
+            match build_draft(source, op, request_url, None, &raw_of) {
+                Ok(draft) => listings.push(draft),
+                Err(_) => rejected += 1,
             }
-            finish_search_page(op, query, listings, rejected)
+        }
+        return finish_search_page(op, query, listings, rejected);
+    }
+    let document: Json = match op.transport {
+        Transport::Json => serde_json::from_str(body)
+            .map_err(|_| source_err(ErrorCode::InvalidPayload, "response is not valid JSON"))?,
+        Transport::EmbeddedJson => extract_embedded_json(op, body)?,
+        Transport::Html => unreachable!(),
+    };
+    let Some(Locator::Json(paths)) = &op.items else {
+        return Err(source_err(
+            ErrorCode::InternalError,
+            "compiled plan has no items locator",
+        ));
+    };
+    let Some(path) = paths.first() else {
+        return Err(source_err(
+            ErrorCode::InternalError,
+            "compiled plan has no items locator",
+        ));
+    };
+    let items = match json_path(&document, path) {
+        Some(Json::Array(items)) => items,
+        Some(_) => {
+            return Err(source_err(
+                ErrorCode::SelectorDrift,
+                "items path is not an array",
+            ))
+        }
+        None => {
+            let confirmed = match &op.empty_marker {
+                Some(Locator::Json(markers)) => {
+                    markers.iter().any(|marker| json_truthy(&document, marker))
+                }
+                _ => false,
+            };
+            if confirmed {
+                return Ok(SourcePage {
+                    listings: Vec::new(),
+                    next_page: None,
+                    valid_empty: true,
+                    total_reported: None,
+                    extractor_version: op.extractor_version.clone(),
+                    rejected: 0,
+                });
+            }
+            return Err(source_err(
+                ErrorCode::SelectorDrift,
+                "items path matched nothing and the payload has no empty marker",
+            ));
+        }
+    };
+    if items.is_empty() {
+        // A structured empty array at the declared path is explicit evidence.
+        return Ok(SourcePage {
+            listings: Vec::new(),
+            next_page: None,
+            valid_empty: true,
+            total_reported: None,
+            extractor_version: op.extractor_version.clone(),
+            rejected: 0,
+        });
+    }
+    let mut listings = Vec::new();
+    let mut rejected = 0u32;
+    for item in items.iter().take(MAX_ITEMS_PER_PAGE) {
+        let raw_of = |field: &CompiledField| extract_json_field(item, field);
+        match build_draft(source, op, request_url, None, &raw_of) {
+            Ok(draft) => listings.push(draft),
+            Err(_) => rejected += 1,
         }
     }
+    finish_search_page(op, query, listings, rejected)
 }
 
 fn finish_search_page(
@@ -302,30 +346,30 @@ pub fn extract_listing(
     native_id: &str,
     body: &str,
 ) -> Result<ListingDraft, SourceError> {
-    match op.transport {
-        Transport::Html => {
-            let document = Html::parse_document(body);
-            let root = document.root_element();
-            let raw_of = |field: &CompiledField| extract_html_field_from(root, field);
-            build_draft(source, op, request_url, Some(native_id), &raw_of).map_err(|reason| {
-                source_err(
-                    ErrorCode::InvalidListing,
-                    format!("listing page is invalid: {reason}"),
-                )
-            })
-        }
-        Transport::Json => {
-            let document: Json = serde_json::from_str(body)
-                .map_err(|_| source_err(ErrorCode::InvalidPayload, "response is not valid JSON"))?;
-            let raw_of = |field: &CompiledField| extract_json_field(&document, field);
-            build_draft(source, op, request_url, Some(native_id), &raw_of).map_err(|reason| {
-                source_err(
-                    ErrorCode::InvalidListing,
-                    format!("listing page is invalid: {reason}"),
-                )
-            })
-        }
+    if op.transport == Transport::Html {
+        let document = Html::parse_document(body);
+        let root = document.root_element();
+        let raw_of = |field: &CompiledField| extract_html_field_from(root, field);
+        return build_draft(source, op, request_url, Some(native_id), &raw_of).map_err(|reason| {
+            source_err(
+                ErrorCode::InvalidListing,
+                format!("listing page is invalid: {reason}"),
+            )
+        });
     }
+    let document: Json = match op.transport {
+        Transport::Json => serde_json::from_str(body)
+            .map_err(|_| source_err(ErrorCode::InvalidPayload, "response is not valid JSON"))?,
+        Transport::EmbeddedJson => extract_embedded_json(op, body)?,
+        Transport::Html => unreachable!(),
+    };
+    let raw_of = |field: &CompiledField| extract_json_field(&document, field);
+    build_draft(source, op, request_url, Some(native_id), &raw_of).map_err(|reason| {
+        source_err(
+            ErrorCode::InvalidListing,
+            format!("listing page is invalid: {reason}"),
+        )
+    })
 }
 
 fn extract_html_field(element: &ElementRef<'_>, field: &CompiledField) -> Option<String> {
@@ -350,16 +394,22 @@ fn extract_html_field_from(element: ElementRef<'_>, field: &CompiledField) -> Op
 }
 
 fn extract_json_field(value: &Json, field: &CompiledField) -> Option<String> {
-    let FieldSource::Json(path) = &field.source else {
+    let FieldSource::Json(paths) = &field.source else {
         return None;
     };
-    let found = json_path(value, path)?;
-    match found {
-        Json::String(text) => Some(text.clone()),
-        Json::Number(number) => Some(number.to_string()),
-        Json::Bool(flag) => Some(flag.to_string()),
-        _ => None,
+    for path in paths {
+        let Some(found) = json_path(value, path) else {
+            continue;
+        };
+        match found {
+            Json::String(text) => return Some(text.clone()),
+            Json::Number(number) => return Some(number.to_string()),
+            Json::Bool(flag) => return Some(flag.to_string()),
+            Json::Null => continue,
+            _ => return None,
+        }
     }
+    None
 }
 
 fn json_path<'a>(root: &'a Json, path: &[String]) -> Option<&'a Json> {
@@ -427,6 +477,7 @@ fn build_draft(
         let method = match op.transport {
             Transport::Html => "css",
             Transport::Json => "json",
+            Transport::EmbeddedJson => "json_script",
         };
         provenance.push(FieldProvenance {
             field: label.clone(),
@@ -565,6 +616,7 @@ fn build_draft(
         method: match op.transport {
             Transport::Html => "css".into(),
             Transport::Json => "json".into(),
+            Transport::EmbeddedJson => "json_script".into(),
         },
         extractor_version: op.extractor_version.clone(),
         path: op.item_url.clone(),
@@ -687,8 +739,80 @@ operations:
       description: { css: ".desc", transform: [trim, decode_html] }
 "#;
 
+    const PATH_SEARCH_MANIFEST: &str = r#"
+schema_version: 1
+id: busca-caminho
+name: Busca por caminho
+version: 0.1.0
+type: retail
+domains: ["www.example.invalid"]
+policy:
+  access_basis: public_html
+  enabled: true
+  max_concurrent: 1
+  min_interval_ms: 50
+  cache_ttl_seconds: 60
+  detail_cache_ttl_seconds: 60
+  request_timeout_ms: 2000
+  max_body_bytes: 100000
+operations:
+  search:
+    transport: http_html
+    auth: none
+    supports: { filters: [text], currencies: [BRL], pagination: true, max_pages: 2 }
+    request:
+      method: GET
+      path: "/busca/{query}"
+      query:
+        page: { from: query.page }
+    items: { css: ".offer" }
+    item_url: "/item/{native_id}"
+    fields:
+      native_id: { css: ".offer", attr: "data-id", required: true }
+      title: { css: ".name", required: true }
+  get_listing:
+    transport: http_html
+    auth: none
+    supports: { currencies: [BRL] }
+    request:
+      method: GET
+      path: "/item/{native_id}"
+    fields:
+      title: { css: "h1", required: true }
+      url: { css: "link[rel=canonical]", attr: href, transform: absolute_url }
+"#;
+
     fn compiled() -> CompiledSource {
         crate::load_manifest_str(HTML_MANIFEST).unwrap()
+    }
+
+    #[test]
+    fn builds_search_requests_with_a_query_path_placeholder() {
+        let source = crate::load_manifest_str(PATH_SEARCH_MANIFEST).unwrap();
+        let op = source.operation(OperationName::Search).unwrap();
+        let url = build_search_request(&source, op, &query("snes original", 2)).unwrap();
+        assert_eq!(
+            url.as_str(),
+            "https://www.example.invalid/busca/snes%20original?page=2"
+        );
+        let mut blank = query("   ", 1);
+        blank.text = "   ".into();
+        let err = build_search_request(&source, op, &blank).unwrap_err();
+        assert_eq!(err.code, ErrorCode::InvalidRequest);
+    }
+
+    #[test]
+    fn rejects_extra_search_path_placeholders() {
+        let broken = PATH_SEARCH_MANIFEST.replace(
+            "path: \"/busca/{query}\"",
+            "path: \"/busca/{query}/{other}\"",
+        );
+        assert!(crate::load_manifest_str(&broken).is_err());
+        let twice = PATH_SEARCH_MANIFEST.replace(
+            "path: \"/busca/{query}\"",
+            "path: \"/busca/{query}/{query}\"",
+        );
+        assert!(crate::load_manifest_str(&twice).is_err());
     }
 
     fn query(text: &str, page: u32) -> SourceQuery {

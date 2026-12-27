@@ -252,12 +252,17 @@ pub fn parse_localized(
         if group.is_empty() || !group.bytes().all(|b| b.is_ascii_digit()) {
             return Err(DomainError::invalid("malformed grouping in money text"));
         }
-        if index == 0 {
-            if group.len() > 3 {
+        // A value without any grouping separator may have any number of
+        // integer digits; once separators are present every group must have
+        // the standard shape (first 1..=3 digits, the rest exactly 3).
+        if groups.len() > 1 {
+            if index == 0 {
+                if group.len() > 3 {
+                    return Err(DomainError::invalid("malformed grouping in money text"));
+                }
+            } else if group.len() != 3 {
                 return Err(DomainError::invalid("malformed grouping in money text"));
             }
-        } else if group.len() != 3 {
-            return Err(DomainError::invalid("malformed grouping in money text"));
         }
         integer_digits.push_str(group);
     }
@@ -355,6 +360,24 @@ mod tests {
         assert!(Currency::parse("BRLL").is_err());
         assert_eq!(brl().exponent(), 2);
         assert_eq!(Currency::parse("JPY").unwrap().exponent(), 0);
+    }
+
+    #[test]
+    fn accepts_ungrouped_integer_parts_but_rejects_bad_groups() {
+        assert_eq!(
+            parse_localized("R$ 1234,56", "pt-BR", &brl())
+                .unwrap()
+                .minor_units(),
+            123_456
+        );
+        assert_eq!(
+            parse_localized("3824.15", "en-US", &brl())
+                .unwrap()
+                .minor_units(),
+            382_415
+        );
+        assert!(parse_localized("R$ 1.2345,67", "pt-BR", &brl()).is_err());
+        assert!(parse_localized("R$ 1234.56", "pt-BR", &brl()).is_err());
     }
 
     #[test]

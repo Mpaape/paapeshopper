@@ -162,6 +162,7 @@ fn default_max_body_bytes() -> u64 {
 pub enum RawTransport {
     HttpHtml,
     HttpJson,
+    HttpEmbeddedJson,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -173,6 +174,8 @@ pub struct RawOperation {
     #[serde(default)]
     pub supports: RawSupports,
     pub request: RawRequest,
+    #[serde(default)]
+    pub script: Option<RawLocator>,
     #[serde(default)]
     pub items: Option<RawLocator>,
     #[serde(default)]
@@ -291,12 +294,13 @@ impl RawTransformList {
 pub enum Transport {
     Html,
     Json,
+    EmbeddedJson,
 }
 
 #[derive(Debug, Clone)]
 pub enum Locator {
     Css(scraper::Selector),
-    Json(Vec<String>),
+    Json(Vec<Vec<String>>),
 }
 
 #[derive(Debug, Clone)]
@@ -305,7 +309,7 @@ pub enum FieldSource {
         selector: scraper::Selector,
         attr: Option<String>,
     },
-    Json(Vec<String>),
+    Json(Vec<Vec<String>>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -381,6 +385,7 @@ pub struct CompiledOperation {
     pub path: String,
     pub query: Vec<(String, Binding)>,
     pub spec: OperationSpec,
+    pub script: Option<scraper::Selector>,
     pub items: Option<Locator>,
     pub empty_marker: Option<Locator>,
     pub fields: Vec<CompiledField>,
@@ -620,6 +625,35 @@ fn compile_operation(
     let transport = match raw.transport {
         RawTransport::HttpHtml => Transport::Html,
         RawTransport::HttpJson => Transport::Json,
+        RawTransport::HttpEmbeddedJson => Transport::EmbeddedJson,
+    };
+    let script = match transport {
+        Transport::EmbeddedJson => {
+            let raw_script = raw.script.as_ref().ok_or_else(|| {
+                ManifestError::new(
+                    path.named("script"),
+                    "http_embedded_json requires script { css } naming the JSON script tag",
+                )
+            })?;
+            match (raw_script.css.as_deref(), raw_script.json.as_deref()) {
+                (Some(css), None) => Some(compile_selector(css, &path.named("script"))?),
+                _ => {
+                    return Err(ManifestError::new(
+                        path.named("script"),
+                        "script uses css only (for example script#__NEXT_DATA__)",
+                    ))
+                }
+            }
+        }
+        _ => {
+            if raw.script.is_some() {
+                return Err(ManifestError::new(
+                    path.named("script"),
+                    "script is only valid for http_embedded_json",
+                ));
+            }
+            None
+        }
     };
 
     // --- request ---
@@ -631,13 +665,14 @@ fn compile_operation(
     }
     validate_path(&raw.request.path)
         .map_err(|m| ManifestError::new(path.named("request").named("path"), m))?;
-    let has_placeholder = raw.request.path.contains("{native_id}");
     match operation {
         OperationName::Search => {
-            if has_placeholder || raw.request.path.contains('{') {
+            let query_count = raw.request.path.matches("{query}").count();
+            let leftover = raw.request.path.replace("{query}", "");
+            if query_count > 1 || leftover.contains('{') || leftover.contains('}') {
                 return Err(ManifestError::new(
                     path.named("request").named("path"),
-                    "a search path cannot contain placeholders",
+                    "a search path may contain {query} at most once and no other placeholders",
                 ));
             }
         }
@@ -646,6 +681,13 @@ fn compile_operation(
                 return Err(ManifestError::new(
                     path.named("request").named("path"),
                     "a get_listing path must contain {native_id} exactly once",
+                ));
+            }
+            let leftover = raw.request.path.replace("{native_id}", "");
+            if leftover.contains('{') || leftover.contains('}') {
+                return Err(ManifestError::new(
+                    path.named("request").named("path"),
+                    "a get_listing path may not contain other placeholders",
                 ));
             }
             if !raw.request.query.is_empty() {
@@ -878,6 +920,7 @@ fn compile_operation(
         path: raw.request.path,
         query,
         spec,
+        script,
         items,
         empty_marker,
         fields,
@@ -897,12 +940,21 @@ fn compile_locator(
             let selector = compile_selector(css, path)?;
             Ok(Locator::Css(selector))
         }
-        (Transport::Json, None, Some(json)) => Ok(Locator::Json(parse_json_path(json, path)?)),
+        (Transport::Json | Transport::EmbeddedJson, None, Some(json)) => {
+            let paths = parse_json_paths(json, path)?;
+            if paths.len() != 1 {
+                return Err(ManifestError::new(
+                    path.clone(),
+                    "locator takes a single json path",
+                ));
+            }
+            Ok(Locator::Json(paths))
+        }
         (Transport::Html, None, Some(_)) => Err(ManifestError::new(
             path.clone(),
             "html transport uses css, not json",
         )),
-        (Transport::Json, Some(_), None) => Err(ManifestError::new(
+        (Transport::Json | Transport::EmbeddedJson, Some(_), None) => Err(ManifestError::new(
             path.clone(),
             "json transport uses json, not css",
         )),
@@ -942,8 +994,8 @@ fn compile_field_source(
                 attr: attr.map(str::to_owned),
             })
         }
-        (Transport::Json, None, None, Some(json)) => {
-            Ok(FieldSource::Json(parse_json_path(json, path)?))
+        (Transport::Json | Transport::EmbeddedJson, None, None, Some(json)) => {
+            Ok(FieldSource::Json(parse_json_paths(json, path)?))
         }
         (Transport::Html, _, _, Some(_)) => Err(ManifestError::new(
             path.clone(),
@@ -955,10 +1007,12 @@ fn compile_field_source(
         (Transport::Html, None, None, None) => {
             Err(ManifestError::new(path.clone(), "field needs css"))
         }
-        (Transport::Json, Some(_), _, _) | (Transport::Json, _, Some(_), _) => Err(
-            ManifestError::new(path.clone(), "json field uses json, not css or attr"),
-        ),
-        (Transport::Json, None, None, None) => {
+        (Transport::Json | Transport::EmbeddedJson, Some(_), _, _)
+        | (Transport::Json | Transport::EmbeddedJson, _, Some(_), _) => Err(ManifestError::new(
+            path.clone(),
+            "json field uses json, not css or attr",
+        )),
+        (Transport::Json | Transport::EmbeddedJson, None, None, None) => {
             Err(ManifestError::new(path.clone(), "field needs json"))
         }
     }
@@ -975,32 +1029,49 @@ fn compile_selector(css: &str, path: &Path) -> Result<scraper::Selector, Manifes
         .map_err(|e| ManifestError::new(path.clone(), format!("invalid selector: {e:?}")))
 }
 
-fn parse_json_path(text: &str, path: &Path) -> Result<Vec<String>, ManifestError> {
+fn parse_json_paths(text: &str, path: &Path) -> Result<Vec<Vec<String>>, ManifestError> {
     if text.is_empty() || text.len() > 200 {
         return Err(ManifestError::new(
             path.clone(),
             "json path must have 1 to 200 bytes",
         ));
     }
-    let mut segments = Vec::new();
-    for segment in text.split('.') {
-        let valid = !segment.is_empty()
-            && segment.len() <= 64
-            && segment
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'));
-        if !valid {
+    let mut paths = Vec::new();
+    for alternative in text.split('|') {
+        let alternative = alternative.trim();
+        if alternative.is_empty() {
             return Err(ManifestError::new(
                 path.clone(),
-                format!("invalid json path segment '{segment}'"),
+                "empty json path alternative",
             ));
         }
-        segments.push(segment.to_owned());
+        let mut segments = Vec::new();
+        for segment in alternative.split('.') {
+            let valid = !segment.is_empty()
+                && segment.len() <= 64
+                && segment
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'));
+            if !valid {
+                return Err(ManifestError::new(
+                    path.clone(),
+                    format!("invalid json path segment '{segment}'"),
+                ));
+            }
+            segments.push(segment.to_owned());
+        }
+        if segments.len() > 12 {
+            return Err(ManifestError::new(path.clone(), "json path is too deep"));
+        }
+        paths.push(segments);
+        if paths.len() > 8 {
+            return Err(ManifestError::new(
+                path.clone(),
+                "at most 8 json path alternatives",
+            ));
+        }
     }
-    if segments.len() > 12 {
-        return Err(ManifestError::new(path.clone(), "json path is too deep"));
-    }
-    Ok(segments)
+    Ok(paths)
 }
 
 fn parse_field_kind(name: &str) -> Result<FieldKind, String> {
