@@ -58,14 +58,33 @@ enabled for collection.
 | Casas Bahia | `casas-bahia` | pending | pending | pending | pending | pending | `candidate` |
 | Ponto | `ponto` | pending | pending | pending | pending | pending | `candidate` |
 | Extra | `extra` | pending | pending | pending | pending | pending | `candidate` |
-| Carrefour | `carrefour` | pending | pending | pending | pending | pending | `candidate` |
+| Carrefour | `carrefour` | verified: `www.carrefour.com.br` | `public_html` (robots.txt allows `/busca` and `/produto`; reviewed 2026-12-27) | `certified` | `certified` | pending | `certified` |
 | Casa & Vídeo | `casa-e-video` | pending | pending | pending | pending | pending | `candidate` |
-| KaBuM! | `kabum` | pending | pending | pending | pending | pending | `candidate` |
+| KaBuM! | `kabum` | verified: `www.kabum.com.br` | `public_html` (robots.txt allows `/busca` and `/produto`; reviewed 2026-12-27) | `certified` | `certified` | pending | `certified` |
 | Enjoei | `enjoei` | pending | pending | pending | pending | pending | `candidate` |
 
 Coverage counters shown by the catalog: candidates (112), eligible,
 certified in search, certified in detail, certified in watch, degraded and
-blocked. Currently: 112 candidates, 0 certified in any operation.
+blocked. Currently: 112 candidates, 3 certified in search and detail, 0
+certified in watch, 0 degraded, 0 blocked; 109 origins remain `candidate`
+with unverified access.
+
+## Additional certified origins
+
+| Origin | Catalog ID | Domain verified | Access basis | Search | Detail | Watch | State |
+|---|---|---|---|---|---|---|---|
+| Havan | `havan` | verified: `www.havan.com.br` | `public_html` (robots.txt allows `/catalogsearch/result/` and product pages; reviewed 2026-12-27) | `certified` | `certified` | pending | `certified` |
+
+Live evidence recorded on 2026-12-27 for the three certified origins:
+Carrefour (`notebook`: 45 results over 3 pages, detail parsed, `zzzzzzzzz`
+confirmed empty); KaBuM! (`notebook`: 60 results from `__NEXT_DATA__`, detail
+parsed, `zzzzzzzzz` confirmed empty); Havan (`notebook`: 16 results after the
+category redirect, detail parsed, `zzzzzzzzz` confirmed empty). Each adapter
+has sanitized fixture pages under `fixtures/real/`, routes in
+`fixtures/routes.json` and contract tests in `shopper-sources`. Origins that
+answered with access refusal, a challenge or a blocked detail page during the
+same investigation (for example Mercado Livre API, OLX, Magazine Luiza and
+Amazon detail) were not bypassed and stay uncertified.
 
 ## Synthetic origins (not part of the 112)
 

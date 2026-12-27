@@ -223,6 +223,209 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn reviewed_real_manifests_extract_search_and_detail_from_fixtures() {
+        use shopper_domain::search::SortOrder;
+        use shopper_domain::source::SourceQuery;
+
+        let sources_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sources");
+        let fetcher = crate::fixture::shared(&fixtures_root()).unwrap();
+        let mut registry = Registry::new();
+        let count = registry.load_dir(&sources_root, fetcher, false).unwrap();
+        assert!(count >= 2);
+        let now = datetime!(2026-12-27 15:00 UTC);
+        let ctx = ReadContext::public(now, "test");
+
+        let carrefour = SourceId::parse("carrefour").unwrap();
+        assert!(!registry.is_fixture(&carrefour));
+        let adapter = registry.adapter(&carrefour).unwrap();
+        let page = adapter
+            .search(
+                &ctx,
+                &SourceQuery {
+                    text: "notebook".into(),
+                    page: 1,
+                    min_price: None,
+                    max_price: None,
+                    condition: None,
+                    category: None,
+                    location: None,
+                    order: SortOrder::Relevance,
+                    limit: 25,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(page.listings.len(), 2);
+        let first = &page.listings[0];
+        assert_eq!(first.native_id, "notebook-exemplo-123");
+        assert_eq!(first.title, "Notebook Exemplo 14 polegadas");
+        assert_eq!(first.price.as_ref().unwrap().minor_units(), 129_990);
+        assert_eq!(
+            first.url.as_str(),
+            "https://www.carrefour.com.br/produto/notebook-exemplo-123"
+        );
+        assert_eq!(
+            first.image_url.as_ref().unwrap().as_str(),
+            "https://carrefourbr.vtexassets.com/arquivos/ids/1/exemplo.jpg"
+        );
+        let detail = adapter.get_listing(&ctx, &first.native_id).await.unwrap();
+        assert_eq!(detail.title, "Notebook Exemplo 14 polegadas");
+        assert_eq!(detail.price.as_ref().unwrap().minor_units(), 129_990);
+        assert_eq!(
+            detail.description.as_deref(),
+            Some("Processador Exemplo 8GB de memória")
+        );
+        assert_eq!(
+            detail.image_url.as_ref().unwrap().as_str(),
+            "https://carrefourbr.vtexassets.com/arquivos/ids/1/exemplo.jpg"
+        );
+        let resolved = adapter.resolve_url(&ctx, &first.url).await.unwrap();
+        assert_eq!(resolved.native_id, first.native_id);
+
+        let empty = adapter
+            .search(
+                &ctx,
+                &SourceQuery {
+                    text: "zzzzzz".into(),
+                    page: 1,
+                    min_price: None,
+                    max_price: None,
+                    condition: None,
+                    category: None,
+                    location: None,
+                    order: SortOrder::Relevance,
+                    limit: 25,
+                },
+            )
+            .await
+            .unwrap();
+        assert!(empty.listings.is_empty());
+        assert!(empty.valid_empty);
+
+        let kabum = SourceId::parse("kabum").unwrap();
+        let adapter = registry.adapter(&kabum).unwrap();
+        let page = adapter
+            .search(
+                &ctx,
+                &SourceQuery {
+                    text: "notebook".into(),
+                    page: 1,
+                    min_price: None,
+                    max_price: None,
+                    condition: None,
+                    category: None,
+                    location: None,
+                    order: SortOrder::Relevance,
+                    limit: 25,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(page.listings.len(), 2);
+        let first = &page.listings[0];
+        assert_eq!(first.native_id, "999001");
+        assert_eq!(first.title, "Notebook Exemplo 14 polegadas");
+        assert_eq!(first.price.as_ref().unwrap().minor_units(), 382_415);
+        let installments = first.installments.as_ref().unwrap();
+        assert_eq!(installments.count, 10);
+        assert_eq!(installments.amount.minor_units(), 44_990);
+        assert_eq!(
+            first.url.as_str(),
+            "https://www.kabum.com.br/produto/999001"
+        );
+        let detail = adapter.get_listing(&ctx, &first.native_id).await.unwrap();
+        assert_eq!(detail.title, "Notebook Exemplo 14 polegadas");
+        assert_eq!(detail.price.as_ref().unwrap().minor_units(), 382_415);
+        assert_eq!(
+            detail.url.as_str(),
+            "https://www.kabum.com.br/produto/999001"
+        );
+        let resolved = adapter.resolve_url(&ctx, &first.url).await.unwrap();
+        assert_eq!(resolved.native_id, "999001");
+
+        let empty = adapter
+            .search(
+                &ctx,
+                &SourceQuery {
+                    text: "zzzzzz".into(),
+                    page: 1,
+                    min_price: None,
+                    max_price: None,
+                    condition: None,
+                    category: None,
+                    location: None,
+                    order: SortOrder::Relevance,
+                    limit: 25,
+                },
+            )
+            .await
+            .unwrap();
+        assert!(empty.listings.is_empty());
+        assert!(empty.valid_empty);
+
+        let havan = SourceId::parse("havan").unwrap();
+        let adapter = registry.adapter(&havan).unwrap();
+        let page = adapter
+            .search(
+                &ctx,
+                &SourceQuery {
+                    text: "notebook".into(),
+                    page: 1,
+                    min_price: None,
+                    max_price: None,
+                    condition: None,
+                    category: None,
+                    location: None,
+                    order: SortOrder::Relevance,
+                    limit: 25,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(page.listings.len(), 2);
+        let first = &page.listings[0];
+        assert_eq!(first.native_id, "notebook-exemplo-diversos");
+        assert_eq!(first.title, "Notebook Exemplo 15 polegadas");
+        assert_eq!(first.price.as_ref().unwrap().minor_units(), 499_990);
+        let installments = first.installments.as_ref().unwrap();
+        assert_eq!(installments.count, 10);
+        assert_eq!(installments.amount.minor_units(), 49_999);
+        assert_eq!(
+            first.url.as_str(),
+            "https://www.havan.com.br/notebook-exemplo-diversos/p"
+        );
+        let detail = adapter.get_listing(&ctx, &first.native_id).await.unwrap();
+        assert_eq!(detail.title, "Notebook Exemplo 15 polegadas");
+        assert_eq!(detail.price.as_ref().unwrap().minor_units(), 499_990);
+        assert_eq!(
+            detail.description.as_deref(),
+            Some("Notebook Exemplo com 8GB de RAM e 256GB de SSD.")
+        );
+        let resolved = adapter.resolve_url(&ctx, &first.url).await.unwrap();
+        assert_eq!(resolved.native_id, first.native_id);
+
+        let empty = adapter
+            .search(
+                &ctx,
+                &SourceQuery {
+                    text: "zzzzzz".into(),
+                    page: 1,
+                    min_price: None,
+                    max_price: None,
+                    condition: None,
+                    category: None,
+                    location: None,
+                    order: SortOrder::Relevance,
+                    limit: 25,
+                },
+            )
+            .await
+            .unwrap();
+        assert!(empty.listings.is_empty());
+        assert!(empty.valid_empty);
+    }
+
+    #[tokio::test]
     async fn policy_blocked_source_cannot_be_enabled_or_called() {
         // AC-25: an unauthorized origin is visible in the registry but any
         // execution is refused before touching a transport.

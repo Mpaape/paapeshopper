@@ -135,5 +135,56 @@
         "host":  "expirada.example.invalid",
         "path":  "/item/x-1",
         "file":  "loja-exemplo/nao-encontrado.html"
+    },
+    {
+        "host":  "www.carrefour.com.br",
+        "path":  "/busca/notebook",
+        "page":  1,
+        "file":  "real/carrefour-busca-p1.html"
+    },
+    {
+        "host":  "www.carrefour.com.br",
+        "path":  "/busca/zzzzzz",
+        "page":  1,
+        "file":  "real/carrefour-busca-vazia.html"
+    },
+    {
+        "host":  "www.carrefour.com.br",
+        "path":  "/produto/notebook-exemplo-123",
+        "file":  "real/carrefour-produto-notebook-exemplo-123.html"
+    },
+    {
+        "host":  "www.kabum.com.br",
+        "path":  "/busca/notebook",
+        "file":  "real/kabum-busca-p1.html"
+    },
+    {
+        "host":  "www.kabum.com.br",
+        "path":  "/busca/zzzzzz",
+        "file":  "real/kabum-busca-vazia.html"
+    },
+    {
+        "host":  "www.kabum.com.br",
+        "path":  "/produto/999001",
+        "file":  "real/kabum-produto-999001.html"
+    },
+    {
+        "host":  "www.havan.com.br",
+        "path":  "/catalogsearch/result/",
+        "page":  1,
+        "q_contains":  "notebook",
+        "file":  "real/havan-busca-p1.html"
+    },
+    {
+        "host":  "www.havan.com.br",
+        "path":  "/catalogsearch/result/",
+        "page":  1,
+        "q_contains":  "zzzzzz",
+        "file":  "real/havan-busca-vazia.html"
+    },
+    {
+        "host":  "www.havan.com.br",
+        "path":  "/notebook-exemplo-diversos/p",
+        "file":  "real/havan-produto-notebook-exemplo.html"
     }
 ]

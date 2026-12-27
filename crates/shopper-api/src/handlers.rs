@@ -48,8 +48,8 @@ pub async fn health_ready(
     ))
 }
 
-/// Catalog of 112 candidates with honest coverage counters: nothing real is
-/// certified in this build, so every certified counter is zero.
+/// Catalog of 112 candidates with honest coverage counters computed from the
+/// certified operations recorded in the catalog.
 pub async fn catalog(
     Auth(auth): Auth,
     State(engine): State<EngineState>,

@@ -1,0 +1,103 @@
+schema_version: 1
+id: kabum
+name: KaBuM!
+version: 0.1.0
+type: retail
+domains: ["www.kabum.com.br", "kabum.com.br"]
+image_domains: ["images.kabum.com.br", "kabum.com.br"]
+policy:
+  access_basis: public_html
+  enabled: true
+  max_concurrent: 1
+  min_interval_ms: 1500
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 15000
+  max_body_bytes: 3000000
+operations:
+  search:
+    transport: http_embedded_json
+    auth: none
+    script: { css: 'script#__NEXT_DATA__' }
+    supports:
+      filters: [text]
+      orders: [relevance]
+      currencies: [BRL]
+      pagination: false
+      max_pages: 1
+    request:
+      method: GET
+      path: /busca/{query}
+    items: { json: "props.pageProps.data.catalogServer.data" }
+    empty_marker: { json: "props.pageProps.data.searchTermWithoutHyphen" }
+    item_url: "/produto/{native_id}"
+    fields:
+      native_id: { json: "code", required: true }
+      title:
+        json: "name"
+        required: true
+        transform: [trim, collapse_whitespace]
+      price:
+        json: "offer.priceWithDiscount|priceWithDiscount"
+        transform:
+          - type: money
+            locale: en-US
+            currency: BRL
+      installments:
+        json: "maxInstallment"
+        transform:
+          - type: installments
+            locale: pt-BR
+            currency: BRL
+      image: { json: "thumbnail", transform: absolute_url }
+      seller:
+        json: "sellerName"
+        transform: [trim, collapse_whitespace]
+      category:
+        json: "category"
+        transform: [trim, collapse_whitespace]
+      description:
+        json: "description"
+        transform:
+          - decode_html
+          - type: regex_replace
+            pattern: "<[^>]+>"
+            replacement: " "
+          - collapse_whitespace
+          - trim
+  get_listing:
+    transport: http_embedded_json
+    auth: none
+    script: { css: 'script#__NEXT_DATA__' }
+    supports:
+      currencies: [BRL]
+    request:
+      method: GET
+      path: /produto/{native_id}
+    item_url: "/produto/{native_id}"
+    fields:
+      title:
+        json: "props.pageProps.product.title"
+        required: true
+        transform: [trim, collapse_whitespace]
+      price:
+        json: "props.pageProps.product.prices.priceWithDiscount|props.pageProps.product.prices.price"
+        transform:
+          - type: money
+            locale: en-US
+            currency: BRL
+      image:
+        json: "props.pageProps.product.thumbnail"
+        transform: absolute_url
+      seller:
+        json: "props.pageProps.product.sellerName"
+        transform: [trim, collapse_whitespace]
+      description:
+        json: "props.pageProps.product.description"
+        transform:
+          - decode_html
+          - type: regex_replace
+            pattern: "<[^>]+>"
+            replacement: " "
+          - collapse_whitespace
+          - trim

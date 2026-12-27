@@ -1,0 +1,98 @@
+schema_version: 1
+id: carrefour
+name: Carrefour
+version: 0.1.0
+type: retail
+domains: ["www.carrefour.com.br", "carrefour.com.br"]
+image_domains: ["vtexassets.com", "carrefour.com.br"]
+policy:
+  access_basis: public_html
+  enabled: true
+  max_concurrent: 1
+  min_interval_ms: 1500
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 15000
+  max_body_bytes: 3000000
+operations:
+  search:
+    transport: http_html
+    auth: none
+    supports:
+      filters: [text]
+      orders: [relevance]
+      currencies: [BRL]
+      pagination: true
+      max_pages: 3
+    request:
+      method: GET
+      path: /busca/{query}
+      query:
+        page: { from: query.page }
+    items: { css: 'a[data-testid="search-product-card"]' }
+    empty_marker: { css: 'h2.text-text-light' }
+    fields:
+      native_id:
+        css: "a[href]"
+        attr: href
+        required: true
+        transform:
+          - type: strip_prefix
+            value: "/produto/"
+      title:
+        css: h2
+        required: true
+        transform: [trim, collapse_whitespace]
+      url:
+        css: "a[href]"
+        attr: href
+        required: true
+        transform: absolute_url
+      price:
+        css: "span.text-default.font-bold.whitespace-nowrap"
+        transform:
+          - type: money
+            locale: pt-BR
+            currency: BRL
+      image:
+        css: "img[src]"
+        attr: src
+        transform: absolute_url
+  get_listing:
+    transport: http_html
+    auth: none
+    supports:
+      currencies: [BRL]
+    request:
+      method: GET
+      path: /produto/{native_id}
+    fields:
+      title:
+        css: h1
+        required: true
+        transform: [trim, collapse_whitespace]
+      url:
+        css: 'link[rel="canonical"]'
+        attr: href
+        required: true
+        transform: absolute_url
+      price:
+        css: "span.text-default.font-bold.whitespace-nowrap"
+        transform:
+          - type: money
+            locale: pt-BR
+            currency: BRL
+      image:
+        css: 'img[src*="/arquivos/ids/"]'
+        attr: src
+        transform: absolute_url
+      description:
+        css: 'meta[name="description"]'
+        attr: content
+        transform:
+          - decode_html
+          - type: regex_replace
+            pattern: "<[^>]+>"
+            replacement: " "
+          - collapse_whitespace
+          - trim

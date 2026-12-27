@@ -825,8 +825,8 @@ async fn catalog_reports_honest_coverage_and_admin_routes_work() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(catalog["count"], 112);
     assert_eq!(catalog["coverage"]["candidates"], 112);
-    assert_eq!(catalog["coverage"]["certified_search"], 0);
-    assert_eq!(catalog["coverage"]["certified_detail"], 0);
+    assert_eq!(catalog["coverage"]["certified_search"], 3);
+    assert_eq!(catalog["coverage"]["certified_detail"], 3);
     assert_eq!(catalog["candidates"].as_array().unwrap().len(), 112);
 
     let (status, sources, _) = call(

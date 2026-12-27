@@ -77,7 +77,7 @@ run and expires after 7 days; tampering, expiry or use by another person is
 |---|---|---|---|
 | GET | `/api/v1/health/live` | none | `{"status":"ok","version":"..."}` |
 | GET | `/api/v1/health/ready` | none | checks the store; `503` when not ready |
-| GET | `/api/v1/catalog` | `sources:read` | 112 candidates plus honest `coverage` counters (zero certified in this build) |
+| GET | `/api/v1/catalog` | `sources:read` | 112 candidates plus honest `coverage` counters computed from certified operations |
 
 ### Sources
 

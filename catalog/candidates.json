@@ -266,13 +266,14 @@
                            "group":  "Varejo generalista",
                            "kind":  "retail",
                            "wave":  1,
-                           "status":  "candidate",
-                           "access_basis":  "unverified",
+                           "status":  "certified",
+                           "access_basis":  "public_html",
                            "certified_operations":  [
-
-                                                    ],
-                           "adapter":  null,
-                           "notes":  ""
+                                "search",
+                                "get_listing"
+                            ],
+                           "adapter":  "carrefour@0.1.0",
+                           "notes":  "Verified 2026-12-27: robots.txt allows /busca and /produto; live search, pagination, empty marker and detail extracted; sanitized fixtures cover search/detail/empty."
                        },
                        {
                            "id":  "casa-e-video",
@@ -296,13 +297,14 @@
                            "group":  "Varejo generalista",
                            "kind":  "retail",
                            "wave":  2,
-                           "status":  "candidate",
-                           "access_basis":  "unverified",
+                           "status":  "certified",
+                           "access_basis":  "public_html",
                            "certified_operations":  [
-
-                                                    ],
-                           "adapter":  null,
-                           "notes":  ""
+                                "search",
+                                "get_listing"
+                            ],
+                           "adapter":  "havan@0.1.0",
+                           "notes":  "Verified 2026-12-27: robots.txt allows /catalogsearch/result/ and product pages; live search (including category redirect), empty marker and detail extracted; sanitized fixtures cover search/detail/empty."
                        },
                        {
                            "id":  "fast-shop",
@@ -386,13 +388,14 @@
                            "group":  "Informática e eletrônicos",
                            "kind":  "specialized",
                            "wave":  1,
-                           "status":  "candidate",
-                           "access_basis":  "unverified",
+                           "status":  "certified",
+                           "access_basis":  "public_html",
                            "certified_operations":  [
-
-                                                    ],
-                           "adapter":  null,
-                           "notes":  ""
+                                "search",
+                                "get_listing"
+                            ],
+                           "adapter":  "kabum@0.1.0",
+                           "notes":  "Verified 2026-12-27: robots.txt allows /busca and /produto; search reads the page's __NEXT_DATA__ JSON (price fallback offer.priceWithDiscount -> priceWithDiscount); live search, empty marker and detail extracted; sanitized fixtures cover search/detail/empty."
                        },
                        {
                            "id":  "pichau",

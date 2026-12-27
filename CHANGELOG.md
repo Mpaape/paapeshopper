@@ -72,6 +72,13 @@ All notable changes to PaapeShopper are recorded here. The format follows
   `paapeos app validate .` and `paapeos app check ... --expect-buttons`,
   and installed in a live paapeOS 0.18.1 instance (listed under installed
   apps in section `shopping`, all four screens served).
+- Real marketplace manifests for **Carrefour**, **KaBuM!** and **Havan** in
+  `sources/`, certified for search and detail with public HTML access
+  reviewed on 2026-12-27, sanitized fixtures under `fixtures/real/`, routes
+  and contract tests; live search (including empty evidence) and detail
+  verified against the three sites.
+- Listing cards keep the validated `image_url` returned by extraction,
+  persisted through migration `0002_listing_image.sql`.
 - Source manifest DSL: `{query}` path placeholder for path-based search,
   `http_embedded_json` transport reading JSON from a declared HTML script tag
   (such as `script#__NEXT_DATA__`), and JSON field fallback paths separated

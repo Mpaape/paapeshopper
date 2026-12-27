@@ -88,9 +88,14 @@ $BIN --db ./data/shopper.db search --fixtures ./fixtures \
 ```
 
 The fixture origins are synthetic (`example.invalid`), always labelled as
-fixtures and only loaded with `--fixtures`. No real marketplace is contacted
-by default: every real origin in `catalog/` starts as `candidate` until its
-access basis is reviewed and its adapter has certified evidence.
+fixtures and only loaded with `--fixtures`. Three real origins are certified
+for search and detail in `sources/`: **Carrefour** (`carrefour`), **KaBuM!**
+(`kabum`) and **Havan** (`havan`), with public HTML access reviewed on
+2026-12-27. Run them with `--sources ./sources` (or
+`--real-sources ./sources` in the one-shot search command); their requests
+use conservative spacing and only GET public pages. The other 109 origins in
+`catalog/` remain `candidate` until their access basis is reviewed and live
+evidence is recorded.
 
 ## Deploy on k3s beside paapeOS
 
@@ -126,7 +131,8 @@ This is the P0 implementation of the PRD: deterministic engine, federated
 search, store, REST API, MCP, web interface, paapeOS adapter, daemon and
 tests. Real marketplace certifications depend on each origin's terms and
 authorized access and are tracked honestly in `docs/certification-matrix.md`;
-a synthetic fixture proves the engine, not an integration. Deferred items
+Carrefour, KaBuM! and Havan are certified for search and detail with live
+evidence, while the remaining origins stay candidate and deferred items
 (interactive browser login/OAuth, encrypted account vault service, signed
-catalog index pipeline, Prometheus exporter, real-origin adapters) are listed
-in [docs/plan.md](docs/plan.md).
+catalog index pipeline, Prometheus exporter, remaining real-origin adapters)
+are listed in [docs/plan.md](docs/plan.md).

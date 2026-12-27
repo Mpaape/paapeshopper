@@ -928,9 +928,9 @@ pub fn sources(
                 p.muted {
                     "Candidatas no catálogo: " (total)
                     " · certificadas para busca: " (certified_search)
-                    " · para detalhe: " (certified_detail)
+                    " · certificadas para detalhe: " (certified_detail)
                     " · bloqueadas: " (blocked)
-                    ". Nenhuma origem real está certificada neste build."
+                    ". Certificação exige manifesto, testes, robots/termos revisados e execução real registrada."
                 }
                 @if sources.is_empty() {
                     p { "Nenhuma fonte carregada. Inicie com --fixtures para as origens sintéticas ou instale manifestos em sources/." }

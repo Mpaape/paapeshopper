@@ -37,8 +37,12 @@ blocked and is reported as a coverage deficit.
 
 ## State of every candidate
 
-All candidates: `candidate`, access basis `unverified`, no certified
-operations, no adapter shipped. The two synthetic origins used by the engine
-(`loja-exemplo` and `classificados-exemplo`, on `example.invalid`) are
-fixtures and are not part of this catalog.
+Three candidates are `certified` for `search` and `get_listing` with reviewed
+public HTML access, manifest, sanitized fixtures and live execution evidence
+on 2026-12-27: **Carrefour** (`carrefour`), **KaBuM!** (`kabum`) and
+**Havan** (`havan`). Their manifests ship in `sources/`. The other 109
+candidates remain `candidate` with access basis `unverified` and no certified
+operations. The two synthetic origins used by the engine (`loja-exemplo` and
+`classificados-exemplo`, on `example.invalid`) are fixtures and are not part
+of this catalog.
 

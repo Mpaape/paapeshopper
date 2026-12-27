@@ -518,7 +518,8 @@ async fn sources_accounts_and_admin_pages_render_honestly_and_actions_are_audite
     assert!(sources_html.contains("fixture"));
     assert!(sources_html.contains("Candidatas no catálogo: 112"));
     assert!(sources_html.contains("Mercado Livre"));
-    assert!(sources_html.contains("Nenhuma origem real está certificada neste build"));
+    assert!(sources_html.contains("certificadas para busca: 3"));
+    assert!(sources_html.contains("certificadas para detalhe: 3"));
     assert!(sources_html.contains("habilitada"));
 
     // Disable and re-enable through the UI; both are audited.

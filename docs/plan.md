@@ -10,10 +10,12 @@ is deliberately deferred, with honest evidence.
 - [x] ADRs 0001–0007 (architecture, persistence, source contract, auth,
       policy and scheduling, MCP, updates)
 - [x] Catalog of 112 candidate origins (`catalog/candidates.json`)
-- [x] Threat model and certification matrix with every real origin
-      `pending` / `candidate` (none certified)
-- [ ] Real-origin investigations (terms, APIs, feeds per origin) — requires
-      per-origin review outside this repository; nothing is claimed
+- [x] Threat model and certification matrix; 3 origins certified for search
+      and detail on 2026-12-27 (Carrefour, KaBuM!, Havan), 109 still
+      `candidate`
+- [x] Real-origin investigations for Carrefour, KaBuM! and Havan (robots.txt,
+      public HTML, live pages and fields documented in the certification
+      matrix); other origins await review and nothing is claimed for them
 
 ## Phase 1 — deterministic core
 
@@ -90,9 +92,13 @@ is deliberately deferred, with honest evidence.
 ## Phase 5 — Brazilian coverage
 
 - [x] Catalog (112), coverage counters, synthetic fixture origins
-- [ ] Real origin manifests/adapters and certifications — blocked on
-      per-origin authorization evidence; none is claimed. `sources/` holds
-      only a README until a reviewed manifest exists
+- [x] Real origin manifests for `carrefour`, `kabum` and `havan` in
+      `sources/`, with `{query}` path search, `http_embedded_json` transport,
+      JSON fallback paths, sanitized fixtures under `fixtures/real/`, contract
+      tests and live search/detail/empty evidence recorded in the
+      certification matrix
+- [ ] Remaining 109 origins — uncertified `candidate` backlog; no adapter is
+      claimed without reviewed access basis and live evidence
 
 ## Phase 6 — evolution
 

@@ -101,7 +101,8 @@ const CARD_COLUMNS: &str = "
 SELECT l.id AS listing_id, l.source_id AS source_id, l.native_id AS native_id,
        l.canonical_url AS canonical_url, l.first_seen_at AS first_seen_at,
        l.last_seen_at AS last_seen_at, o.observed_at AS observed_at, o.title AS title,
-       o.url AS url, o.condition AS condition, o.condition_raw AS condition_raw,
+       o.url AS url, o.image_url AS image_url,
+       o.condition AS condition, o.condition_raw AS condition_raw,
        o.availability AS availability, o.category AS category, o.seller_name AS seller_name,
        o.seller_public_id AS seller_public_id, o.city AS city, o.state AS state,
        o.country AS country, o.postal_code AS postal_code, o.published_at AS published_at,
@@ -217,7 +218,9 @@ fn row_to_card(row: &SqliteRow) -> Result<ListingCard, DomainError> {
         }),
         _ => None,
     };
-    let image_url = None;
+    let image_url = get_opt("image_url")?
+        .map(|raw| ValidatedUrl::parse(&raw))
+        .transpose()?;
     let seller_name = get_opt("seller_name")?;
     let seller_public_id = get_opt("seller_public_id")?;
     let seller = if seller_name.is_some() || seller_public_id.is_some() {
@@ -611,17 +614,18 @@ impl Repository for SqliteStore {
             None => (None, None, None, None),
         };
         sqlx::query(
-            "INSERT INTO listing_observations (id, listing_id, observed_at, title, url, description,
+            "INSERT INTO listing_observations (id, listing_id, observed_at, title, url, image_url, description,
                 condition, condition_raw, availability, availability_raw, seller_name, seller_public_id,
                 city, state, country, postal_code, category, published_at, variant_key, attributes_json,
                 extractor_version, provenance_json, stale, last_success_at, last_attempt_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
         )
         .bind(observation_id.as_str())
         .bind(listing_id.as_str())
         .bind(&observed)
         .bind(&draft.title)
         .bind(draft.url.as_str())
+        .bind(draft.image_url.as_ref().map(|url| url.as_str()))
         .bind(&draft.description)
         .bind(&condition)
         .bind(&draft.condition_raw)
