@@ -41,3 +41,9 @@ All notable changes to PaapeShopper are recorded here. The format follows
   (8 read, 6 write) with truthful annotations, `structuredContent`,
   idempotency keys, result limits and untrusted-content warnings; no
   purchase, contact, browser or free-fetch tool exists.
+- Server-rendered web interface in Brazilian Portuguese: login with an
+  HttpOnly SameSite=Strict session cookie and per-session CSRF token,
+  Explore with progressive search fragments, listing detail with provenance
+  and price history, favorites and collections, monitors, alerts, sources
+  with catalog, accounts and administration; Maud escapes all listing text
+  and a strict CSP plus nosniff/frame/referrer headers cover every page.
