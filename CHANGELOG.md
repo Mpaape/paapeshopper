@@ -10,3 +10,6 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 - Initial repository rules, roadmap and architecture decision records for
   PaapeShopper, the deterministic marketplace aggregator of paapeOS.
+- Domain model: exact money and installments, listings, offers, conditions,
+  availability and price kinds, the source capability contract, validated
+  URLs, search requests, filters and the error typology of the PRD.
