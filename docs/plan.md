@@ -69,9 +69,10 @@ is deliberately deferred, with honest evidence.
       `deploy/paapeos/config.additions.toml` (section `shopping` +
       `allowed_hosts`) and `deploy/k8s/README.md` with the restore/update
       steps
-- [ ] Installation in a live paapeOS instance — operator step on the real
-      cluster (`paapeos app install` prints the app secret once); not done
-      from this workspace
+- [x] Installation in a live paapeOS 0.18.1 instance: `paapeos app install`
+      with the secret stored in the namespace Secret, app listed as enabled
+      and healthy under section `shopping`, all four screens served, and the
+      linux/amd64 container image built and deployed
 
 ## Phase 4 — monitoring and MCP
 

@@ -69,7 +69,9 @@ All notable changes to PaapeShopper are recorded here. The format follows
   `allowed_hosts` entry, and an install/update/backup README), plus a
   personal action button (pause/resume monitor) on the paapeOS monitors
   table. Verified against the real paapeOS 0.18.1 binary with
-  `paapeos app validate .` and `paapeos app check ... --expect-buttons`.
+  `paapeos app validate .` and `paapeos app check ... --expect-buttons`,
+  and installed in a live paapeOS 0.18.1 instance (listed under installed
+  apps in section `shopping`, all four screens served).
 
 ### Fixed
 

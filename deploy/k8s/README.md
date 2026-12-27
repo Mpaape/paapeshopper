@@ -88,7 +88,9 @@ kubectl -n paapeshopper create secret generic paapeshopper-secret \
 
 The daemon reads `/run/secrets/paapeshopper/app_secret` on every call, so the
 secret starts working as soon as the kubelet projects it; no restart is
-needed. Verify:
+needed in principle. If the pod was already running with the optional Secret
+absent, projection may lag: if calls still answer 401, run
+`kubectl -n paapeshopper rollout restart deploy/paapeshopper`. Verify:
 
 ```sh
 paapeos app list
