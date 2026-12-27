@@ -1,0 +1,923 @@
+//! Deterministic execution of a compiled manifest: request URL building,
+//! HTML/JSON field extraction and the evidence rule for empty pages.
+
+use std::collections::BTreeMap;
+
+use percent_encoding::{percent_decode_str, utf8_percent_encode, NON_ALPHANUMERIC};
+use scraper::{ElementRef, Html};
+use serde_json::Value as Json;
+use shopper_domain::normalize::sanitize_text;
+use shopper_domain::source::{ResolvedNativeKey, SourcePage, SourceQuery};
+use shopper_domain::{
+    Availability, Condition, ErrorCode, FieldProvenance, Installments, ListingDraft, Location,
+    Money, PriceKind, Seller, SourceError, ValidatedUrl,
+};
+use time::format_description::well_known::Rfc3339;
+use time::OffsetDateTime;
+
+use crate::manifest::{
+    Binding, CompiledField, CompiledOperation, CompiledSource, FieldKind, FieldSource, Locator,
+    Transport,
+};
+use crate::money::plain_decimal;
+use crate::transforms::{apply_pipeline, ExtractedValue};
+
+pub const MAX_ITEMS_PER_PAGE: usize = 200;
+
+fn source_err(code: ErrorCode, message: impl Into<String>) -> SourceError {
+    SourceError::new(code, message)
+}
+
+fn binding_value(binding: Binding, query: &SourceQuery) -> Option<String> {
+    match binding {
+        Binding::QueryText => Some(query.text.clone()),
+        Binding::Page => Some(query.page.to_string()),
+        Binding::MinPrice => query.min_price.as_ref().map(|m| {
+            plain_decimal(m.minor_units(), m.currency().exponent())
+        }),
+        Binding::MaxPrice => query.max_price.as_ref().map(|m| {
+            plain_decimal(m.minor_units(), m.currency().exponent())
+        }),
+        Binding::Condition => query.condition.map(|c| c.as_str().to_owned()),
+        Binding::Category => query.category.clone(),
+        Binding::City => query.location.as_ref().and_then(|l| l.city.clone()),
+        Binding::State => query.location.as_ref().and_then(|l| l.state.clone()),
+    }
+}
+
+fn allowed_request_url(source: &CompiledSource, url: ValidatedUrl) -> Result<ValidatedUrl, SourceError> {
+    let host = url.host().unwrap_or_default();
+    if source.descriptor.host_allowed(&host) {
+        Ok(url)
+    } else {
+        Err(source_err(
+            ErrorCode::PolicyBlocked,
+            "request host is outside the domains declared by the source",
+        ))
+    }
+}
+
+/// Builds the page URL for a search page. Absent bindings are omitted from
+/// the query string; values are percent-encoded by the URL library.
+pub fn build_search_request(
+    source: &CompiledSource,
+    op: &CompiledOperation,
+    query: &SourceQuery,
+) -> Result<ValidatedUrl, SourceError> {
+    let joined = source
+        .base_url
+        .join(&op.path)
+        .map_err(|_| source_err(ErrorCode::InvalidRequest, "search path cannot be resolved"))?;
+    let mut parsed = url::Url::parse(joined.as_str())
+        .map_err(|_| source_err(ErrorCode::InternalError, "invalid compiled request URL"))?;
+    {
+        let mut pairs = parsed.query_pairs_mut();
+        for (name, binding) in &op.query {
+            if let Some(value) = binding_value(*binding, query) {
+                pairs.append_pair(name, &value);
+            }
+        }
+    }
+    allowed_request_url(source, ValidatedUrl::parse(parsed.as_str()).map_err(|_| {
+        source_err(ErrorCode::InvalidRequest, "search request URL is invalid")
+    })?)
+}
+
+/// Builds the URL of one listing page, encoding `native_id` as a path segment.
+pub fn build_listing_request(
+    source: &CompiledSource,
+    op: &CompiledOperation,
+    native_id: &str,
+) -> Result<ValidatedUrl, SourceError> {
+    let native_id = native_id.trim();
+    if native_id.is_empty()
+        || native_id.len() > 128
+        || native_id.chars().any(|c| c.is_control())
+    {
+        return Err(source_err(ErrorCode::InvalidRequest, "invalid native id"));
+    }
+    let encoded = utf8_percent_encode(native_id, NON_ALPHANUMERIC).to_string();
+    let path = op.path.replace("{native_id}", &encoded);
+    let joined = source
+        .base_url
+        .join(&path)
+        .map_err(|_| source_err(ErrorCode::InvalidRequest, "listing path cannot be resolved"))?;
+    allowed_request_url(source, joined)
+}
+
+/// Resolves a listing URL to a native key when its host belongs to the source
+/// and its path matches the get_listing template. No network involved.
+pub fn resolve_native_from_url(
+    source: &CompiledSource,
+    url: &ValidatedUrl,
+) -> Option<ResolvedNativeKey> {
+    let host = url.host()?;
+    if !source.descriptor.host_allowed(&host) {
+        return None;
+    }
+    let op = source.operation(shopper_domain::source::OperationName::GetListing)?;
+    let (prefix, suffix) = op.path.split_once("{native_id}")?;
+    let parsed = url::Url::parse(url.as_str()).ok()?;
+    let path = parsed.path();
+    let rest = path.strip_prefix(prefix)?;
+    let raw_native = rest.strip_suffix(suffix)?;
+    if raw_native.is_empty() || raw_native.contains('/') {
+        return None;
+    }
+    let native_id = percent_decode_str(raw_native).decode_utf8().ok()?.to_string();
+    if native_id.is_empty() || native_id.len() > 128 || native_id.chars().any(|c| c.is_control()) {
+        return None;
+    }
+    Some(ResolvedNativeKey {
+        native_id,
+        canonical_url: url.clone(),
+    })
+}
+
+fn truncate_chars(text: &str, max: usize) -> String {
+    let clean = sanitize_text(text, max);
+    clean
+}
+
+/// Extracts a search page. Returns `selector_drift` when zero items are found
+/// without structural evidence of an empty page (`AC-05`, `AC-06`).
+pub fn extract_search_page(
+    source: &CompiledSource,
+    op: &CompiledOperation,
+    request_url: &ValidatedUrl,
+    query: &SourceQuery,
+    body: &str,
+) -> Result<SourcePage, SourceError> {
+    match op.transport {
+        Transport::Html => {
+            let document = Html::parse_document(body);
+            let Some(Locator::Css(items_selector)) = &op.items else {
+                return Err(source_err(ErrorCode::InternalError, "compiled plan has no items locator"));
+            };
+            let elements: Vec<ElementRef<'_>> = document.select(items_selector).collect();
+            if elements.is_empty() {
+                let confirmed = match &op.empty_marker {
+                    Some(Locator::Css(marker)) => document.select(marker).next().is_some(),
+                    _ => false,
+                };
+                if confirmed {
+                    return Ok(SourcePage {
+                        listings: Vec::new(),
+                        next_page: None,
+                        valid_empty: true,
+                        total_reported: None,
+                        extractor_version: op.extractor_version.clone(),
+                        rejected: 0,
+                    });
+                }
+                return Err(source_err(
+                    ErrorCode::SelectorDrift,
+                    "items selector matched nothing and no empty marker was present",
+                ));
+            }
+            let mut listings = Vec::new();
+            let mut rejected = 0u32;
+            for element in elements.iter().take(MAX_ITEMS_PER_PAGE) {
+                let raw_of = |field: &CompiledField| extract_html_field(element, field);
+                match build_draft(source, op, request_url, None, &raw_of) {
+                    Ok(draft) => listings.push(draft),
+                    Err(_) => rejected += 1,
+                }
+            }
+            finish_search_page(op, query, listings, rejected)
+        }
+        Transport::Json => {
+            let document: Json = serde_json::from_str(body).map_err(|_| {
+                source_err(ErrorCode::InvalidPayload, "response is not valid JSON")
+            })?;
+            let Some(Locator::Json(path)) = &op.items else {
+                return Err(source_err(ErrorCode::InternalError, "compiled plan has no items locator"));
+            };
+            let items = match json_path(&document, path) {
+                Some(Json::Array(items)) => items,
+                Some(_) => {
+                    return Err(source_err(
+                        ErrorCode::SelectorDrift,
+                        "items path is not an array",
+                    ))
+                }
+                None => {
+                    let confirmed = match &op.empty_marker {
+                        Some(Locator::Json(marker)) => json_truthy(&document, marker),
+                        _ => false,
+                    };
+                    if confirmed {
+                        return Ok(SourcePage {
+                            listings: Vec::new(),
+                            next_page: None,
+                            valid_empty: true,
+                            total_reported: None,
+                            extractor_version: op.extractor_version.clone(),
+                            rejected: 0,
+                        });
+                    }
+                    return Err(source_err(
+                        ErrorCode::SelectorDrift,
+                        "items path matched nothing and the payload has no empty marker",
+                    ));
+                }
+            };
+            if items.is_empty() {
+                // A structured empty array at the declared path is explicit evidence.
+                return Ok(SourcePage {
+                    listings: Vec::new(),
+                    next_page: None,
+                    valid_empty: true,
+                    total_reported: None,
+                    extractor_version: op.extractor_version.clone(),
+                    rejected: 0,
+                });
+            }
+            let mut listings = Vec::new();
+            let mut rejected = 0u32;
+            for item in items.iter().take(MAX_ITEMS_PER_PAGE) {
+                let raw_of = |field: &CompiledField| extract_json_field(item, field);
+                match build_draft(source, op, request_url, None, &raw_of) {
+                    Ok(draft) => listings.push(draft),
+                    Err(_) => rejected += 1,
+                }
+            }
+            finish_search_page(op, query, listings, rejected)
+        }
+    }
+}
+
+fn finish_search_page(
+    op: &CompiledOperation,
+    query: &SourceQuery,
+    listings: Vec<ListingDraft>,
+    rejected: u32,
+) -> Result<SourcePage, SourceError> {
+    if listings.is_empty() && rejected > 0 {
+        return Err(source_err(
+            ErrorCode::InvalidListing,
+            format!("{rejected} items were returned but none was a valid listing"),
+        ));
+    }
+    let next_page = if op.spec.pagination && !listings.is_empty() && query.page < op.spec.max_pages as u32 {
+        Some(query.page + 1)
+    } else {
+        None
+    };
+    Ok(SourcePage {
+        listings,
+        next_page,
+        valid_empty: false,
+        total_reported: None,
+        extractor_version: op.extractor_version.clone(),
+        rejected,
+    })
+}
+
+/// Extracts one listing from its page.
+pub fn extract_listing(
+    source: &CompiledSource,
+    op: &CompiledOperation,
+    request_url: &ValidatedUrl,
+    native_id: &str,
+    body: &str,
+) -> Result<ListingDraft, SourceError> {
+    match op.transport {
+        Transport::Html => {
+            let document = Html::parse_document(body);
+            let root = document.root_element();
+            let raw_of = |field: &CompiledField| extract_html_field_from(root, field);
+            build_draft(source, op, request_url, Some(native_id), &raw_of).map_err(|reason| {
+                source_err(ErrorCode::InvalidListing, format!("listing page is invalid: {reason}"))
+            })
+        }
+        Transport::Json => {
+            let document: Json = serde_json::from_str(body).map_err(|_| {
+                source_err(ErrorCode::InvalidPayload, "response is not valid JSON")
+            })?;
+            let raw_of = |field: &CompiledField| extract_json_field(&document, field);
+            build_draft(source, op, request_url, Some(native_id), &raw_of).map_err(|reason| {
+                source_err(ErrorCode::InvalidListing, format!("listing page is invalid: {reason}"))
+            })
+        }
+    }
+}
+
+fn extract_html_field(element: &ElementRef<'_>, field: &CompiledField) -> Option<String> {
+    extract_html_field_from(*element, field)
+}
+
+fn extract_html_field_from(element: ElementRef<'_>, field: &CompiledField) -> Option<String> {
+    let FieldSource::Css { selector, attr } = &field.source else {
+        return None;
+    };
+    // The item element itself can carry the field (for example `data-id` on
+    // the item node), so it is checked before its descendants.
+    let found = if selector.matches(&element) {
+        element
+    } else {
+        element.select(selector).next()?
+    };
+    match attr {
+        Some(attr) => found.value().attr(attr).map(str::to_owned),
+        None => Some(found.text().collect::<String>()),
+    }
+}
+
+fn extract_json_field(value: &Json, field: &CompiledField) -> Option<String> {
+    let FieldSource::Json(path) = &field.source else {
+        return None;
+    };
+    let found = json_path(value, path)?;
+    match found {
+        Json::String(text) => Some(text.clone()),
+        Json::Number(number) => Some(number.to_string()),
+        Json::Bool(flag) => Some(flag.to_string()),
+        _ => None,
+    }
+}
+
+fn json_path<'a>(root: &'a Json, path: &[String]) -> Option<&'a Json> {
+    let mut current = root;
+    for segment in path {
+        current = current.as_object()?.get(segment)?;
+    }
+    Some(current)
+}
+
+fn json_truthy(root: &Json, path: &[String]) -> bool {
+    match json_path(root, path) {
+        Some(Json::Bool(flag)) => *flag,
+        Some(Json::String(text)) => !text.trim().is_empty(),
+        Some(Json::Number(number)) => number.as_f64().is_some_and(|n| n != 0.0),
+        Some(Json::Array(items)) => !items.is_empty(),
+        _ => false,
+    }
+}
+
+/// Builds a validated draft from raw field strings. `Err(reason)` means the
+/// item was rejected individually (missing identity/origin/title, unsafe URL).
+fn build_draft(
+    source: &CompiledSource,
+    op: &CompiledOperation,
+    request_url: &ValidatedUrl,
+    native_id_hint: Option<&str>,
+    raw_of: &dyn Fn(&CompiledField) -> Option<String>,
+) -> Result<ListingDraft, String> {
+    let mut native_id: Option<String> = native_id_hint.map(str::to_owned);
+    let mut title: Option<String> = None;
+    let mut description: Option<String> = None;
+    let mut url: Option<ValidatedUrl> = None;
+    let mut image_url: Option<ValidatedUrl> = None;
+    let mut price: Option<Money> = None;
+    let mut price_kind = PriceKind::Unknown;
+    let mut installments: Option<Installments> = None;
+    let mut condition = Condition::Unknown;
+    let mut condition_raw: Option<String> = None;
+    let mut availability = Availability::Unknown;
+    let mut availability_raw: Option<String> = None;
+    let mut published_at: Option<OffsetDateTime> = None;
+    let mut city: Option<String> = None;
+    let mut state: Option<String> = None;
+    let mut seller: Option<String> = None;
+    let mut category: Option<String> = None;
+    let mut variant_key: Option<String> = None;
+    let mut attributes = BTreeMap::new();
+    let mut provenance = Vec::new();
+
+    for field in &op.fields {
+        let label = field.kind.label();
+        let Some(raw) = raw_of(field) else {
+            if field.required && rejects_when_missing(&field.kind) {
+                return Err(format!("required field '{label}' is missing"));
+            }
+            continue;
+        };
+        if raw.trim().is_empty() {
+            if field.required && rejects_when_missing(&field.kind) {
+                return Err(format!("required field '{label}' is empty"));
+            }
+            continue;
+        }
+        let method = match op.transport {
+            Transport::Html => "css",
+            Transport::Json => "json",
+        };
+        provenance.push(FieldProvenance {
+            field: label.clone(),
+            method: method.to_owned(),
+            extractor_version: op.extractor_version.clone(),
+            path: Some(field.path.clone()),
+            raw: Some(truncate_chars(&raw, 120)),
+        });
+        let value = match apply_pipeline(&raw, &field.transforms, request_url) {
+            Ok(value) => value,
+            Err(_) => {
+                // A price that cannot be read stays unknown; other optional
+                // fields stay absent. A required identity field rejects.
+                if field.required && rejects_when_missing(&field.kind) {
+                    return Err(format!("required field '{label}' could not be parsed"));
+                }
+                continue;
+            }
+        };
+        match &field.kind {
+            FieldKind::NativeId => {
+                if let ExtractedValue::Text(text) = value {
+                    native_id = Some(text);
+                }
+            }
+            FieldKind::Title => {
+                if let ExtractedValue::Text(text) = value {
+                    title = Some(text);
+                }
+            }
+            FieldKind::Description => {
+                if let ExtractedValue::Text(text) = value {
+                    description = Some(text);
+                }
+            }
+            FieldKind::Url => match value {
+                ExtractedValue::Url(parsed) => url = Some(parsed),
+                ExtractedValue::Text(text) => {
+                    if let Ok(parsed) = ValidatedUrl::parse(&text) {
+                        url = Some(parsed);
+                    } else if field.required {
+                        return Err("url field is not a valid http(s) URL".into());
+                    }
+                }
+                _ => {}
+            },
+            FieldKind::Image => {
+                let parsed = match value {
+                    ExtractedValue::Url(parsed) => Some(parsed),
+                    ExtractedValue::Text(text) => ValidatedUrl::parse(&text).ok(),
+                    _ => None,
+                };
+                if let Some(parsed) = parsed {
+                    // Only images on hosts allowed by the manifest are kept;
+                    // anything else is dropped rather than fetched.
+                    if parsed.host().is_some_and(|h| source.image_host_allowed(&h)) {
+                        image_url = Some(parsed);
+                    }
+                }
+            }
+            FieldKind::Price => match value {
+                ExtractedValue::Money(money) => {
+                    price = Some(money);
+                    price_kind = op.price_kind;
+                }
+                _ => {}
+            },
+            FieldKind::Installments => {
+                if let ExtractedValue::Installments(value) = value {
+                    installments = Some(value);
+                }
+            }
+            FieldKind::Condition => {
+                let raw_trimmed = truncate_chars(&raw, 60);
+                condition_raw = (!raw_trimmed.is_empty()).then_some(raw_trimmed);
+                condition = match value {
+                    ExtractedValue::Condition(c) => c,
+                    ExtractedValue::Text(text) => crate::transforms::parse_condition(&text),
+                    _ => Condition::Unknown,
+                };
+            }
+            FieldKind::Availability => {
+                let raw_trimmed = truncate_chars(&raw, 60);
+                availability_raw = (!raw_trimmed.is_empty()).then_some(raw_trimmed);
+                availability = match value {
+                    ExtractedValue::Availability(a) => a,
+                    ExtractedValue::Text(text) => crate::transforms::parse_availability(&text),
+                    _ => Availability::Unknown,
+                };
+            }
+            FieldKind::PublishedAt => {
+                published_at = match value {
+                    ExtractedValue::Date(date) => Some(date),
+                    ExtractedValue::Text(text) => OffsetDateTime::parse(text.trim(), &Rfc3339).ok(),
+                    _ => None,
+                };
+            }
+            FieldKind::City => set_text(&value, &mut city),
+            FieldKind::State => set_text(&value, &mut state),
+            FieldKind::Seller => set_text(&value, &mut seller),
+            FieldKind::Category => set_text(&value, &mut category),
+            FieldKind::Variant => set_text(&value, &mut variant_key),
+            FieldKind::Attribute(name) => {
+                if let ExtractedValue::Text(text) = value {
+                    if !text.trim().is_empty() {
+                        attributes.insert(name.clone(), text.trim().to_owned());
+                    }
+                }
+            }
+        }
+    }
+
+    let native_id = native_id.ok_or("listing has no native id")?;
+    let title = title.ok_or("listing has no title")?;
+
+    // URL: extracted, otherwise built from the manifest template.
+    if url.is_none() {
+        if let Some(template) = &op.item_url {
+            let encoded = utf8_percent_encode(native_id.trim(), NON_ALPHANUMERIC).to_string();
+            let candidate = template.replace("{native_id}", &encoded);
+            let joined = source
+                .base_url
+                .join(&candidate)
+                .map_err(|_| "item URL template cannot be resolved")?;
+            url = Some(joined);
+        }
+    }
+    let url = url.ok_or("listing has no URL")?;
+    if !url.host().is_some_and(|h| source.descriptor.host_allowed(&h)) {
+        return Err("listing URL host is outside the declared domains".into());
+    }
+    provenance.push(FieldProvenance {
+        field: "url".into(),
+        method: match op.transport {
+            Transport::Html => "css".into(),
+            Transport::Json => "json".into(),
+        },
+        extractor_version: op.extractor_version.clone(),
+        path: op.item_url.clone(),
+        raw: None,
+    });
+
+    let location = {
+        let loc = Location {
+            city,
+            state,
+            country: None,
+            postal_code: None,
+        };
+        (!loc.is_empty()).then_some(loc)
+    };
+    let draft = ListingDraft {
+        native_id,
+        title,
+        url,
+        price,
+        price_kind,
+        installments,
+        condition,
+        condition_raw,
+        availability,
+        availability_raw,
+        description,
+        image_url,
+        seller: seller.map(|name| Seller {
+            name: Some(name),
+            public_id: None,
+        }),
+        location,
+        category,
+        published_at,
+        attributes,
+        variant_key,
+        provenance,
+    };
+    draft.validated().map_err(|e| e.message)
+}
+
+fn set_text(value: &ExtractedValue, slot: &mut Option<String>) {
+    if let ExtractedValue::Text(text) = value {
+        let trimmed = text.trim();
+        if !trimmed.is_empty() {
+            *slot = Some(trimmed.to_owned());
+        }
+    }
+}
+
+/// Whether an absent/required value rejects the whole item. Price, condition
+/// and availability never reject a listing whose identity is valid.
+fn rejects_when_missing(kind: &FieldKind) -> bool {
+    matches!(
+        kind,
+        FieldKind::NativeId | FieldKind::Title | FieldKind::Url | FieldKind::Description
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use shopper_domain::search::{LocationFilter, SortOrder};
+    use shopper_domain::source::OperationName;
+
+    const HTML_MANIFEST: &str = r#"
+schema_version: 1
+id: loja-exemplo
+name: Loja Exemplo
+version: 0.1.0
+type: retail
+domains: ["example.invalid"]
+policy:
+  access_basis: public_html
+  enabled: true
+operations:
+  search:
+    transport: http_html
+    supports:
+      filters: [text, price_max, condition]
+      orders: [relevance, price_asc]
+      currencies: [BRL]
+      pagination: true
+      max_pages: 2
+    request:
+      path: /busca
+      query:
+        q: { from: query.text }
+        page: { from: cursor.page }
+    items: { css: ".offer" }
+    empty_marker: { css: ".no-results" }
+    item_url: "/item/{native_id}"
+    fields:
+      native_id: { css: "[data-id]", attr: "data-id", required: true }
+      title: { css: ".name", required: true }
+      url: { css: "a.details", attr: href, transform: absolute_url }
+      price:
+        css: ".price"
+        transform: [{ type: money, locale: pt-BR, currency: BRL }]
+      installments:
+        css: ".installments"
+        transform: { type: installments, locale: pt-BR, currency: BRL }
+      image: { css: "img.thumb", attr: src, transform: absolute_url }
+      condition: { css: ".condition", transform: condition }
+      description: { css: ".desc", transform: [trim, decode_html] }
+      city: { css: ".city" }
+      state: { css: ".state" }
+  get_listing:
+    transport: http_html
+    request:
+      path: "/item/{native_id}"
+    fields:
+      title: { css: "h1", required: true }
+      url: { css: "link[rel=canonical]", attr: href, transform: absolute_url }
+      price:
+        css: ".price"
+        transform: [{ type: money, locale: pt-BR, currency: BRL }]
+      condition: { css: ".condition", transform: condition }
+      description: { css: ".desc", transform: [trim, decode_html] }
+"#;
+
+    fn compiled() -> CompiledSource {
+        crate::load_manifest_str(HTML_MANIFEST).unwrap()
+    }
+
+    fn query(text: &str, page: u32) -> SourceQuery {
+        SourceQuery {
+            text: text.into(),
+            page,
+            min_price: None,
+            max_price: Some(Money::new(shopper_domain::Currency::parse("BRL").unwrap(), 25_000).unwrap()),
+            condition: Some(Condition::Used),
+            category: None,
+            location: Some(LocationFilter {
+                city: Some("Rio de Janeiro".into()),
+                ..Default::default()
+            }),
+            order: SortOrder::Relevance,
+            limit: 25,
+        }
+    }
+
+    const PAGE: &str = r#"
+    <html><body>
+      <div class="offer" data-id="snes-1">
+        <a class="details" href="/item/snes-1"><span class="name">SNES Original &amp; caixa</span></a>
+        <span class="price">R$ 1.099,90</span>
+        <span class="installments">10x de R$ 109,99</span>
+        <img class="thumb" src="/img/snes.jpg">
+        <span class="condition">Usado</span>
+        <p class="desc">  Console &amp; dois controles  </p>
+        <span class="city">Rio de Janeiro</span><span class="state">RJ</span>
+      </div>
+      <div class="offer" data-id="snes-sem-preco">
+        <a class="details" href="https://example.invalid/item/snes-sem-preco"><span class="name">SNES sem preço</span></a>
+        <span class="condition">Para peças</span>
+      </div>
+    </body></html>
+    "#;
+
+    #[test]
+    fn builds_requests_from_closed_bindings() {
+        let source = compiled();
+        let op = source.operation(OperationName::Search).unwrap();
+        let url = build_search_request(&source, op, &query("snes original", 2)).unwrap();
+        assert_eq!(
+            url.as_str(),
+            "https://example.invalid/busca?page=2&q=snes+original"
+        );
+        let detail = source.operation(OperationName::GetListing).unwrap();
+        let listing = build_listing_request(&source, detail, "snes 1/2").unwrap();
+        assert_eq!(listing.as_str(), "https://example.invalid/item/snes%201%2F2");
+        assert_eq!(
+            resolve_native_from_url(&source, &ValidatedUrl::parse("https://example.invalid/item/snes%201%2F2").unwrap())
+                .unwrap()
+                .native_id,
+            "snes 1/2"
+        );
+        assert!(resolve_native_from_url(&source, &ValidatedUrl::parse("https://other.invalid/item/1").unwrap()).is_none());
+    }
+
+    #[test]
+    fn extracts_items_with_money_installments_and_provenance() {
+        let source = compiled();
+        let op = source.operation(OperationName::Search).unwrap();
+        let request = build_search_request(&source, op, &query("snes", 1)).unwrap();
+        let page = extract_search_page(&source, op, &request, &query("snes", 1), PAGE).unwrap();
+        assert_eq!(page.listings.len(), 2);
+        assert_eq!(page.rejected, 0);
+        assert_eq!(page.next_page, Some(2));
+        assert_eq!(page.extractor_version, "loja-exemplo@0.1.0");
+
+        let first = &page.listings[0];
+        assert_eq!(first.native_id, "snes-1");
+        assert_eq!(first.title, "SNES Original & caixa");
+        assert_eq!(first.url.as_str(), "https://example.invalid/item/snes-1");
+        let price = first.price.as_ref().unwrap();
+        assert_eq!(price.minor_units(), 109_990);
+        assert_eq!(first.price_kind, PriceKind::Fixed);
+        let installments = first.installments.as_ref().unwrap();
+        assert_eq!(installments.count, 10);
+        assert_eq!(installments.amount.minor_units(), 10_999);
+        assert_eq!(first.condition, Condition::Used);
+        assert_eq!(first.description.as_deref(), Some("Console & dois controles"));
+        assert_eq!(first.image_url.as_ref().unwrap().as_str(), "https://example.invalid/img/snes.jpg");
+        let location = first.location.as_ref().unwrap();
+        assert_eq!(location.city.as_deref(), Some("Rio de Janeiro"));
+        assert_eq!(location.state.as_deref(), Some("RJ"));
+        assert!(first.provenance.iter().any(|p| p.field == "price" && p.method == "css"));
+
+        // The second listing has no price: it stays valid with price unknown.
+        let second = &page.listings[1];
+        assert!(second.price.is_none());
+        assert_eq!(second.price_kind, PriceKind::Unknown);
+        assert_eq!(second.condition, Condition::ForParts);
+    }
+
+    #[test]
+    fn missing_selector_without_empty_marker_is_drift() {
+        let source = compiled();
+        let op = source.operation(OperationName::Search).unwrap();
+        let request = build_search_request(&source, op, &query("snes", 1)).unwrap();
+        let err = extract_search_page(
+            &source,
+            op,
+            &request,
+            &query("snes", 1),
+            "<html><body><div class=\"layout-changed\">nada</div></body></html>",
+        )
+        .unwrap_err();
+        assert_eq!(err.code, ErrorCode::SelectorDrift);
+    }
+
+    #[test]
+    fn empty_marker_confirms_zero_results() {
+        let source = compiled();
+        let op = source.operation(OperationName::Search).unwrap();
+        let request = build_search_request(&source, op, &query("snes", 1)).unwrap();
+        let page = extract_search_page(
+            &source,
+            op,
+            &request,
+            &query("snes", 1),
+            "<html><body><p class=\"no-results\">Nenhum anúncio encontrado</p></body></html>",
+        )
+        .unwrap();
+        assert!(page.valid_empty);
+        assert!(page.listings.is_empty());
+        assert_eq!(page.next_page, None);
+    }
+
+    #[test]
+    fn items_without_identity_are_rejected_and_not_counted() {
+        let source = compiled();
+        let op = source.operation(OperationName::Search).unwrap();
+        let request = build_search_request(&source, op, &query("snes", 1)).unwrap();
+        // One item has no data-id, the other is fine.
+        let body = r#"
+          <div class="offer"><span class="name">Sem id</span></div>
+          <div class="offer" data-id="ok"><span class="name">Com id</span></div>
+        "#;
+        let page = extract_search_page(&source, op, &request, &query("snes", 1), body).unwrap();
+        assert_eq!(page.listings.len(), 1);
+        assert_eq!(page.rejected, 1);
+        assert_eq!(page.listings[0].native_id, "ok");
+
+        // Only invalid items -> typed invalid_listing error, never empty success.
+        let body = r#"<div class="offer"><span class="name">Sem id</span></div>"#;
+        let err = extract_search_page(&source, op, &request, &query("snes", 1), body).unwrap_err();
+        assert_eq!(err.code, ErrorCode::InvalidListing);
+    }
+
+    #[test]
+    fn unsafe_listing_urls_are_rejected() {
+        let source = compiled();
+        let op = source.operation(OperationName::Search).unwrap();
+        let request = build_search_request(&source, op, &query("snes", 1)).unwrap();
+        let body = r#"
+          <div class="offer" data-id="evil">
+            <a class="details" href="https://evil.invalid/item/1"><span class="name">Fora do domínio</span></a>
+          </div>
+        "#;
+        let err = extract_search_page(&source, op, &request, &query("snes", 1), body).unwrap_err();
+        assert_eq!(err.code, ErrorCode::InvalidListing);
+    }
+
+    #[test]
+    fn extracts_a_detail_page() {
+        let source = compiled();
+        let op = source.operation(OperationName::GetListing).unwrap();
+        let request = build_listing_request(&source, op, "snes-1").unwrap();
+        let body = r#"
+        <html><head><link rel="canonical" href="/item/snes-1"></head><body>
+          <h1>SNES Original</h1>
+          <span class="price">R$ 1.099,90</span>
+          <span class="condition">Usado</span>
+          <p class="desc">Descrição &amp; detalhes</p>
+        </body></html>"#;
+        let draft = extract_listing(&source, op, &request, "snes-1", body).unwrap();
+        assert_eq!(draft.native_id, "snes-1");
+        assert_eq!(draft.title, "SNES Original");
+        assert_eq!(draft.price.as_ref().unwrap().minor_units(), 109_990);
+        assert_eq!(draft.description.as_deref(), Some("Descrição & detalhes"));
+    }
+
+    #[test]
+    fn json_pages_and_details_extract_and_detect_empty_evidence() {
+        let manifest = r#"
+schema_version: 1
+id: classificados-exemplo
+name: Classificados Exemplo
+version: 1.0.0
+type: classifieds
+domains: ["example.invalid"]
+policy:
+  access_basis: public_html
+  enabled: true
+operations:
+  search:
+    transport: http_json
+    request:
+      path: /api/search
+      query:
+        q: { from: query.text }
+        page: { from: query.page }
+    items: { json: "data.results" }
+    fields:
+      native_id: { json: "id", required: true }
+      title: { json: "title", required: true }
+      url: { json: "permalink", transform: absolute_url }
+      price: { json: "price", transform: { type: money, locale: pt-BR, currency: BRL } }
+      condition: { json: "condition", transform: condition }
+      city: { json: "location.city" }
+  get_listing:
+    transport: http_json
+    request:
+      path: "/api/items/{native_id}"
+    fields:
+      title: { json: "title", required: true }
+      url: { json: "permalink", transform: absolute_url }
+      price: { json: "price", transform: { type: money, locale: pt-BR, currency: BRL } }
+      seller: { json: "seller.name" }
+"#;
+        let source = crate::load_manifest_str(manifest).unwrap();
+        let op = source.operation(OperationName::Search).unwrap();
+        let request = build_search_request(&source, op, &query("snes", 1)).unwrap();
+        let page = extract_search_page(
+            &source,
+            op,
+            &request,
+            &query("snes", 1),
+            r#"{"data":{"results":[{"id":"42","title":"Console","permalink":"/p/42","price":"R$ 900,00","condition":"Usado","location":{"city":"Niterói"}}]}}"#,
+        )
+        .unwrap();
+        assert_eq!(page.listings.len(), 1);
+        assert_eq!(page.listings[0].price.as_ref().unwrap().minor_units(), 90_000);
+        assert_eq!(page.listings[0].location.as_ref().unwrap().city.as_deref(), Some("Niterói"));
+
+        // Empty array at declared path is explicit JSON evidence.
+        let empty = extract_search_page(&source, op, &request, &query("snes", 1), r#"{"data":{"results":[]}}"#).unwrap();
+        assert!(empty.valid_empty);
+        // Missing path is drift.
+        let drift = extract_search_page(&source, op, &request, &query("snes", 1), r#"{"other":[]}"#).unwrap_err();
+        assert_eq!(drift.code, ErrorCode::SelectorDrift);
+        // Invalid payload is typed.
+        let bad = extract_search_page(&source, op, &request, &query("snes", 1), "not json").unwrap_err();
+        assert_eq!(bad.code, ErrorCode::InvalidPayload);
+
+        let detail = source.operation(OperationName::GetListing).unwrap();
+        let req = build_listing_request(&source, detail, "42").unwrap();
+        let draft = extract_listing(
+            &source,
+            detail,
+            &req,
+            "42",
+            r#"{"title":"Console","permalink":"/p/42","price":"R$ 900,00","seller":{"name":"Ana"}}"#,
+        )
+        .unwrap();
+        assert_eq!(draft.native_id, "42");
+        assert_eq!(draft.seller.unwrap().name.as_deref(), Some("Ana"));
+    }
+}

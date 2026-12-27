@@ -17,6 +17,7 @@ url.workspace = true
 regex = "1"
 unicode-normalization.workspace = true
 html-escape = "0.3"
+percent-encoding = "2"
 time.workspace = true
 
 [dev-dependencies]

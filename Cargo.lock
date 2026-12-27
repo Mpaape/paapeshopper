@@ -714,6 +714,7 @@ name = "shopper-extract"
 version = "0.1.0"
 dependencies = [
  "html-escape",
+ "percent-encoding",
  "regex",
  "scraper",
  "serde",

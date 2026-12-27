@@ -12,4 +12,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
   PaapeShopper, the deterministic marketplace aggregator of paapeOS.
 - Domain model: exact money and installments, listings, offers, conditions,
   availability and price kinds, the source capability contract, validated
-  URLs, search requests, filters and the error typology of the PRD.
+  URLs, search requests, filters, deterministic ordering, watch rules with
+  hysteresis and fingerprints, accounts and the error typology of the PRD.
+- Declarative source manifests: closed-schema validation, whitelisted
+  transforms, HTML (CSS) and JSON extraction, typed errors, selector-drift
+  and explicit empty-page evidence.
