@@ -83,6 +83,37 @@ fn money_helper_is_positive() {
 }
 
 #[tokio::test]
+async fn listing_image_url_is_persisted_and_returned_on_the_card() {
+    let (_dir, store) = open().await;
+    let mut with_image = draft("snes-com-imagem", Some(109_990));
+    with_image.image_url =
+        Some(ValidatedUrl::parse("https://images.example.invalid/snes.jpg").unwrap());
+    let recorded = store
+        .record_listing(
+            &source(),
+            "public",
+            &with_image,
+            now(),
+            "loja-exemplo@0.1.0",
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        recorded.card.image_url.as_ref().map(ValidatedUrl::as_str),
+        Some("https://images.example.invalid/snes.jpg")
+    );
+    let fetched = store
+        .get_listing_detail(&recorded.listing_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        fetched.card.image_url.as_ref().map(ValidatedUrl::as_str),
+        Some("https://images.example.invalid/snes.jpg")
+    );
+}
+
+#[tokio::test]
 async fn record_listing_dedups_by_source_native_scope_and_keeps_price_history() {
     let (_dir, store) = open().await;
     let first = store
