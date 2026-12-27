@@ -12,7 +12,7 @@ const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'_')
     .remove(b'~');
-use scraper::{ElementRef, Html, Selector};
+use scraper::{ElementRef, Html};
 use serde_json::Value as Json;
 use shopper_domain::normalize::sanitize_text;
 use shopper_domain::source::{ResolvedNativeKey, SourcePage, SourceQuery};
