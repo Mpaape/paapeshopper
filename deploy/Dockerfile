@@ -13,7 +13,7 @@ FROM debian:bookworm-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 --home-directory /data --shell /usr/sbin/nologin paapeshopper \
+    && useradd --system --uid 10001 --home-dir /data --shell /usr/sbin/nologin paapeshopper \
     && mkdir -p /data /app \
     && chown -R paapeshopper:paapeshopper /data
 COPY --from=build /src/target/release/paapeshopperd /usr/local/bin/paapeshopperd

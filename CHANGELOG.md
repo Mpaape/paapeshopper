@@ -70,3 +70,9 @@ All notable changes to PaapeShopper are recorded here. The format follows
   personal action button (pause/resume monitor) on the paapeOS monitors
   table. Verified against the real paapeOS 0.18.1 binary with
   `paapeos app validate .` and `paapeos app check ... --expect-buttons`.
+
+### Fixed
+
+- The container runtime image uses `useradd --home-dir` (GNU passwd) instead
+  of the invalid `--home-directory` flag; the multi-stage linux/amd64 build
+  and the resulting image were verified with Docker.
