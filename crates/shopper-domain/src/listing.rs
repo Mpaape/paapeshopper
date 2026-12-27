@@ -88,6 +88,18 @@ impl Availability {
         }
     }
 
+    pub fn parse_canonical(value: &str) -> Option<Self> {
+        match value {
+            "available" => Some(Self::Available),
+            "out_of_stock" => Some(Self::OutOfStock),
+            "removed" => Some(Self::Removed),
+            "sold" => Some(Self::Sold),
+            "expired" => Some(Self::Expired),
+            "unknown" => Some(Self::Unknown),
+            _ => None,
+        }
+    }
+
     pub fn from_raw_label(raw: &str) -> Self {
         let key = crate::normalize::matching_key(raw);
         match key.as_str() {

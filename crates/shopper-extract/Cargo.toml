@@ -1,0 +1,23 @@
+[package]
+name = "shopper-extract"
+description = "Declarative source manifest DSL, validation, transforms and HTML/JSON extraction"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+shopper-domain = { path = "../shopper-domain" }
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng = "0.10"
+scraper = "0.29"
+url.workspace = true
+regex = "1"
+unicode-normalization.workspace = true
+html-escape = "0.3"
+time.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
