@@ -101,6 +101,7 @@ pub struct TokenRecord {
     pub id: TokenId,
     pub person_id: PersonId,
     pub label: String,
+    #[serde(skip_serializing)]
     pub token_hash: String,
     pub scopes: Vec<Scope>,
     pub created_at: OffsetDateTime,

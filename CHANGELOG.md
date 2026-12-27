@@ -21,3 +21,7 @@ All notable changes to PaapeShopper are recorded here. The format follows
   deadlines, guarded HTTP transport (address allow checks, DNS filtering,
   manual hop validation, size and time limits) and synthetic fixture
   origins `loja-exemplo` and `classificados-exemplo`.
+- Store: SQLite WAL schema and migrations for sources, health, listings,
+  observations, offers, search runs and results, history, saved searches,
+  favorites, collections, watches, occurrences, outbox, accounts, tokens,
+  idempotency and audit; online backup and restore.

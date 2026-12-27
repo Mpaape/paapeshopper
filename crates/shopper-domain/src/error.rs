@@ -168,6 +168,8 @@ pub enum DomainError {
     Forbidden,
     #[error("conflict: {0}")]
     Conflict(String),
+    #[error("storage error: {0}")]
+    Storage(String),
 }
 
 impl DomainError {
@@ -191,6 +193,7 @@ impl DomainError {
             Self::NotFound => ErrorCode::NotFound,
             Self::Forbidden => ErrorCode::Forbidden,
             Self::Conflict(_) => ErrorCode::Conflict,
+            Self::Storage(_) => ErrorCode::InternalError,
         }
     }
 }
