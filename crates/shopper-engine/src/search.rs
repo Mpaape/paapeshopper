@@ -415,6 +415,18 @@ impl Engine {
         Ok(saved)
     }
 
+    pub async fn get_saved_search(
+        &self,
+        principal: &Principal,
+        id: &SavedSearchId,
+    ) -> Result<SavedSearch, EngineError> {
+        self.repo
+            .get_saved_search(&principal.person_id, id)
+            .await
+            .map_err(EngineError::from)?
+            .ok_or_else(|| EngineError::coded(ErrorCode::NotFound, "saved search not found"))
+    }
+
     pub async fn delete_saved_search(
         &self,
         principal: &Principal,

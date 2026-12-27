@@ -31,3 +31,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
   prices and stale-on-failure refresh; favorites and collections; watches
   with leases, idempotent occurrences, baseline rules and outbox delivery;
   scoped tokens, idempotent writes, accounts and personal export.
+- REST API under `/api/v1`: health live/ready, catalog with coverage,
+  sources and admin actions, accounts, searches with cursor results and SSE
+  progress, listing resolve/detail/refresh/prices, favorites, collections,
+  history, saved searches, watches, alerts, export and audit, with bearer
+  scopes, idempotency keys and a uniform error envelope.

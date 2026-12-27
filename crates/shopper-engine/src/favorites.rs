@@ -92,6 +92,18 @@ impl Engine {
             .map_err(EngineError::from)
     }
 
+    pub async fn get_collection(
+        &self,
+        principal: &Principal,
+        id: &CollectionId,
+    ) -> Result<Collection, EngineError> {
+        self.repo
+            .get_collection(&principal.person_id, id)
+            .await
+            .map_err(EngineError::from)?
+            .ok_or_else(|| EngineError::coded(ErrorCode::NotFound, "collection not found"))
+    }
+
     pub async fn list_collections(&self, principal: &Principal) -> Result<Vec<Collection>, EngineError> {
         self.repo
             .list_collections(&principal.person_id)
