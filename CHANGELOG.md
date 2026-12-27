@@ -36,3 +36,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
   progress, listing resolve/detail/refresh/prices, favorites, collections,
   history, saved searches, watches, alerts, export and audit, with bearer
   scopes, idempotency keys and a uniform error envelope.
+- MCP server at `POST /mcp` over Streamable HTTP with JSON-RPC handshake,
+  `tools/list`, `tools/call`, batches and notifications; 14 scoped tools
+  (8 read, 6 write) with truthful annotations, `structuredContent`,
+  idempotency keys, result limits and untrusted-content warnings; no
+  purchase, contact, browser or free-fetch tool exists.
