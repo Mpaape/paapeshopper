@@ -3,6 +3,8 @@
 //! This crate has no I/O, no clock of its own and no database. Time is always
 //! passed in by the caller; identifiers are generated at the edges.
 
+pub mod accounts;
+pub mod auth;
 pub mod error;
 pub mod filters;
 pub mod ids;
@@ -10,9 +12,11 @@ pub mod listing;
 pub mod money;
 pub mod normalize;
 pub mod ordering;
+pub mod ports;
 pub mod search;
 pub mod source;
 pub mod validated_url;
+pub mod watch;
 
 pub use error::{DomainError, ErrorCode, SourceError};
 pub use ids::*;
