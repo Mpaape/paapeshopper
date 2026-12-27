@@ -1,0 +1,143 @@
+# PaapeShopper as an app of paapeOS on a k3s homelab (same pattern as the
+# other personal apps: own namespace, Longhorn PVC for the store, no Ingress
+# by default — only paapeOS talks to it inside the cluster).
+#
+# Replace before applying:
+#   - image: ghcr.io/mpaape/paapeshopper:<version> (import privately on the
+#     storage nodes or pull from the registry, see README.md);
+#   - SHOPPER_WEB_BASE_URL: browser-facing address of the dedicated web UI
+#     (only meaningful together with deploy/k8s/ingress.example.yaml or your
+#     own proxy; without it set it to http://127.0.0.1:8787 and use
+#     `kubectl port-forward svc/paapeshopper 8787:8787` when browsing).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: paapeshopper
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: paapeshopper-data
+  namespace: paapeshopper
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paapeshopper
+  namespace: paapeshopper
+  labels:
+    app.kubernetes.io/name: paapeshopper
+spec:
+  # One program writes the SQLite store: the old pod stops before the new
+  # one starts.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: paapeshopper
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: paapeshopper
+    spec:
+      automountServiceAccountToken: false
+      # Longhorn volumes live on specific nodes in a small cluster. Add your
+      # storage nodes here if your scheduler needs the hint.
+      # affinity:
+      #   nodeAffinity:
+      #     requiredDuringSchedulingIgnoredDuringExecution:
+      #       nodeSelectorTerms:
+      #         - matchExpressions:
+      #             - key: kubernetes.io/hostname
+      #               operator: In
+      #               values: [storage-node-1, storage-node-2]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: paapeshopper
+          image: ghcr.io/mpaape/paapeshopper:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: ["serve", "--bind", "0.0.0.0:8787", "--sources", "/app/sources", "--web-base-url", "https://shopper.example.org"]
+          ports:
+            - name: http
+              containerPort: 8787
+          env:
+            - name: SHOPPER_DB
+              value: /data/shopper.db
+            # The secret is created by the operator from the value paapeOS
+            # prints once at `paapeos app install`; the file is read on every
+            # call, so creating the Secret later does not need a restart.
+            - name: PAAPEOS_APP_SECRET_FILE
+              value: /run/secrets/paapeshopper/app_secret
+            - name: SHOPPER_WORKER_INTERVAL_MS
+              value: "5000"
+            # Optional operator bootstrap token; prefer personal tokens in
+            # the store created with `paapeshopperd token create`.
+            # - name: SHOPPER_ADMIN_TOKEN
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: paapeshopper-secret
+            #       key: admin_token
+            - name: RUST_LOG
+              value: info
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health/live
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health/live
+              port: http
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: secret
+              mountPath: /run/secrets/paapeshopper
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: paapeshopper-data
+        - name: secret
+          secret:
+            secretName: paapeshopper-secret
+            defaultMode: 0440
+            optional: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: paapeshopper
+  namespace: paapeshopper
+spec:
+  selector:
+    app.kubernetes.io/name: paapeshopper
+  ports:
+    - name: http
+      port: 8787
+      targetPort: http

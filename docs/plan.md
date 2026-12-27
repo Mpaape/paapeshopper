@@ -58,9 +58,20 @@ is deliberately deferred, with honest evidence.
       (`paapeshopper 0.1.0 is a valid manifest ... 4 widgets, 4 actions,
       1 events`); the validator notes that section `shopping` must exist in
       the installation
-- [ ] Live `paapeos app check` against a running daemon installed in a
-      paapeOS instance — not run here; it needs an installation with a
-      declared `shopping` section and the install secret
+- [x] `paapeos app check` with the real paapeOS 0.18.1 binary against a
+      locally running daemon (fixture data, person with favorite and watch):
+      manifest, entry, health, secret refusals, four screens, the personal
+      action button on the monitors table, events and search all passed
+      (exit 0)
+- [x] k3s deployment artifacts following the homelab pattern of the other
+      paapeOS apps: `deploy/k8s/paapeshopper.yaml` (namespace, Longhorn PVC,
+      Deployment, ClusterIP Service, secret file), optional Ingress example,
+      `deploy/paapeos/config.additions.toml` (section `shopping` +
+      `allowed_hosts`) and `deploy/k8s/README.md` with the restore/update
+      steps
+- [ ] Installation in a live paapeOS instance — operator step on the real
+      cluster (`paapeos app install` prints the app secret once); not done
+      from this workspace
 
 ## Phase 4 — monitoring and MCP
 
@@ -68,6 +79,8 @@ is deliberately deferred, with honest evidence.
 - [x] MCP tools for reading and for favorites/watches
 - [x] Export, deletion endpoints, online backup, Dockerfile and compose
 - [x] Web session login, alert inbox, mark read
+- [x] k3s deployment files for the homelab pattern (no Ingress by default,
+      Longhorn PVC, secret file, optional Ingress for the web UI)
 - [ ] Real Hermes / ChatGPT client validation — needs external clients;
       compatibility is tested against the MCP wire contract only
 - [ ] Prometheus/OpenMetrics exporter — not shipped; structured logs and

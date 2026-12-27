@@ -63,3 +63,10 @@ All notable changes to PaapeShopper are recorded here. The format follows
   DSL, operations/runbook, test plan with acceptance trace, implementation
   status), CI workflow (fmt, clippy, tests, docs, release build) and
   container files (Dockerfile, compose example).
+- k3s deployment matching the homelab pattern of the other paapeOS apps
+  (`deploy/k8s/paapeshopper.yaml`, optional `ingress.example.yaml`,
+  `deploy/paapeos/config.additions.toml` with the `shopping` section and
+  `allowed_hosts` entry, and an install/update/backup README), plus a
+  personal action button (pause/resume monitor) on the paapeOS monitors
+  table. Verified against the real paapeOS 0.18.1 binary with
+  `paapeos app validate .` and `paapeos app check ... --expect-buttons`.

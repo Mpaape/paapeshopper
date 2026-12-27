@@ -1,0 +1,26 @@
+# Additions to the paapeOS server configuration (<config>/config.toml) to
+# install PaapeShopper as an HTTP app. Do not replace the whole file; merge
+# these blocks into the existing configuration (an installation that already
+# has [[sections]] and [app_platform] keeps them).
+
+# A declared section for the app. The id must match `app.section` in
+# paapeos-app.toml. `audience = "member"` lets every signed-in person of the
+# installation open it; use "viewer"/"operator" to narrow it. `shows` is not
+# used: PaapeShopper is not a personal-module capability of paapeOS, its data
+# lives in its own service.
+[[sections]]
+id = "shopping"
+icon = "search"
+order = 45
+audience = "member"
+names = { en = "Shopping", es = "Compras", pt = "Compras" }
+
+# paapeOS only contacts app hosts listed here (host or host:port). The
+# service address is the in-cluster DNS name of deploy/k8s/paapeshopper.yaml;
+# add it to the existing allowed_hosts list (do not duplicate the table).
+[app_platform]
+enabled = true
+allowed_hosts = [
+  # ... existing entries (e.g. the other personal apps) ...
+  "paapeshopper.paapeshopper.svc.cluster.local:8787",
+]

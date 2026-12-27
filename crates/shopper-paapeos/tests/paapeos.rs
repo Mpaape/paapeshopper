@@ -317,6 +317,10 @@ async fn screens_show_no_personal_data_without_a_person_and_real_data_with_one()
     let row = blocks[1]["rows"][0].as_array().unwrap();
     assert_eq!(row[2]["label"], "ativo");
     assert!(monitors.to_string().contains("preço abaixo de"));
+    // The row offers the declared personal action as a button of the app's own action.
+    assert_eq!(row[4]["type"], "command", "row: {row:?}");
+    assert_eq!(row[4]["command"]["action"], "call");
+    assert_eq!(row[4]["command"]["id"], "app.paapeshopper.watch_pause");
 
     let (_, explore) = call(
         &h.router,

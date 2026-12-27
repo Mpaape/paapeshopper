@@ -1,0 +1,33 @@
+# Optional Ingress for the dedicated PaapeShopper web interface (and, if you
+# want agents outside the cluster to reach it, /mcp). Without this Ingress the
+# service is only reachable inside the cluster, which is enough for the
+# paapeOS app protocol.
+#
+# Replace shopper.example.org with the host of your installation (the same
+# value used in SHOPPER_WEB_BASE_URL) and keep the TLS block consistent with
+# how TLS is issued in your cluster (cert-manager, Traefik, ...).
+#
+# Everything here is protected by authentication: the web UI requires a
+# personal token login (HttpOnly cookie) and /api /mcp require bearer tokens.
+# Publish it only on the private LAN/VPN.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: paapeshopper
+  namespace: paapeshopper
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: shopper.example.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: paapeshopper
+                port:
+                  name: http
+  # tls:
+  #   - hosts: [shopper.example.org]
+  #     secretName: paapeshopper-tls

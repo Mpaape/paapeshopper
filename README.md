@@ -92,6 +92,25 @@ fixtures and only loaded with `--fixtures`. No real marketplace is contacted
 by default: every real origin in `catalog/` starts as `candidate` until its
 access basis is reviewed and its adapter has certified evidence.
 
+## Deploy on k3s beside paapeOS
+
+The homelab target is k3s (`makai`), where paapeOS and each personal app run
+in their own namespace with a Longhorn PVC and no public Ingress; only
+paapeOS talks to the app inside the cluster. Files:
+
+- `deploy/k8s/paapeshopper.yaml` — Namespace, Longhorn PVC for `/data`,
+  Deployment (non-root, read-only root, secret file), ClusterIP Service
+  `paapeshopper:8787`.
+- `deploy/paapeos/config.additions.toml` — `[[sections]] id = "shopping"`
+  and the service host in `[app_platform] allowed_hosts` for the paapeOS
+  configuration.
+- `deploy/k8s/ingress.example.yaml` — optional Traefik Ingress for the web
+  UI/MCP (placeholder host; use your installation's host and TLS).
+- `deploy/k8s/README.md` — build/import the image, `paapeos app install
+  --endpoint http://paapeshopper.paapeshopper.svc.cluster.local:8787 ...`,
+  store the printed secret in `paapeshopper-secret` (`app_secret`), create
+  personal tokens, update, backup/restore.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md) and [ADRs](docs/adr/)

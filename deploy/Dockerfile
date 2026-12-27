@@ -1,12 +1,14 @@
 # Build stage: compile the single binary from the locked workspace.
+# Used for the k3s deployment in deploy/k8s/ (build with --platform linux/amd64).
 FROM rust:1.100-bookworm AS build
 WORKDIR /src
 COPY . .
 RUN cargo build --release --locked -p shopperd
 
-# Runtime stage: small Debian with CA certificates, non-root user, no shell
-# tooling in the app path. Chromium is NOT part of this image: browser
-# collection workers are deferred (see docs/plan.md).
+# Runtime stage: small Debian with CA certificates and a non-root user. Only
+# the binary and the reviewed manifests directory are shipped: the catalog is
+# embedded in the binary, fixtures are test data and never copied here, and
+# Chromium browser workers are deferred (docs/plan.md).
 FROM debian:bookworm-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
@@ -15,9 +17,7 @@ RUN apt-get update \
     && mkdir -p /data /app \
     && chown -R paapeshopper:paapeshopper /data
 COPY --from=build /src/target/release/paapeshopperd /usr/local/bin/paapeshopperd
-COPY --from=build /src/fixtures /app/fixtures
 COPY --from=build /src/sources /app/sources
-COPY --from=build /src/catalog /app/catalog
 USER paapeshopper
 WORKDIR /app
 ENV SHOPPER_DB=/data/shopper.db

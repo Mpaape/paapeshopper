@@ -9,7 +9,7 @@ use std::sync::Arc;
 use axum::Router;
 use paapeos_app_sdk::ui::{Block, Card, CardStyle, Cell, Column, Fact, Health, Status, Tone};
 use paapeos_app_sdk::{
-    ActionAnswer, ActionRequest, App, AppError, AppEvent, Caller, EventsAnswer, Manifest,
+    button, ActionAnswer, ActionRequest, App, AppError, AppEvent, Caller, EventsAnswer, Manifest,
     ScreenAnswer, SearchAnswer, Secret,
 };
 use shopper_domain::auth::{Principal, Scope};
@@ -244,7 +244,7 @@ impl PaapeosApp {
         ScreenAnswer::new(blocks)
     }
 
-    async fn monitors(&self, principal: &Principal) -> ScreenAnswer {
+    async fn monitors(&self, principal: &Principal) -> Result<ScreenAnswer, AppError> {
         let watches = self
             .engine
             .list_watches(principal)
@@ -278,34 +278,41 @@ impl PaapeosApp {
                 code: None,
             });
         } else {
-            let rows = watches
-                .iter()
-                .map(|watch| {
-                    vec![
-                        Cell::Text {
-                            text: rule_text(watch),
+            let mut rows = Vec::with_capacity(watches.len());
+            for watch in &watches {
+                let action = if watch.state == WatchState::Active {
+                    "watch_pause"
+                } else {
+                    "watch_resume"
+                };
+                let action_cell =
+                    button(&self.manifest, action, [("watch_id", watch.id.to_string())])
+                        .map_err(|error| AppError::Failed(error.to_string()))?;
+                rows.push(vec![
+                    Cell::Text {
+                        text: rule_text(watch),
+                    },
+                    Cell::Text {
+                        text: target_text(watch),
+                    },
+                    Cell::Status {
+                        health: if watch.state == WatchState::Active {
+                            Health::Up
+                        } else {
+                            Health::Unknown
                         },
-                        Cell::Text {
-                            text: target_text(watch),
+                        label: if watch.state == WatchState::Active {
+                            "ativo".to_owned()
+                        } else {
+                            "pausado".to_owned()
                         },
-                        Cell::Status {
-                            health: if watch.state == WatchState::Active {
-                                Health::Up
-                            } else {
-                                Health::Unknown
-                            },
-                            label: if watch.state == WatchState::Active {
-                                "ativo".to_owned()
-                            } else {
-                                "pausado".to_owned()
-                            },
-                        },
-                        Cell::Text {
-                            text: format!("próxima: {}", short_time(Some(watch.next_run_at))),
-                        },
-                    ]
-                })
-                .collect();
+                    },
+                    Cell::Text {
+                        text: format!("próxima: {}", short_time(Some(watch.next_run_at))),
+                    },
+                    action_cell,
+                ]);
+            }
             blocks.push(Block::Table {
                 title: "Monitores".to_owned(),
                 note: Some("Alertas disparam só em transições reais; a mesma ocorrência nunca é entregue duas vezes.".to_owned()),
@@ -314,11 +321,12 @@ impl PaapeosApp {
                     Column { label: "Alvo".to_owned(), numeric: false },
                     Column { label: "Estado".to_owned(), numeric: false },
                     Column { label: "Próxima verificação".to_owned(), numeric: false },
+                    Column { label: "Ações".to_owned(), numeric: false },
                 ],
                 rows,
             });
         }
-        ScreenAnswer::new(blocks)
+        Ok(ScreenAnswer::new(blocks))
     }
 
     async fn sources(&self) -> ScreenAnswer {
@@ -417,7 +425,7 @@ impl App for PaapeosApp {
                 None => Ok(Self::no_person("Favoritos")),
             },
             "monitors" => match Self::principal(caller) {
-                Some(principal) => Ok(self.monitors(&principal).await),
+                Some(principal) => self.monitors(&principal).await,
                 None => Ok(Self::no_person("Monitores")),
             },
             "sources" => Ok(self.sources().await),

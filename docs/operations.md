@@ -20,6 +20,37 @@ SHOPPER_ADMIN_TOKEN=$(...) $BIN --db data/shopper.db serve \
 database keeps only its SHA-256 hash and `token list` never shows it.
 `/api/v1/health/live` is public; `/api/v1/health/ready` checks the store.
 
+## Deploy on k3s beside paapeOS
+
+The target homelab runs paapeOS in k3s and each personal app in its own
+namespace with a Longhorn PVC and no public Ingress; only paapeOS reaches the
+app inside the cluster through its Service DNS name. `deploy/` follows that
+pattern:
+
+- `deploy/k8s/paapeshopper.yaml` — namespace `paapeshopper`, PVC
+  `paapeshopper-data` (Longhorn, 1 GiB), Deployment (non-root uid 10001,
+  read-only root, `/data`, secret file `/run/secrets/paapeshopper/app_secret`)
+  and Service `paapeshopper:8787`.
+- `deploy/paapeos/config.additions.toml` — the `[[sections]]` entry
+  `shopping` and the service host in `[app_platform] allowed_hosts` that
+  paapeOS needs before installing the app.
+- `deploy/k8s/ingress.example.yaml` — optional Traefik Ingress for the
+  dedicated web UI and `/mcp`; without it use `kubectl port-forward`.
+- [deploy/k8s/README.md](../deploy/k8s/README.md) — full install, update,
+  secret, tokens, MCP and backup steps.
+
+Key points: paapeOS must have apps enabled (`[app_platform] enabled = true`),
+the section `shopping` declared, and `paapeshopper.paapeshopper.svc.cluster.local:8787`
+in `allowed_hosts`. Install with
+`paapeos app install --endpoint http://paapeshopper.paapeshopper.svc.cluster.local:8787 --grant-notify --grant-action favorite_add --grant-action favorite_remove --grant-action watch_pause --grant-action watch_resume`
+and store the secret printed once in the `paapeshopper-secret` Secret (key
+`app_secret`). The daemon exposes the manifest and `/paapeos/v1/health`
+without the secret and refuses every other protocol route with 401 until the
+secret file exists, so the order above works without a restart. Personal
+tokens (web UI, MCP agents) are created inside the pod with
+`kubectl -n paapeshopper exec deploy/paapeshopper -- paapeshopperd --db /data/shopper.db token create ...`
+and `--person` should match the person key paapeOS sends for that human.
+
 ## Configuration
 
 | Setting | Flag | Environment | Default |
