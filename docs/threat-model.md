@@ -1,0 +1,32 @@
+# Threat model (P0)
+
+Assets: the person's tokens, source-account secrets and cookies, favorites,
+collections, saved searches, watch rules, alerts, history, vault keys and the
+integrity of the installation.
+
+Actors: an unauthenticated network client, an authenticated person of the
+same installation, a holder of a scoped API/MCP token, a malicious listing
+author, a malicious or compromised extension, and a passive observer of logs
+and backups.
+
+| Threat | Mitigation in this codebase | Test |
+|---|---|---|
+| SSRF, DNS rebinding, host spoofing, redirect to a forbidden host | Collection HTTP uses a guarded transport: per-operation host allowlist from the manifest, URL scheme `http`/`https` only, every DNS answer and every redirect hop checked against loopback, private, link-local, multicast, reserved, documentation and cloud-metadata ranges; redirect count, timeout and body-size limits | `shopper-sources` transport tests, `AC-17` |
+| Private data sent to a public collector | Public collection runs without authorization headers; source account secrets are only used through the account vault on operations that declare authentication | `AC-18` scope tests |
+| XSS from listing titles, descriptions or attributes | Listing content is treated as text: escaped by the template engine (maud escapes by default), never rendered as raw HTML, Markdown or attributes; links restricted to http/https URLs from authorized domains; CSP header on the web UI | `AC-16` web test |
+| Prompt injection from listing content into an agent | Listing text is data in MCP results with a fixed warning; no tool reads instructions from content; there is no purchase, contact, fetch-any-URL, browser or cookie tool | `AC-26` MCP test |
+| IDOR between people | Ownership is checked in the engine for every id, cursor, favorite, collection, watch, alert, search and export | `AC-09` engine/API tests |
+| Cursor forgery or replay across people | Cursors are HMAC-signed, bound to person, run and expiry | cursor tests |
+| CSRF on browser writes | Session cookie is `HttpOnly` and `SameSite=Strict`; every state-changing form carries a CSRF token bound to the session; JSON API uses bearer tokens, never cookies | web CSRF test |
+| Token or secret leakage in logs, errors and URLs | Tokens stored as SHA-256 hashes; secrets never serialized; error responses use stable codes without upstream bodies or query strings containing secrets; redaction in logs | auth tests |
+| Idempotency replay confusion | Keys are stored per person, operation and request hash; identical replay returns the original response; different body is `409` | `AC-19` |
+| Rate-limit bypass or CAPTCHA solving | Persistent states stop the operation; no proxy rotation, no solver, no stealth profile; retry only for transient errors with `Retry-After` and bounded attempts | `AC-07`, `AC-08` |
+| Malicious or incompatible source extension | Closed-schema manifests, no scripts/eval/shell/free URLs, validated transforms, signed catalog index (Ed25519), SHA-256 artifact check, staging without execution, permission diff approval, rollback only to non-revoked versions | catalog/update tests |
+| Watch storm or duplicate alerts | Per-watch lease, bounded batch per scheduler tick, occurrence fingerprint unique index, baseline on first successful query run, price transitions with rearm | `AC-12`, `AC-13`, `AC-21` |
+| Unbounded resource use | Response size, DOM/JSON limits, regex length limit, selector count limit, HTTP concurrency caps, search deadline, bounded outbox batch | limit tests |
+| Backup or restore corruption | Online `VACUUM INTO` backup, restore test, migrations transactional | restore test |
+
+Residual risks and explicit non-goals for P0: interactive browser login,
+OAuth flows, a public MCP gateway and a third-party executable extension
+runtime are not shipped; until they are, the corresponding endpoints answer
+`unsupported_operation` or the feature stays out of the manifest.

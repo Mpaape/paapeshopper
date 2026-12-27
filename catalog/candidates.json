@@ -1,0 +1,1688 @@
+{
+    "schema_version":  1,
+    "description":  "Initial backlog of 112 candidate origins from the PRD. Being listed is not certification of access, availability, API, legality of collection or current operation. Verify each origin during onboarding.",
+    "generated_from":  "Mpaape/paapeos#151 section 11.1",
+    "count":  112,
+    "candidates":  [
+                       {
+                           "id":  "mercado-livre",
+                           "name":  "Mercado Livre",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "facebook-marketplace",
+                           "name":  "Facebook Marketplace",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "olx",
+                           "name":  "OLX",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "shopee",
+                           "name":  "Shopee",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "amazon-brasil",
+                           "name":  "Amazon Brasil",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "aliexpress",
+                           "name":  "AliExpress",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "shein",
+                           "name":  "SHEIN",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "temu",
+                           "name":  "Temu",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "tiktok-shop",
+                           "name":  "TikTok Shop",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "ebay",
+                           "name":  "eBay",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "enjoei",
+                           "name":  "Enjoei",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "elo7",
+                           "name":  "Elo7",
+                           "band":  "A",
+                           "group":  "Marketplaces e classificados",
+                           "kind":  "marketplace",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "americanas",
+                           "name":  "Americanas",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "magazine-luiza",
+                           "name":  "Magazine Luiza",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "casas-bahia",
+                           "name":  "Casas Bahia",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "ponto",
+                           "name":  "Ponto",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "extra",
+                           "name":  "Extra",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "carrefour",
+                           "name":  "Carrefour",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "casa-e-video",
+                           "name":  "Casa \u0026 Vídeo",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "havan",
+                           "name":  "Havan",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "fast-shop",
+                           "name":  "Fast Shop",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "colombo",
+                           "name":  "Colombo",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "nagem",
+                           "name":  "Nagem",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "bemol",
+                           "name":  "Bemol",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "kalunga",
+                           "name":  "Kalunga",
+                           "band":  "A",
+                           "group":  "Varejo generalista",
+                           "kind":  "retail",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "kabum",
+                           "name":  "KaBuM!",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  1,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "pichau",
+                           "name":  "Pichau",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "terabyteshop",
+                           "name":  "TerabyteShop",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "waz",
+                           "name":  "Waz",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "hardstore",
+                           "name":  "Hardstore",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "gk-infostore",
+                           "name":  "GK InfoStore",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "patoloco",
+                           "name":  "Patoloco",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "guerra-digital",
+                           "name":  "Guerra Digital",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "oficina-dos-bits",
+                           "name":  "Oficina dos Bits",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "bringit",
+                           "name":  "BringIT",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "trocafone",
+                           "name":  "Trocafone",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "brused",
+                           "name":  "Brused",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "iplace",
+                           "name":  "iPlace",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "samsung",
+                           "name":  "Samsung",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "lg",
+                           "name":  "LG",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "dell",
+                           "name":  "Dell",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "lenovo",
+                           "name":  "Lenovo",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "acer",
+                           "name":  "Acer",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "asus",
+                           "name":  "ASUS",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "motorola",
+                           "name":  "Motorola",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "intelbras",
+                           "name":  "Intelbras",
+                           "band":  "B",
+                           "group":  "Informática e eletrônicos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "makerhero",
+                           "name":  "MakerHero",
+                           "band":  "B",
+                           "group":  "Eletrônica maker e componentes",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "eletrogate",
+                           "name":  "Eletrogate",
+                           "band":  "B",
+                           "group":  "Eletrônica maker e componentes",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "usinainfo",
+                           "name":  "UsinaInfo",
+                           "band":  "B",
+                           "group":  "Eletrônica maker e componentes",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "robocore",
+                           "name":  "RoboCore",
+                           "band":  "B",
+                           "group":  "Eletrônica maker e componentes",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "bau-da-eletronica",
+                           "name":  "Baú da Eletrônica",
+                           "band":  "B",
+                           "group":  "Eletrônica maker e componentes",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "curto-circuito",
+                           "name":  "Curto Circuito",
+                           "band":  "B",
+                           "group":  "Eletrônica maker e componentes",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "soldafria",
+                           "name":  "Soldafria",
+                           "band":  "B",
+                           "group":  "Eletrônica maker e componentes",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "mult-comercial",
+                           "name":  "Mult Comercial",
+                           "band":  "B",
+                           "group":  "Eletrônica maker e componentes",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "mouser",
+                           "name":  "Mouser",
+                           "band":  "B",
+                           "group":  "Eletrônica maker e componentes",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "digikey",
+                           "name":  "DigiKey",
+                           "band":  "B",
+                           "group":  "Eletrônica maker e componentes",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "lcsc",
+                           "name":  "LCSC",
+                           "band":  "B",
+                           "group":  "Eletrônica maker e componentes",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "leroy-merlin",
+                           "name":  "Leroy Merlin",
+                           "band":  "B",
+                           "group":  "Ferramentas e construção",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "loja-do-mecanico",
+                           "name":  "Loja do Mecânico",
+                           "band":  "B",
+                           "group":  "Ferramentas e construção",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "dutra-maquinas",
+                           "name":  "Dutra Máquinas",
+                           "band":  "B",
+                           "group":  "Ferramentas e construção",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "ferramentas-kennedy",
+                           "name":  "Ferramentas Kennedy",
+                           "band":  "B",
+                           "group":  "Ferramentas e construção",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "palacio-das-ferramentas",
+                           "name":  "Palácio das Ferramentas",
+                           "band":  "B",
+                           "group":  "Ferramentas e construção",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "ferramentas-gerais",
+                           "name":  "Ferramentas Gerais",
+                           "band":  "B",
+                           "group":  "Ferramentas e construção",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "telhanorte",
+                           "name":  "Telhanorte",
+                           "band":  "B",
+                           "group":  "Ferramentas e construção",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "obramax",
+                           "name":  "Obramax",
+                           "band":  "B",
+                           "group":  "Ferramentas e construção",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "frigelar",
+                           "name":  "Frigelar",
+                           "band":  "B",
+                           "group":  "Climatização e eletrodomésticos",
+                           "kind":  "specialized",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "dufrio",
+                           "name":  "Dufrio",
+                           "band":  "B",
+                           "group":  "Climatização e eletrodomésticos",
+                           "kind":  "specialized",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "leveros",
+                           "name":  "Leveros",
+                           "band":  "B",
+                           "group":  "Climatização e eletrodomésticos",
+                           "kind":  "specialized",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "centralar",
+                           "name":  "CentralAr",
+                           "band":  "B",
+                           "group":  "Climatização e eletrodomésticos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "poloar",
+                           "name":  "PoloAr",
+                           "band":  "B",
+                           "group":  "Climatização e eletrodomésticos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "clima-rio",
+                           "name":  "Clima Rio",
+                           "band":  "B",
+                           "group":  "Climatização e eletrodomésticos",
+                           "kind":  "specialized",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "friopecas",
+                           "name":  "Friopeças",
+                           "band":  "B",
+                           "group":  "Climatização e eletrodomésticos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "webcontinental",
+                           "name":  "Webcontinental",
+                           "band":  "B",
+                           "group":  "Climatização e eletrodomésticos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "electrolux",
+                           "name":  "Electrolux",
+                           "band":  "B",
+                           "group":  "Climatização e eletrodomésticos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "brastemp",
+                           "name":  "Brastemp",
+                           "band":  "B",
+                           "group":  "Climatização e eletrodomésticos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "consul",
+                           "name":  "Consul",
+                           "band":  "B",
+                           "group":  "Climatização e eletrodomésticos",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "kwara",
+                           "name":  "Kwara",
+                           "band":  "B",
+                           "group":  "Leilões",
+                           "kind":  "auction",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "superbid",
+                           "name":  "Superbid",
+                           "band":  "B",
+                           "group":  "Leilões",
+                           "kind":  "auction",
+                           "wave":  2,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "sold",
+                           "name":  "Sold",
+                           "band":  "B",
+                           "group":  "Leilões",
+                           "kind":  "auction",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "sodre-santoro",
+                           "name":  "Sodré Santoro",
+                           "band":  "B",
+                           "group":  "Leilões",
+                           "kind":  "auction",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "freitas-leiloeiro",
+                           "name":  "Freitas Leiloeiro",
+                           "band":  "B",
+                           "group":  "Leilões",
+                           "kind":  "auction",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "sato-leiloes",
+                           "name":  "Sato Leilões",
+                           "band":  "B",
+                           "group":  "Leilões",
+                           "kind":  "auction",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "milan-leiloes",
+                           "name":  "Milan Leilões",
+                           "band":  "B",
+                           "group":  "Leilões",
+                           "kind":  "auction",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "vip-leiloes",
+                           "name":  "VIP Leilões",
+                           "band":  "B",
+                           "group":  "Leilões",
+                           "kind":  "auction",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "madeiramadeira",
+                           "name":  "MadeiraMadeira",
+                           "band":  "C",
+                           "group":  "Casa e livros",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "mobly",
+                           "name":  "Mobly",
+                           "band":  "C",
+                           "group":  "Casa e livros",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "tok-e-stok",
+                           "name":  "Tok\u0026Stok",
+                           "band":  "C",
+                           "group":  "Casa e livros",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "camicado",
+                           "name":  "Camicado",
+                           "band":  "C",
+                           "group":  "Casa e livros",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "westwing",
+                           "name":  "Westwing",
+                           "band":  "C",
+                           "group":  "Casa e livros",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "estante-virtual",
+                           "name":  "Estante Virtual",
+                           "band":  "C",
+                           "group":  "Casa e livros",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "livraria-da-travessa",
+                           "name":  "Livraria da Travessa",
+                           "band":  "C",
+                           "group":  "Casa e livros",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "livrarias-leitura",
+                           "name":  "Livrarias Leitura",
+                           "band":  "C",
+                           "group":  "Casa e livros",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "sebo-do-messias",
+                           "name":  "Sebo do Messias",
+                           "band":  "C",
+                           "group":  "Casa e livros",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "netshoes",
+                           "name":  "Netshoes",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "centauro",
+                           "name":  "Centauro",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "decathlon",
+                           "name":  "Decathlon",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "dafiti",
+                           "name":  "Dafiti",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "zattini",
+                           "name":  "Zattini",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "renner",
+                           "name":  "Renner",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "riachuelo",
+                           "name":  "Riachuelo",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "c-e-a",
+                           "name":  "C\u0026A",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "petlove",
+                           "name":  "Petlove",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "cobasi",
+                           "name":  "Cobasi",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "petz",
+                           "name":  "Petz",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "adidas-brasil",
+                           "name":  "Adidas Brasil",
+                           "band":  "C",
+                           "group":  "Moda, esporte e pets",
+                           "kind":  "specialized",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "alibaba",
+                           "name":  "Alibaba",
+                           "band":  "C",
+                           "group":  "Internacional e B2B",
+                           "kind":  "b2b",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "made-in-china",
+                           "name":  "Made-in-China",
+                           "band":  "C",
+                           "group":  "Internacional e B2B",
+                           "kind":  "b2b",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "dhgate",
+                           "name":  "DHgate",
+                           "band":  "C",
+                           "group":  "Internacional e B2B",
+                           "kind":  "b2b",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "banggood",
+                           "name":  "Banggood",
+                           "band":  "C",
+                           "group":  "Internacional e B2B",
+                           "kind":  "b2b",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "global-sources",
+                           "name":  "Global Sources",
+                           "band":  "C",
+                           "group":  "Internacional e B2B",
+                           "kind":  "b2b",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "buscape",
+                           "name":  "Buscapé",
+                           "band":  "C",
+                           "group":  "Comparadores",
+                           "kind":  "comparator",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       },
+                       {
+                           "id":  "zoom",
+                           "name":  "Zoom",
+                           "band":  "C",
+                           "group":  "Comparadores",
+                           "kind":  "comparator",
+                           "wave":  3,
+                           "status":  "candidate",
+                           "access_basis":  "unverified",
+                           "certified_operations":  [
+
+                                                    ],
+                           "adapter":  null,
+                           "notes":  ""
+                       }
+                   ]
+}
