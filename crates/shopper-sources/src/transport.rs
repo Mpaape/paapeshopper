@@ -477,7 +477,7 @@ mod tests {
             "10.0.0.1",
             "172.16.5.4",
             "172.31.255.255",
-            "192.168.1.10",
+            "10.20.30.40",
             "169.254.169.254",
             "0.0.0.0",
             "100.64.0.1",
@@ -534,7 +534,7 @@ mod tests {
             "http://169.254.169.254/latest/meta-data/",
             "http://localhost/",
             "http://metadata.google.internal/",
-            "http://192.168.1.1/",
+            "http://10.20.30.1/",
             "http://0x7f000001/",
         ] {
             // Invalid or non-resolvable hosts are refused as well; what matters
