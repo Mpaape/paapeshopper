@@ -1,0 +1,43 @@
+schema_version: 1
+id: fonte-expirada
+name: Fonte Expirada (fixture)
+version: 0.1.0
+type: classifieds
+domains: ["expirada.example.invalid"]
+policy:
+  access_basis: public_html
+  enabled: true
+  max_concurrent: 1
+  min_interval_ms: 10
+  cache_ttl_seconds: 60
+  detail_cache_ttl_seconds: 60
+  request_timeout_ms: 1000
+  max_body_bytes: 50000
+operations:
+  search:
+    transport: http_html
+    auth: none
+    supports:
+      filters: [text]
+      orders: [relevance]
+      currencies: [BRL]
+    request:
+      path: /busca
+      query:
+        q: { from: query.text }
+    items: { css: ".offer" }
+    empty_marker: { css: ".no-results" }
+    fields:
+      native_id: { css: ".offer", attr: "data-id", required: true }
+      title: { css: ".name", required: true }
+      url: { css: "a.details", attr: "href", transform: absolute_url }
+  get_listing:
+    transport: http_html
+    auth: none
+    supports:
+      currencies: [BRL]
+    request:
+      path: "/item/{native_id}"
+    fields:
+      title: { css: "h1", required: true }
+      url: { css: "link[rel=canonical]", attr: "href", transform: absolute_url }

@@ -122,5 +122,18 @@
         "host":  "loja-exemplo.example.invalid",
         "path":  "/item/snes-5",
         "file":  "loja-exemplo/item-snes-5.html"
+    },
+    {
+        "status":  401,
+        "host":  "expirada.example.invalid",
+        "path":  "/busca",
+        "page":  1,
+        "file":  "loja-exemplo/busca-vazia.html"
+    },
+    {
+        "status":  401,
+        "host":  "expirada.example.invalid",
+        "path":  "/item/x-1",
+        "file":  "loja-exemplo/nao-encontrado.html"
     }
 ]

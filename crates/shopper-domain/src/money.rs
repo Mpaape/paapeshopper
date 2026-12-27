@@ -377,7 +377,7 @@ mod tests {
         assert!(parse_localized("R$ 10,00", "pt-BR", &brl()).is_ok());
         assert!(parse_localized("R$ 10,00", "xx-YY", &brl()).is_err());
         assert_eq!(parse_localized("¥ 1,000", "en-US", &Currency::parse("JPY").unwrap()).unwrap().minor_units(), 1000);
-        assert_eq!(parse_localized("1,234.5", "en-US", &Currency::parse("KWD").unwrap()).unwrap().minor_units(), 1234_500);
+        assert_eq!(parse_localized("1,234.5", "en-US", &Currency::parse("KWD").unwrap()).unwrap().minor_units(), 1_234_500);
     }
 
     #[test]

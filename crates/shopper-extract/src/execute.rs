@@ -143,8 +143,7 @@ pub fn resolve_native_from_url(
 }
 
 fn truncate_chars(text: &str, max: usize) -> String {
-    let clean = sanitize_text(text, max);
-    clean
+    sanitize_text(text, max)
 }
 
 /// Extracts a search page. Returns `selector_drift` when zero items are found
@@ -470,13 +469,12 @@ fn build_draft(
                     }
                 }
             }
-            FieldKind::Price => match value {
-                ExtractedValue::Money(money) => {
+            FieldKind::Price => {
+                if let ExtractedValue::Money(money) = value {
                     price = Some(money);
                     price_kind = op.price_kind;
                 }
-                _ => {}
-            },
+            }
             FieldKind::Installments => {
                 if let ExtractedValue::Installments(value) = value {
                     installments = Some(value);

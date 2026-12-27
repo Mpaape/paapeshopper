@@ -1,0 +1,154 @@
+//! PaapeShopper use cases. Every surface (REST, MCP, web, paapeOS adapter and
+//! the background worker) calls these functions; none of them knows which
+//! surface invoked it or which HTTP framework sits in front.
+
+pub mod accounts;
+pub mod auth;
+pub mod clock;
+pub mod cursor;
+pub mod error;
+pub mod favorites;
+pub mod idempotency;
+pub mod listings;
+pub mod search;
+pub mod sources;
+pub mod watches;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use shopper_domain::ports::Repository;
+use shopper_domain::source::SourceRegistry;
+use shopper_domain::{Currency, SourceId};
+use tokio::sync::{broadcast, watch, Mutex};
+
+pub use clock::{Clock, FixedClock, SystemClock};
+pub use error::EngineError;
+
+/// How long an opaque results cursor stays valid.
+pub const CURSOR_TTL_SECONDS: i64 = 7 * 24 * 3600;
+
+#[derive(Debug, Clone)]
+pub struct EngineConfig {
+    /// Interactive search deadline (PRD proposes 20 s).
+    pub search_deadline_seconds: u64,
+    /// How many sources a search asks in parallel.
+    pub search_source_concurrency: usize,
+    /// Maximum pages fetched per source in one search.
+    pub search_max_pages_per_source: u16,
+    /// Reference currency for price ordering when the request names none.
+    pub default_currency: Currency,
+    /// How long a worker owns a leased watch.
+    pub watch_lease_seconds: u64,
+    /// How many watches one scheduler tick evaluates at most.
+    pub watch_batch_size: u32,
+    /// Circuit-breaker cooldown recorded in source health.
+    pub circuit_cooldown_seconds: u64,
+    /// Optional operator bootstrap token (all scopes, person `operator`).
+    pub admin_token: Option<String>,
+}
+
+impl Default for EngineConfig {
+    fn default() -> Self {
+        Self {
+            search_deadline_seconds: 20,
+            search_source_concurrency: 8,
+            search_max_pages_per_source: 10,
+            default_currency: Currency::parse("BRL").expect("BRL is valid"),
+            watch_lease_seconds: 120,
+            watch_batch_size: 10,
+            circuit_cooldown_seconds: 900,
+            admin_token: None,
+        }
+    }
+}
+
+/// Event broadcast for SSE subscribers of a search run.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct SearchEvent {
+    pub search_id: shopper_domain::SearchId,
+    pub state: shopper_domain::search::SearchState,
+    pub sources: Vec<shopper_domain::search::SourceStatus>,
+}
+
+pub struct Engine {
+    pub(crate) repo: Arc<dyn Repository>,
+    pub(crate) registry: Arc<dyn SourceRegistry>,
+    pub(crate) clock: Arc<dyn Clock>,
+    pub(crate) config: EngineConfig,
+    pub(crate) cursor_secret: [u8; 32],
+    pub(crate) events: broadcast::Sender<SearchEvent>,
+    /// Cancellation signals for searches running in this process.
+    pub(crate) running: Mutex<HashMap<shopper_domain::SearchId, watch::Sender<bool>>>,
+}
+
+impl Engine {
+    pub async fn new(
+        repo: Arc<dyn Repository>,
+        registry: Arc<dyn SourceRegistry>,
+        clock: Arc<dyn Clock>,
+        config: EngineConfig,
+    ) -> Result<Arc<Self>, EngineError> {
+        let secret = repo
+            .get_or_init_secret("cursor_hmac_key", 32)
+            .await
+            .map_err(EngineError::from)?;
+        let mut cursor_secret = [0u8; 32];
+        cursor_secret.copy_from_slice(&secret[..32]);
+        let (events, _) = broadcast::channel(512);
+        Ok(Arc::new(Self {
+            repo,
+            registry,
+            clock,
+            config,
+            cursor_secret,
+            events,
+            running: Mutex::new(HashMap::new()),
+        }))
+    }
+
+    pub fn now(&self) -> time::OffsetDateTime {
+        self.clock.now()
+    }
+
+    pub fn subscribe(&self) -> broadcast::Receiver<SearchEvent> {
+        self.events.subscribe()
+    }
+
+    pub fn config(&self) -> &EngineConfig {
+        &self.config
+    }
+
+    pub fn repository(&self) -> Arc<dyn Repository> {
+        self.repo.clone()
+    }
+
+    pub fn registry(&self) -> Arc<dyn SourceRegistry> {
+        self.registry.clone()
+    }
+
+    pub(crate) fn emit(&self, event: SearchEvent) {
+        // No subscriber is a normal situation (CLI, MCP).
+        let _ = self.events.send(event);
+    }
+
+    pub(crate) fn default_reference_currency(
+        &self,
+        filters: &shopper_domain::search::SearchFilters,
+    ) -> Currency {
+        filters
+            .currency
+            .clone()
+            .or_else(|| filters.max_price.as_ref().map(|m| m.currency().clone()))
+            .or_else(|| filters.min_price.as_ref().map(|m| m.currency().clone()))
+            .unwrap_or_else(|| self.config.default_currency.clone())
+    }
+
+}
+
+pub(crate) fn source_not_found(id: &SourceId) -> EngineError {
+    EngineError::coded(
+        shopper_domain::ErrorCode::NotFound,
+        format!("source '{id}' is not registered"),
+    )
+}

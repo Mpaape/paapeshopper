@@ -1,0 +1,216 @@
+//! Source listing, enable/disable, probing and health.
+
+use serde::{Deserialize, Serialize};
+use shopper_domain::auth::{Principal, Scope};
+use shopper_domain::ports::{AuditEntry, SourceOutcome};
+use shopper_domain::source::{
+    OperationName, ReadContext, SourceDescriptor, SourceHealth,
+};
+use shopper_domain::{AuditId, ErrorCode, SourceId};
+
+use crate::error::EngineError;
+use crate::{source_not_found, Engine};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SourceView {
+    #[serde(flatten)]
+    pub descriptor: SourceDescriptor,
+    /// Effective state: manifest `enabled` (or operator override) AND an
+    /// access basis that permits collection.
+    pub enabled: bool,
+    pub manifest_enabled: bool,
+    pub override_enabled: Option<bool>,
+    pub authorized: bool,
+    pub executable_operations: Vec<OperationName>,
+    pub fixture: bool,
+    pub health: Vec<SourceHealth>,
+}
+
+fn new_ulid(prefix: &str) -> String {
+    format!("{prefix}{}", ulid::Ulid::new().to_string().to_ascii_lowercase())
+}
+
+impl Engine {
+    pub(crate) async fn effective_enabled(&self, descriptor: &SourceDescriptor) -> Result<bool, EngineError> {
+        if !descriptor.policy.access_basis.permits_collection() {
+            return Ok(false);
+        }
+        let override_value = self
+            .repo
+            .source_enabled_override(&descriptor.id)
+            .await
+            .map_err(EngineError::from)?;
+        Ok(override_value.unwrap_or(descriptor.policy.enabled))
+    }
+
+    async fn source_view(&self, descriptor: SourceDescriptor, health: Vec<SourceHealth>) -> Result<SourceView, EngineError> {
+        let override_enabled = self
+            .repo
+            .source_enabled_override(&descriptor.id)
+            .await
+            .map_err(EngineError::from)?;
+        let authorized = descriptor.policy.access_basis.permits_collection();
+        let enabled = authorized && override_enabled.unwrap_or(descriptor.policy.enabled);
+        let executable_operations = if enabled {
+            descriptor
+                .operations
+                .iter()
+                .map(|op| op.operation)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let fixture = self.registry.is_fixture(&descriptor.id);
+        let manifest_enabled = descriptor.policy.enabled;
+        Ok(SourceView {
+            descriptor,
+            enabled,
+            manifest_enabled,
+            override_enabled,
+            authorized,
+            executable_operations,
+            fixture,
+            health,
+        })
+    }
+
+    pub async fn list_sources(&self) -> Result<Vec<SourceView>, EngineError> {
+        let health_rows = self
+            .repo
+            .source_health_all()
+            .await
+            .map_err(EngineError::from)?;
+        let mut views = Vec::new();
+        for descriptor in self.registry.descriptors() {
+            let health = health_rows
+                .iter()
+                .filter(|h| h.source_id == descriptor.id)
+                .cloned()
+                .collect();
+            views.push(self.source_view(descriptor, health).await?);
+        }
+        Ok(views)
+    }
+
+    pub async fn get_source(&self, id: &SourceId) -> Result<SourceView, EngineError> {
+        let Some(descriptor) = self.registry.descriptor(id) else {
+            return Err(source_not_found(id));
+        };
+        let health_rows = self
+            .repo
+            .source_health_all()
+            .await
+            .map_err(EngineError::from)?;
+        let health = health_rows
+            .into_iter()
+            .filter(|h| &h.source_id == id)
+            .collect();
+        self.source_view(descriptor, health).await
+    }
+
+    /// Enables or disables a source. An operator can never enable an origin
+    /// whose access basis does not permit collection (`AC-25`).
+    pub async fn set_source_enabled(
+        &self,
+        principal: &Principal,
+        id: &SourceId,
+        enabled: bool,
+    ) -> Result<SourceView, EngineError> {
+        principal
+            .require(Scope::AdminSources)
+            .map_err(EngineError::from)?;
+        let descriptor = self.registry.descriptor(id).ok_or_else(|| source_not_found(id))?;
+        if enabled && !descriptor.policy.access_basis.permits_collection() {
+            return Err(EngineError::coded(
+                ErrorCode::PolicyBlocked,
+                "this source's access basis does not authorize collection; enabling is refused",
+            ));
+        }
+        let now = self.now();
+        self.repo
+            .set_source_enabled(id, enabled, &principal.person_id, now)
+            .await
+            .map_err(EngineError::from)?;
+        let entry = AuditEntry {
+            id: AuditId::parse(new_ulid(AuditId::PREFIX)).map_err(EngineError::from)?,
+            actor: principal.person_id.as_str().to_owned(),
+            operation: if enabled { "source.enable" } else { "source.disable" }.to_owned(),
+            target: Some(id.as_str().to_owned()),
+            result: "ok".to_owned(),
+            correlation_id: None,
+            created_at: now,
+        };
+        self.repo
+            .append_audit(&entry)
+            .await
+            .map_err(EngineError::from)?;
+        self.get_source(id).await
+    }
+
+    /// Controlled test of a source with the configured transport. Records the
+    /// outcome in source health.
+    pub async fn probe_source(
+        &self,
+        principal: &Principal,
+        id: &SourceId,
+    ) -> Result<SourceHealth, EngineError> {
+        principal
+            .require(Scope::AdminSources)
+            .map_err(EngineError::from)?;
+        let descriptor = self.registry.descriptor(id).ok_or_else(|| source_not_found(id))?;
+        if !descriptor.policy.permits_collection() {
+            return Err(EngineError::coded(
+                ErrorCode::PolicyBlocked,
+                "this source is not authorized for collection",
+            ));
+        }
+        if !self.effective_enabled(&descriptor).await? {
+            return Err(EngineError::coded(
+                ErrorCode::PolicyBlocked,
+                "enable the source before probing it",
+            ));
+        }
+        let adapter = self.registry.adapter(id).ok_or_else(|| source_not_found(id))?;
+        let now = self.now();
+        let ctx = ReadContext {
+            now,
+            person_id: Some(principal.person_id.clone()),
+            account_id: None,
+            correlation_id: format!("probe:{id}"),
+            deadline: Some(now + time::Duration::seconds(20)),
+        };
+        let started = std::time::Instant::now();
+        match adapter.probe(&ctx).await {
+            Ok(mut health) => {
+                let outcome = SourceOutcome {
+                    at: now,
+                    ok: true,
+                    error: None,
+                    latency_ms: Some(started.elapsed().as_millis() as u64),
+                    circuit_cooldown_seconds: self.config.circuit_cooldown_seconds,
+                };
+                let stored = self
+                    .repo
+                    .record_source_outcome(id, OperationName::Search, &outcome)
+                    .await
+                    .map_err(EngineError::from)?;
+                health.last_attempt_at = stored.last_attempt_at;
+                Ok(stored)
+            }
+            Err(error) => {
+                let outcome = SourceOutcome {
+                    at: now,
+                    ok: false,
+                    error: Some(error.clone()),
+                    latency_ms: Some(started.elapsed().as_millis() as u64),
+                    circuit_cooldown_seconds: self.config.circuit_cooldown_seconds,
+                };
+                let _ = self
+                    .repo
+                    .record_source_outcome(id, OperationName::Search, &outcome)
+                    .await;
+                Err(EngineError::Source(error))
+            }
+        }
+    }
+}

@@ -25,3 +25,9 @@ All notable changes to PaapeShopper are recorded here. The format follows
   observations, offers, search runs and results, history, saved searches,
   favorites, collections, watches, occurrences, outbox, accounts, tokens,
   idempotency and audit; online backup and restore.
+- Engine use cases: federated search with per-source states, progressive
+  results, local filtering over known fields only, deterministic ordering,
+  signed cursors, history and saved searches; listing resolution, detail,
+  prices and stale-on-failure refresh; favorites and collections; watches
+  with leases, idempotent occurrences, baseline rules and outbox delivery;
+  scoped tokens, idempotent writes, accounts and personal export.

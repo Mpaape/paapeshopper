@@ -186,14 +186,12 @@ impl SqliteStore {
         Ok(Self { pool })
     }
 
-    fn begin<'a>(
-        &'a self,
-    ) -> impl std::future::Future<Output = Result<sqlx::Transaction<'a, sqlx::Sqlite>, DomainError>> + 'a
-    {
-        async move {
-            let tx = self.pool.begin().await.map_err(db)?;
-            Ok(tx)
-        }
+    async fn begin(&self) -> Result<sqlx::Transaction<'_, sqlx::Sqlite>, DomainError> {
+        // BEGIN IMMEDIATE takes the write lock up front, so two sources
+        // recording listings concurrently wait on busy_timeout instead of
+        // failing with SQLITE_BUSY when a deferred read upgrades to write.
+        let tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        Ok(tx)
     }
 }
 
@@ -964,6 +962,39 @@ impl Repository for SqliteStore {
         Ok(())
     }
 
+    async fn append_search_results(
+        &self,
+        id: &SearchId,
+        listing_ids: &[ListingId],
+    ) -> Result<(), DomainError> {
+        let mut tx = self.begin().await?;
+        let mut position: i64 = sqlx::query(
+            "SELECT COALESCE(MAX(position) + 1, 0) AS next FROM search_results WHERE search_id = ?",
+        )
+        .bind(id.as_str())
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db)?
+        .try_get("next")
+        .map_err(db)?;
+        for listing_id in listing_ids {
+            let result = sqlx::query(
+                "INSERT OR IGNORE INTO search_results (search_id, position, listing_id) VALUES (?, ?, ?)",
+            )
+            .bind(id.as_str())
+            .bind(position)
+            .bind(listing_id.as_str())
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
+            if result.rows_affected() == 1 {
+                position += 1;
+            }
+        }
+        tx.commit().await.map_err(db)?;
+        Ok(())
+    }
+
     async fn search_cards(&self, id: &SearchId) -> Result<Vec<ListingCard>, DomainError> {
         let sql = format!(
             "{CARD_COLUMNS} {CARD_FROM} JOIN search_results sr ON sr.listing_id = l.id WHERE sr.search_id = ? ORDER BY sr.position ASC"
@@ -974,6 +1005,32 @@ impl Repository for SqliteStore {
             .await
             .map_err(db)?;
         rows.iter().map(row_to_card).collect()
+    }
+
+    async fn search_source_statuses(&self, id: &SearchId) -> Result<Vec<SourceStatus>, DomainError> {
+        let rows = sqlx::query("SELECT * FROM source_run_status WHERE search_id = ? ORDER BY source_id ASC")
+            .bind(id.as_str())
+            .fetch_all(&self.pool)
+            .await
+            .map_err(db)?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push(SourceStatus {
+                source_id: SourceId::parse(row.try_get::<String, _>("source_id").map_err(db)?)?,
+                status: enum_from_str(&row.try_get::<String, _>("status").map_err(db)?)?,
+                count: row.try_get::<i64, _>("count").map_err(db)? as u32,
+                error_code: row
+                    .try_get::<Option<String>, _>("error_code")
+                    .map_err(db)?
+                    .map(|text| enum_from_str::<ErrorCode>(&text))
+                    .transpose()?,
+                message: row.try_get::<Option<String>, _>("message").map_err(db)?,
+                latency_ms: row.try_get::<Option<i64>, _>("latency_ms").map_err(db)?.map(|v| v as u64),
+                started_at: from_rfc_opt(row.try_get::<Option<String>, _>("started_at").map_err(db)?)?,
+                finished_at: from_rfc_opt(row.try_get::<Option<String>, _>("finished_at").map_err(db)?)?,
+            });
+        }
+        Ok(out)
     }
 
     async fn cancel_search_run(&self, id: &SearchId, now: OffsetDateTime) -> Result<bool, DomainError> {

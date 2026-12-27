@@ -203,7 +203,15 @@ pub trait Repository: Send + Sync {
         id: &SearchId,
         listing_ids: &[ListingId],
     ) -> Result<(), DomainError>;
+    /// Appends results that arrived while the search is still running; a
+    /// listing already present for this run is ignored.
+    async fn append_search_results(
+        &self,
+        id: &SearchId,
+        listing_ids: &[ListingId],
+    ) -> Result<(), DomainError>;
     async fn search_cards(&self, id: &SearchId) -> Result<Vec<ListingCard>, DomainError>;
+    async fn search_source_statuses(&self, id: &SearchId) -> Result<Vec<SourceStatus>, DomainError>;
     /// Marks a non-terminal search as cancelled and returns whether the row
     /// changed (false when it had already finished).
     async fn cancel_search_run(

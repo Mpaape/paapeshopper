@@ -157,7 +157,7 @@ async fn favorites_are_idempotent_and_owned_by_person() {
     assert!(!store.add_collection_item(&ana, &col.id, &record.listing_id, now()).await.unwrap());
     assert_eq!(store.list_collection_cards(&ana, &col.id).await.unwrap().unwrap().len(), 1);
     assert!(store.list_collection_cards(&rui, &col.id).await.unwrap().is_none());
-    assert!(store.delete_collection(&rui, &col.id).await.unwrap() == false);
+    assert!(!store.delete_collection(&rui, &col.id).await.unwrap());
 
     // Removing twice is idempotent.
     assert!(store.remove_favorite(&ana, &record.listing_id).await.unwrap());
@@ -202,7 +202,7 @@ async fn search_runs_keep_request_results_and_cancel_state() {
     assert_eq!(loaded.request, request);
     assert_eq!(loaded.state, SearchState::Queued);
 
-    store.replace_search_results(&run.id, &[record.listing_id.clone()]).await.unwrap();
+    store.replace_search_results(&run.id, std::slice::from_ref(&record.listing_id)).await.unwrap();
     let cards = store.search_cards(&run.id).await.unwrap();
     assert_eq!(cards.len(), 1);
     assert_eq!(cards[0].listing_id, record.listing_id);
@@ -228,7 +228,7 @@ async fn search_runs_keep_request_results_and_cancel_state() {
     store.add_search_history(&person("rui"), &request, now()).await.unwrap();
     assert_eq!(store.list_search_history(&ana, 10).await.unwrap().len(), 1);
     let history = store.list_search_history(&ana, 10).await.unwrap();
-    assert!(store.delete_search_history_entry(&person("rui"), &history[0].id).await.unwrap() == false);
+    assert!(!store.delete_search_history_entry(&person("rui"), &history[0].id).await.unwrap());
     assert!(store.delete_search_history_entry(&ana, &history[0].id).await.unwrap());
     assert_eq!(store.clear_search_history(&ana).await.unwrap(), 0);
 }

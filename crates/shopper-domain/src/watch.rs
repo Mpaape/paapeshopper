@@ -276,9 +276,7 @@ pub fn evaluate_listing_rule(
                 * (10_000 + *rearm_hysteresis_bps as i128)
                 / 10_000;
             let armed_price = (price.minor_units() as i128) >= threshold;
-            if previous.below && armed_price {
-                next.below = false;
-            } else if !previous.below_initialized {
+            if (previous.below && armed_price) || !previous.below_initialized {
                 next.below = false;
             }
             next.below_initialized = true;
