@@ -359,6 +359,8 @@ pub struct ListingCard {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_url: Option<ValidatedUrl>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<Location>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seller: Option<Seller>,
@@ -439,6 +441,10 @@ pub mod exclusion {
     pub const CONDITION_MISMATCH: &str = "excluded_condition_mismatch";
     pub const UNCONFIRMED_LOCATION: &str = "excluded_unconfirmed_location";
     pub const LOCATION_MISMATCH: &str = "excluded_location_mismatch";
+    pub const UNCONFIRMED_CATEGORY: &str = "excluded_unconfirmed_category";
+    pub const CATEGORY_MISMATCH: &str = "excluded_category_mismatch";
+    pub const UNCONFIRMED_SELLER: &str = "excluded_unconfirmed_seller";
+    pub const SELLER_MISMATCH: &str = "excluded_seller_mismatch";
     pub const INVALID_LISTING: &str = "excluded_invalid_listing";
 }
 
