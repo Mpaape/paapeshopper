@@ -1,0 +1,27 @@
+{
+  "data": {
+    "results": [
+      {
+        "id": "mega-drive-1",
+        "title": "Mega Drive original com um controle",
+        "permalink": "/anuncio/mega-drive-1",
+        "price": "R$ 220,00",
+        "condition": "Usado",
+        "location": { "city": "Rio de Janeiro", "state": "RJ" },
+        "category": "Games",
+        "description": "Console em bom estado.",
+        "published_at": "2026-12-19T10:00:00Z"
+      },
+      {
+        "id": "fonte-bancada-1",
+        "title": "Fonte de bancada 30V",
+        "permalink": "/anuncio/fonte-bancada-1",
+        "price": "R$ 310,00",
+        "condition": "Usado",
+        "location": { "city": "SÃ£o Paulo", "state": "SP" },
+        "category": "Bancada",
+        "description": "Fonte ajustÃ¡vel revisada."
+      }
+    ]
+  }
+}

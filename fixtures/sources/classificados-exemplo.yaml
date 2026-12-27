@@ -1,0 +1,71 @@
+schema_version: 1
+id: classificados-exemplo
+name: Classificados Exemplo
+version: 1.0.0
+type: classifieds
+domains: ["classificados-exemplo.example.invalid"]
+policy:
+  access_basis: public_html
+  enabled: true
+  max_concurrent: 1
+  min_interval_ms: 50
+  cache_ttl_seconds: 300
+  detail_cache_ttl_seconds: 900
+  request_timeout_ms: 2000
+  max_body_bytes: 100000
+operations:
+  search:
+    transport: http_json
+    auth: none
+    supports:
+      filters: [text]
+      orders: [relevance]
+      currencies: [BRL]
+      pagination: true
+      max_pages: 2
+    request:
+      method: GET
+      path: /api/search
+      query:
+        q: { from: query.text }
+        page: { from: query.page }
+        max_price: { from: query.max_price }
+        condition: { from: query.condition }
+        city: { from: query.city }
+    items: { json: "data.results" }
+    fields:
+      native_id: { json: "id", required: true }
+      title: { json: "title", required: true }
+      url: { json: "permalink", transform: absolute_url }
+      price:
+        json: "price"
+        transform: { type: money, locale: pt-BR, currency: BRL }
+      condition: { json: "condition", transform: condition }
+      city: { json: "location.city" }
+      state: { json: "location.state" }
+      category: { json: "category" }
+      description: { json: "description", transform: [trim, decode_html] }
+      image: { json: "image", transform: absolute_url }
+      published_at: { json: "published_at", transform: { type: date, format: rfc3339 } }
+  get_listing:
+    transport: http_json
+    auth: none
+    supports:
+      currencies: [BRL]
+    request:
+      method: GET
+      path: "/api/items/{native_id}"
+    fields:
+      title: { json: "title", required: true }
+      url: { json: "permalink", transform: absolute_url }
+      price:
+        json: "price"
+        transform: { type: money, locale: pt-BR, currency: BRL }
+      condition: { json: "condition", transform: condition }
+      availability: { json: "availability", transform: availability }
+      description: { json: "description", transform: [trim, decode_html] }
+      city: { json: "location.city" }
+      state: { json: "location.state" }
+      category: { json: "category" }
+      seller: { json: "seller.name" }
+      image: { json: "image", transform: absolute_url }

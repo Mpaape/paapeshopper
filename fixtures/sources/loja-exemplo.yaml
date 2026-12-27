@@ -1,0 +1,76 @@
+schema_version: 1
+id: loja-exemplo
+name: Loja Exemplo
+version: 0.1.0
+type: retail
+domains: ["loja-exemplo.example.invalid"]
+policy:
+  access_basis: public_html
+  enabled: true
+  max_concurrent: 1
+  min_interval_ms: 50
+  cache_ttl_seconds: 300
+  detail_cache_ttl_seconds: 900
+  request_timeout_ms: 2000
+  max_body_bytes: 100000
+operations:
+  search:
+    transport: http_html
+    auth: none
+    supports:
+      filters: [text]
+      orders: [relevance]
+      currencies: [BRL]
+      pagination: true
+      max_pages: 2
+    request:
+      method: GET
+      path: /busca
+      query:
+        q: { from: query.text }
+        page: { from: cursor.page }
+    items: { css: ".offer" }
+    empty_marker: { css: ".no-results" }
+    item_url: "/item/{native_id}"
+    fields:
+      native_id: { css: ".offer", attr: "data-id", required: true }
+      title: { css: ".name", required: true }
+      url: { css: "a.details", attr: "href", transform: absolute_url }
+      price:
+        css: ".price"
+        transform: [{ type: money, locale: pt-BR, currency: BRL }]
+      installments:
+        css: ".installments"
+        transform: { type: installments, locale: pt-BR, currency: BRL }
+      image: { css: "img.thumb", attr: "src", transform: absolute_url }
+      condition: { css: ".condition", transform: condition }
+      description: { css: ".desc", transform: [trim, collapse_whitespace, decode_html] }
+      city: { css: ".city" }
+      state: { css: ".state" }
+      category: { css: ".category" }
+      attr.voltagem: { css: ".voltage" }
+  get_listing:
+    transport: http_html
+    auth: none
+    supports:
+      currencies: [BRL]
+    request:
+      method: GET
+      path: "/item/{native_id}"
+    fields:
+      title: { css: "h1", required: true }
+      url: { css: "link[rel=canonical]", attr: "href", transform: absolute_url }
+      price:
+        css: ".price"
+        transform: [{ type: money, locale: pt-BR, currency: BRL }]
+      installments:
+        css: ".installments"
+        transform: { type: installments, locale: pt-BR, currency: BRL }
+      condition: { css: ".condition", transform: condition }
+      availability: { css: ".availability", transform: availability }
+      description: { css: ".desc", transform: [trim, collapse_whitespace, decode_html] }
+      city: { css: ".city" }
+      state: { css: ".state" }
+      category: { css: ".category" }
+      seller: { css: ".seller" }
+      attr.voltagem: { css: ".voltage" }

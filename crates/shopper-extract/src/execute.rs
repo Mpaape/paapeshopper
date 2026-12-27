@@ -3,7 +3,15 @@
 
 use std::collections::BTreeMap;
 
-use percent_encoding::{percent_decode_str, utf8_percent_encode, NON_ALPHANUMERIC};
+use percent_encoding::{percent_decode_str, utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
+
+/// Everything except RFC 3986 unreserved characters is encoded in a path
+/// segment, so `snes-1` stays `snes-1` while spaces and slashes are escaped.
+const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
 use scraper::{ElementRef, Html};
 use serde_json::Value as Json;
 use shopper_domain::normalize::sanitize_text;
@@ -96,7 +104,7 @@ pub fn build_listing_request(
     {
         return Err(source_err(ErrorCode::InvalidRequest, "invalid native id"));
     }
-    let encoded = utf8_percent_encode(native_id, NON_ALPHANUMERIC).to_string();
+    let encoded = utf8_percent_encode(native_id, PATH_SEGMENT).to_string();
     let path = op.path.replace("{native_id}", &encoded);
     let joined = source
         .base_url
@@ -520,7 +528,7 @@ fn build_draft(
     // URL: extracted, otherwise built from the manifest template.
     if url.is_none() {
         if let Some(template) = &op.item_url {
-            let encoded = utf8_percent_encode(native_id.trim(), NON_ALPHANUMERIC).to_string();
+            let encoded = utf8_percent_encode(native_id.trim(), PATH_SEGMENT).to_string();
             let candidate = template.replace("{native_id}", &encoded);
             let joined = source
                 .base_url

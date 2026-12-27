@@ -1,0 +1,16 @@
+{
+    "availability":  "DisponÃ­vel",
+    "description":  "Console em bom estado.",
+    "price":  "R$ 220,00",
+    "seller":  {
+                   "name":  "Rui"
+               },
+    "category":  "Games",
+    "condition":  "Usado",
+    "permalink":  "/anuncio/mega-drive-1",
+    "location":  {
+                     "city":  "Rio de Janeiro",
+                     "state":  "RJ"
+                 },
+    "title":  "Mega Drive original com um controle"
+}

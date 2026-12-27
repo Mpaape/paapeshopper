@@ -1,0 +1,16 @@
+{
+    "availability":  "DisponÃ­vel",
+    "description":  "Fonte ajustÃ¡vel revisada.",
+    "price":  "R$ 310,00",
+    "seller":  {
+                   "name":  "Ana"
+               },
+    "category":  "Bancada",
+    "condition":  "Usado",
+    "permalink":  "/anuncio/fonte-bancada-1",
+    "location":  {
+                     "city":  "SÃ£o Paulo",
+                     "state":  "SP"
+                 },
+    "title":  "Fonte de bancada 30V"
+}

@@ -1,0 +1,126 @@
+[
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/busca",
+        "page":  1,
+        "q_contains":  "snes",
+        "file":  "loja-exemplo/busca-snes-p1.html"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/busca",
+        "page":  2,
+        "q_contains":  "snes",
+        "file":  "loja-exemplo/busca-snes-p2.html"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/busca",
+        "page":  1,
+        "q_contains":  "drift",
+        "file":  "loja-exemplo/busca-drift.html"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/busca",
+        "page":  1,
+        "file":  "loja-exemplo/busca-p1.html"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/busca",
+        "page":  2,
+        "file":  "loja-exemplo/busca-vazia.html"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/item/snes-1",
+        "file":  "loja-exemplo/item-snes-1.html"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/item/snes-2",
+        "file":  "loja-exemplo/item-snes-2.html"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/item/snes-3",
+        "file":  "loja-exemplo/item-snes-3.html"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/item/snes-4",
+        "file":  "loja-exemplo/item-snes-4.html"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/item/mega-drive-1",
+        "file":  "loja-exemplo/item-mega-drive-1.html"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/item/fonte-bancada-1",
+        "file":  "loja-exemplo/item-fonte-bancada-1.html"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/item/controle-snes-1",
+        "file":  "loja-exemplo/item-controle-snes-1.html"
+    },
+    {
+        "host":  "classificados-exemplo.example.invalid",
+        "path":  "/api/search",
+        "page":  1,
+        "q_contains":  "snes",
+        "file":  "classificados-exemplo/busca-snes-p1.json"
+    },
+    {
+        "host":  "classificados-exemplo.example.invalid",
+        "path":  "/api/search",
+        "page":  2,
+        "q_contains":  "snes",
+        "file":  "classificados-exemplo/busca-snes-p2.json"
+    },
+    {
+        "host":  "classificados-exemplo.example.invalid",
+        "path":  "/api/search",
+        "page":  1,
+        "file":  "classificados-exemplo/busca-p1.json"
+    },
+    {
+        "host":  "classificados-exemplo.example.invalid",
+        "path":  "/api/search",
+        "page":  2,
+        "file":  "classificados-exemplo/busca-p2.json"
+    },
+    {
+        "host":  "classificados-exemplo.example.invalid",
+        "path":  "/api/items/c-101",
+        "file":  "classificados-exemplo/item-c-101.json"
+    },
+    {
+        "host":  "classificados-exemplo.example.invalid",
+        "path":  "/api/items/c-102",
+        "file":  "classificados-exemplo/item-c-102.json"
+    },
+    {
+        "host":  "classificados-exemplo.example.invalid",
+        "path":  "/api/items/c-103",
+        "file":  "classificados-exemplo/item-c-103.json"
+    },
+    {
+        "host":  "classificados-exemplo.example.invalid",
+        "path":  "/api/items/mega-drive-1",
+        "file":  "classificados-exemplo/item-mega-drive-1.json"
+    },
+    {
+        "host":  "classificados-exemplo.example.invalid",
+        "path":  "/api/items/fonte-bancada-1",
+        "file":  "classificados-exemplo/item-fonte-bancada-1.json"
+    },
+    {
+        "host":  "loja-exemplo.example.invalid",
+        "path":  "/item/snes-5",
+        "file":  "loja-exemplo/item-snes-5.html"
+    }
+]

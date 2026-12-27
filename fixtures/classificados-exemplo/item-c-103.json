@@ -1,0 +1,16 @@
+{
+    "availability":  "DisponÃ­vel",
+    "description":  "NÃ£o liga; para retirada de peÃ§as.",
+    "price":  null,
+    "seller":  {
+                   "name":  "Ana"
+               },
+    "category":  "Games",
+    "condition":  "Para peÃ§as",
+    "permalink":  "/anuncio/c-103",
+    "location":  {
+                     "city":  "Rio de Janeiro",
+                     "state":  "RJ"
+                 },
+    "title":  "SNES com defeito para peÃ§as"
+}

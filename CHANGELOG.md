@@ -17,3 +17,7 @@ All notable changes to PaapeShopper are recorded here. The format follows
 - Declarative source manifests: closed-schema validation, whitelisted
   transforms, HTML (CSS) and JSON extraction, typed errors, selector-drift
   and explicit empty-page evidence.
+- Sources: registry, generic manifest adapter with per-source rate gates and
+  deadlines, guarded HTTP transport (address allow checks, DNS filtering,
+  manual hop validation, size and time limits) and synthetic fixture
+  origins `loja-exemplo` and `classificados-exemplo`.

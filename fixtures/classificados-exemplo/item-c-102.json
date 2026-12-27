@@ -1,0 +1,17 @@
+{
+    "availability":  "DisponÃ­vel",
+    "description":  "Acompanha cinco cartuchos originais.",
+    "price":  "R$ 1.200,00",
+    "seller":  {
+                   "name":  "Rui"
+               },
+    "category":  "Games",
+    "image":  "/img/c-102.jpg",
+    "condition":  "Usado",
+    "permalink":  "/anuncio/c-102",
+    "location":  {
+                     "city":  "Rio de Janeiro",
+                     "state":  "RJ"
+                 },
+    "title":  "Super Nintendo com 5 jogos"
+}

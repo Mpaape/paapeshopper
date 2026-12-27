@@ -1,0 +1,41 @@
+{
+  "data": {
+    "results": [
+      {
+        "id": "c-101",
+        "title": "SNES original completo",
+        "permalink": "/anuncio/c-101",
+        "price": "R$ 230,00",
+        "condition": "Usado",
+        "location": { "city": "NiterÃ³i", "state": "RJ" },
+        "category": "Games",
+        "description": "Console Super Nintendo com dois controles &amp; cabos.",
+        "image": "/img/c-101.jpg",
+        "published_at": "2026-12-20T12:00:00Z"
+      },
+      {
+        "id": "c-102",
+        "title": "Super Nintendo com 5 jogos",
+        "permalink": "/anuncio/c-102",
+        "price": "R$ 1.200,00",
+        "condition": "Usado",
+        "location": { "city": "Rio de Janeiro", "state": "RJ" },
+        "category": "Games",
+        "description": "Acompanha cinco cartuchos originais.",
+        "image": "/img/c-102.jpg",
+        "published_at": "2026-12-22T09:30:00Z"
+      },
+      {
+        "id": "c-103",
+        "title": "SNES com defeito para peÃ§as",
+        "permalink": "/anuncio/c-103",
+        "price": null,
+        "condition": "Para peÃ§as",
+        "location": { "city": "Rio de Janeiro", "state": "RJ" },
+        "category": "Games",
+        "description": "NÃ£o liga; para retirada de peÃ§as.",
+        "published_at": "2026-12-18T18:00:00Z"
+      }
+    ]
+  }
+}
