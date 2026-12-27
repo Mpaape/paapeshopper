@@ -1,0 +1,10 @@
+/target/
+**/*.rs.bk
+*.db
+*.db-shm
+*.db-wal
+.env
+/data/
+/logs/
+/state/
+node_modules/

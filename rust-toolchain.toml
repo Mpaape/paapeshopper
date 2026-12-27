@@ -1,0 +1,6 @@
+# The Rust that builds this program. The oldest that must work is `rust-version`
+# in Cargo.toml.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

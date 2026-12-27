@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+tests/fixtures/*.ofx -text
+tests/fixtures/*.csv -text
+# Two branches that each add a changelog entry are both kept.
+CHANGELOG.md merge=union
+# A store as version 0.1.0 wrote it, with invented rows.
+*.redb binary
