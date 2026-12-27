@@ -746,6 +746,26 @@ async fn accounts_can_be_created_and_revoked_with_ownership() {
         updated_at: now(),
     };
     store.create_account(&account).await.unwrap();
+    // A secret is kept in the vault table (ciphertext only).
+    sqlx::query("INSERT INTO account_secrets (account_id, ciphertext, nonce, updated_at) VALUES (?, ?, ?, ?)")
+        .bind(account.id.as_str())
+        .bind(vec![1u8, 2, 3, 4])
+        .bind(vec![9u8, 8, 7])
+        .bind("2026-12-27T15:00:00Z")
+        .execute(store.pool())
+        .await
+        .unwrap();
+    // A private listing scoped to this account is cached separately.
+    let private = store
+        .record_listing(
+            &source(),
+            account.id.as_str(),
+            &draft("privado-1", Some(10_000)),
+            now(),
+            "v1",
+        )
+        .await
+        .unwrap();
     // Duplicate account for same person/source/account id is a conflict.
     assert!(matches!(
         store.create_account(&account).await,
@@ -770,6 +790,59 @@ async fn accounts_can_be_created_and_revoked_with_ownership() {
         revoked.state,
         shopper_domain::accounts::AccountState::Revoked
     );
+    // AC-10: revocation removes the secret and the private-scoped cache and
+    // keeps public observations.
+    let secrets: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM account_secrets WHERE account_id = ?")
+            .bind(account.id.as_str())
+            .fetch_one(store.pool())
+            .await
+            .unwrap();
+    assert_eq!(secrets, 0);
+    assert!(store
+        .get_listing_card(&private.listing_id)
+        .await
+        .unwrap()
+        .is_none());
+}
+
+#[tokio::test]
+async fn different_variants_are_not_grouped_as_equal_prices() {
+    // AC-04: 127 V and 220 V of the same model stay distinct listings, offers
+    // and price histories.
+    let (_dir, store) = open().await;
+    let mut volt127 = draft("console-127", Some(30_000));
+    volt127.variant_key = Some("127V".into());
+    volt127.attributes = BTreeMap::from([("voltagem".to_string(), "127V".to_string())]);
+    let mut volt220 = draft("console-220", Some(31_000));
+    volt220.variant_key = Some("220V".into());
+    volt220.attributes = BTreeMap::from([("voltagem".to_string(), "220V".to_string())]);
+
+    let a = store
+        .record_listing(&source(), "public", &volt127, now(), "v1")
+        .await
+        .unwrap();
+    let b = store
+        .record_listing(&source(), "public", &volt220, now(), "v1")
+        .await
+        .unwrap();
+    assert_ne!(a.listing_id, b.listing_id);
+    let a_detail = store
+        .get_listing_detail(&a.listing_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let b_detail = store
+        .get_listing_detail(&b.listing_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(a_detail.variant_key.as_deref(), Some("127V"));
+    assert_eq!(b_detail.variant_key.as_deref(), Some("220V"));
+    assert_eq!(a_detail.card.price.as_ref().unwrap().minor_units(), 30_000);
+    assert_eq!(b_detail.card.price.as_ref().unwrap().minor_units(), 31_000);
+    assert_eq!(store.listing_prices(&a.listing_id).await.unwrap().len(), 1);
+    assert_eq!(store.listing_prices(&b.listing_id).await.unwrap().len(), 1);
 }
 
 #[tokio::test]

@@ -1,0 +1,106 @@
+# Operations: install, configure, back up and recover
+
+`paapeshopperd` is one binary and one SQLite database file (plus its `-wal`
+and `-shm` companions while running). Everything is stored locally; no
+network dependency is needed to run the engine, the synthetic fixtures or the
+tests.
+
+## Quick start
+
+```sh
+cargo build --release -p shopperd
+BIN=./target/release/paapeshopperd
+$BIN --db data/shopper.db migrate
+$BIN --db data/shopper.db token create --person operator --label laptop --scopes all
+SHOPPER_ADMIN_TOKEN=$(...) $BIN --db data/shopper.db serve \
+  --bind 127.0.0.1:8787 --fixtures fixtures
+```
+
+`token create` prints the token once; store it in your password manager. The
+database keeps only its SHA-256 hash and `token list` never shows it.
+`/api/v1/health/live` is public; `/api/v1/health/ready` checks the store.
+
+## Configuration
+
+| Setting | Flag | Environment | Default |
+|---|---|---|---|
+| Database file | `--db` (global) | `SHOPPER_DB` | `data/shopper.db` |
+| Listen address | `--bind` | `SHOPPER_BIND` | `127.0.0.1:8787` |
+| Reviewed manifests directory | `--sources` | `SHOPPER_SOURCES` | ignored if absent; `./sources` when it exists |
+| Synthetic fixtures directory | `--fixtures` | `SHOPPER_FIXTURES` | none |
+| Public web address for paapeOS links | `--web-base-url` | `SHOPPER_WEB_BASE_URL` | `http://<bind>` (0.0.0.0 mapped to 127.0.0.1) |
+| Worker tick (ms) | `--worker-interval-ms` | `SHOPPER_WORKER_INTERVAL_MS` | `5000` |
+| Operator bootstrap token | — | `SHOPPER_ADMIN_TOKEN` | none (only DB tokens authenticate) |
+| paapeOS install secret | — | `PAAPEOS_APP_SECRET` or `PAAPEOS_APP_SECRET_FILE` | none: paapeOS routes not mounted |
+| Log filter | — | `RUST_LOG` | `info` |
+
+Keep the daemon on loopback or a private network/VPN behind a TLS proxy. The
+REST API/MCP use bearer tokens only; the web interface sets an HttpOnly,
+SameSite=Strict cookie after login and never puts tokens in URLs. Set
+`Secure` on the cookie at the proxy or serve over TLS when exposing it beyond
+loopback.
+
+`--fixtures fixtures` mounts `loja-exemplo`, `classificados-exemplo` and the
+deliberately failing `fonte-expirada` on `example.invalid`. They are labelled
+as fixtures everywhere and never count as coverage.
+
+## Backup and restore
+
+- **Online backup**: `paapeshopperd --db data/shopper.db backup --to backup-YYYYMMDD.db`
+  runs `VACUUM INTO`, producing a consistent single file while the daemon
+  runs. Existing destination files are refused. The backup contains
+  favorites, collections, saved searches, history, watches, occurrences,
+  outbox, accounts and tokens (hashes only). Account secrets are never
+  included in the plain backup procedure.
+- **Restore**: stop the daemon, keep the old database aside, copy the backup
+  file to the database path (remove stale `-wal`/`-shm` files next to it),
+  start the daemon and check `/api/v1/health/ready` and
+  `GET /api/v1/favorites`. A restore test (`backup_and_restore_recover_personal_data`)
+  exercises favorites, watches, history, saved searches, alerts and outbox.
+- **Upgrade**: take a backup first; migrations run automatically at startup
+  inside transactions (`migrate` does it explicitly). Roll back by stopping
+  the daemon and restoring the pre-upgrade backup. Account sessions live in
+  browser profiles/vaults outside this procedure and may need reconnecting,
+  which is expected.
+
+## Runbook
+
+| Situation | What happens | What to do |
+|---|---|---|
+| Source blocked or challenged | Adapter returns `policy_blocked` / `challenge_required` / `auth_required`; search shows the state, health becomes degraded/blocked; CAPTCHA/MFA is never solved automatically | Check the origin's terms and the manifest `access_basis`; keep it disabled or blocked. Do not add bypasses |
+| Selector drift | `selector_drift` error, health degraded, never "zero results" | Update the manifest selectors against fresh fixtures, bump the source version, run `source check` and the contract tests. Real-origin certification needs new authorized evidence |
+| Three consecutive failures | Circuit opens for 15 minutes (`circuit_open_until` in source health); searches skip the source with an explanatory status | Fix the origin/manifest or wait for the cooldown; a probe (`POST /sources/{id}/probe`) after cooldown closes the circuit on success |
+| Rate limit (429) | Retry-After honoured; state `rate_limited` | Slow the source (`min_interval_ms`, `max_concurrent`) or pause dependent watches |
+| Queue/watch backlog | Scheduler leases at most `watch_batch_size` (10) due watches per tick; missed runs are not replayed in bulk, a crashed run is picked up after its lease (120 s) expires | Check daemon logs and `GET /api/v1/watches`; raise `--worker-interval-ms` frequency only after checking source quotas |
+| Duplicate alert suspicion | Occurrences are unique per `(watch_id, fingerprint)`; price alerts re-arm only after the price rises back above target | Inspect `GET /api/v1/alerts`; a re-armed cycle is a new occurrence by design |
+| Database unavailable/locked | API returns `503` / `500 internal_error` without storage details | Check disk space and file permissions; SQLite WAL + `busy_timeout(10s)` + `BEGIN IMMEDIATE` serialise writers. Restore from backup if corrupt |
+| Lost admin token | — | Create a new token with `paapeshopperd token create` on the host (direct database access) or rotate `SHOPPER_ADMIN_TOKEN` and restart |
+| Token leak | — | `paapeshopperd token revoke --person <key> --id <tok_...>`; revoke immediately, create a replacement |
+| Account revoked | `DELETE /api/v1/accounts/{id}` or `POST /api/v1/accounts/{id}/revoke`: state `revoked`, secret and account-scoped private cache deleted, public observations kept | Reconnect requires a supported login flow (not in this build) |
+| Source retired or disabled | `POST /sources/{id}/disable`; future searches and watch evaluations skip it; favorites and observations are kept | Re-enable when authorized again |
+| Storage growth | Search history and cache are prunable via `DELETE /api/v1/history`; data lives in one SQLite file | Retention windows from the PRD (search cache 5 min, detail 15 min, history 90 days, price points 365 days, audit 180 days) are documented policy defaults; automatic expiry jobs are not shipped in P0 |
+| Secret rotation | Rotate `SHOPPER_ADMIN_TOKEN` and the paapeOS install secret (reinstall in paapeOS) | Old values stop authenticating immediately; personal DB tokens are independent |
+
+## Observability
+
+- Structured logs via `tracing` to stderr: search task failures, storage
+  failures (with correlation ids in API/MCP errors), watch ticks with
+  evaluated/occurrences/failures counts, HTTP error details in logs never
+  include raw secret values.
+- `GET /api/v1/sources` exposes per-operation health: state, last success,
+  last attempt, consecutive failures, circuit-open-until, last error code.
+- `GET /api/v1/search/{id}` and MCP results expose per-source status, counts,
+  latency and typed errors; excluded counters explain local filter removals.
+- A Prometheus/OpenMetrics endpoint is **not** part of this build; the PRD
+  metric names remain the target for that follow-up.
+
+## Security notes
+
+- Never commit the database, tokens, the paapeOS secret or real manifests
+  with personal data. `.gitignore` excludes `data/`, `*.db`, `.env`.
+- The collector never fetches private/loopback/link-local/metadata addresses
+  and re-checks every redirect hop; images are referenced on the origin and
+  never downloaded by the server in P0.
+- Listing titles/descriptions/attributes are escaped by the web templates and
+  treated as untrusted text by MCP; the web UI sends CSP, nosniff, frame-deny
+  and no-referrer headers.

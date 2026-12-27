@@ -1,0 +1,33 @@
+# Single-service compose example for a private homelab network. There is no
+# Postgres, Redis or Chromium dependency: the store is one SQLite file under
+# ./data and Chromium workers are deferred.
+#
+#   cp deploy/docker-compose.yml docker-compose.yml
+#   docker compose build
+#   docker compose run --rm shopper migrate
+#   docker compose run --rm shopper token create --person operator --label compose --scopes all
+#   docker compose up -d
+services:
+  shopper:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: paapeshopper:local
+    restart: unless-stopped
+    ports:
+      # Publish on loopback of the host only; put a TLS reverse proxy in front
+      # if other machines need access.
+      - "127.0.0.1:8787:8787"
+    environment:
+      SHOPPER_DB: /data/shopper.db
+      SHOPPER_SOURCES: /app/sources
+      # SHOPPER_ADMIN_TOKEN: set through a secret file or your shell, never committed
+      # PAAPEOS_APP_SECRET_FILE: /run/secrets/paapeos_app_secret
+      RUST_LOG: info
+    volumes:
+      - ./data:/data
+    # secrets:
+    #   - paapeos_app_secret
+# secrets:
+#   paapeos_app_secret:
+#     file: ./secrets/paapeos_app_secret

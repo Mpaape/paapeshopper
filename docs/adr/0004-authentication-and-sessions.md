@@ -72,6 +72,19 @@ secrets and private caches when an account is revoked (`AC-10`).
     and revocation; interactive browser login and OAuth flows follow in
     Phase 2 and report `unsupported_operation` until then.
 
+### What this build implements
+
+Implemented and tested: bearer tokens stored as SHA-256 hashes with scopes
+and revocation, the optional bootstrap token, idempotent writes, signed
+cursors, ownership checks in the engine, the web session cookie with
+per-session CSRF token, the account state machine, account records keyed by
+person and source, and revocation deleting secret rows and account-scoped
+private listings. The `account_secrets` table stores ciphertext and nonce
+columns, but no AEAD vault service or key management is shipped yet, no API
+accepts a source secret, and `POST /api/v1/accounts/connect` answers
+`unsupported_operation` for sources that need an account. Those parts and
+the isolated browser worker remain deferred as listed in `docs/plan.md`.
+
 ## Consequences
 
 - A stolen database file exposes only token hashes, not usable credentials.

@@ -59,3 +59,7 @@ All notable changes to PaapeShopper are recorded here. The format follows
   one-shot `search` command; migration, backup and end-to-end tests cover
   all four surfaces over a real TCP listener with the worker creating an
   alert.
+- Documentation set (architecture, REST API, MCP tools, source manifest
+  DSL, operations/runbook, test plan with acceptance trace, implementation
+  status), CI workflow (fmt, clippy, tests, docs, release build) and
+  container files (Dockerfile, compose example).

@@ -52,13 +52,9 @@ enum Command {
         to: PathBuf,
     },
     /// Validate source manifests and list what they declare
-    SourceCheck {
-        /// Directory with real manifests (default: ./sources when it exists)
-        #[arg(long)]
-        sources: Option<PathBuf>,
-        /// Directory with synthetic fixtures (routes.json + sources/)
-        #[arg(long)]
-        fixtures: Option<PathBuf>,
+    Source {
+        #[command(subcommand)]
+        command: SourceCommand,
     },
     /// Run one search, wait for it and print the result page as JSON
     Search(SearchArgs),
@@ -81,6 +77,22 @@ struct ServeArgs {
     /// Scheduler tick period in milliseconds
     #[arg(long, default_value_t = 5000, env = "SHOPPER_WORKER_INTERVAL_MS")]
     worker_interval_ms: u64,
+}
+
+#[derive(Subcommand)]
+enum SourceCommand {
+    /// Compile every manifest and print what each source declares
+    Check(SourceCheckArgs),
+}
+
+#[derive(clap::Args)]
+struct SourceCheckArgs {
+    /// Directory with real manifests (default: ./sources when it exists)
+    #[arg(long)]
+    sources: Option<PathBuf>,
+    /// Directory with synthetic fixtures (routes.json + sources/)
+    #[arg(long)]
+    fixtures: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -202,19 +214,21 @@ async fn main() -> Result<()> {
             shopperd::backup(&cli.db, &to).await?;
             println!("backup written to {}", to.display());
         }
-        Command::SourceCheck { sources, fixtures } => {
-            let sources = sources.or_else(|| {
-                let default = PathBuf::from("sources");
-                default.is_dir().then_some(default)
-            });
-            let lines = shopperd::check_sources(sources.as_deref(), fixtures.as_deref())?;
-            if lines.is_empty() {
-                println!("no source manifests found");
+        Command::Source { command } => match command {
+            SourceCommand::Check(args) => {
+                let sources = args.sources.or_else(|| {
+                    let default = PathBuf::from("sources");
+                    default.is_dir().then_some(default)
+                });
+                let lines = shopperd::check_sources(sources.as_deref(), args.fixtures.as_deref())?;
+                if lines.is_empty() {
+                    println!("no source manifests found");
+                }
+                for line in lines {
+                    println!("{line}");
+                }
             }
-            for line in lines {
-                println!("{line}");
-            }
-        }
+        },
         Command::Token { command } => match command {
             TokenCommand::Create {
                 person,

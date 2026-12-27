@@ -605,6 +605,52 @@ async fn events_are_personal_cursor_paged_and_require_a_compatible_core() {
 }
 
 #[tokio::test]
+async fn private_picture_of_another_person_is_not_found() {
+    // AC-22: this build stores no private pictures and serves none; the route
+    // answers 404 to every person, so no gallery can leak across people.
+    let h = harness().await;
+    let bearer = auth();
+    for person in ["ana", "rui"] {
+        for id in [
+            "med_01j0000000000000000000000a",
+            "lst_01j0000000000000000000000a",
+        ] {
+            let (status, body) = call(
+                &h.router,
+                Method::GET,
+                &format!("/paapeos/v1/pictures/{id}"),
+                &[
+                    ("authorization", bearer.1.as_str()),
+                    ("x-paapeos-person", person),
+                    ("x-paapeos-version", "0.18.1"),
+                ],
+                None,
+            )
+            .await;
+            assert_ne!(
+                status,
+                StatusCode::OK,
+                "picture route must not serve content"
+            );
+            assert!(
+                status == StatusCode::NOT_FOUND || status == StatusCode::UNAUTHORIZED,
+                "status: {status}, body: {body}"
+            );
+        }
+    }
+    // Without the install secret even the route is refused.
+    let (status, _) = call(
+        &h.router,
+        Method::GET,
+        "/paapeos/v1/pictures/med_01j0000000000000000000000a",
+        &[("x-paapeos-person", "rui")],
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
 async fn search_finds_personal_favorites_only_and_respects_limits() {
     let h = harness().await;
     let bearer = auth();

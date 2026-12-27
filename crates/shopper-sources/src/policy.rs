@@ -115,6 +115,21 @@ mod tests {
     }
 
     #[test]
+    fn challenge_requires_intervention_and_pauses() {
+        // AC-08: a CAPTCHA or MFA challenge is persistent, not retried and
+        // never solved automatically.
+        use shopper_domain::ErrorCode;
+        assert!(ErrorCode::ChallengeRequired.requires_intervention());
+        assert!(!ErrorCode::ChallengeRequired.is_transient());
+        assert!(ErrorCode::AuthExpired.requires_intervention());
+        assert!(ErrorCode::ChallengeRequired.http_status() == 409);
+        // Transient errors stay retryable; challenge does not.
+        assert!(ErrorCode::RateLimited.is_transient());
+        assert!(ErrorCode::UpstreamTimeout.is_transient());
+        assert_eq!(backoff_ms(1, None, 1_000, 60, 0, 0), 1_000);
+    }
+
+    #[test]
     fn circuit_opens_after_three_relevant_failures() {
         assert!(!circuit_should_open(0));
         assert!(!circuit_should_open(2));

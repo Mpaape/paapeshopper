@@ -1,67 +1,89 @@
 # Implementation plan and status
 
-The plan follows section 16 of issue Mpaape/paapeos#151. One commit per step
-that compiles; this file records what is done and the evidence.
+The plan follows section 16 of issue Mpaape/paapeos#151. One small commit per
+step that builds; this file records what is done in this repository and what
+is deliberately deferred, with honest evidence.
 
 ## Phase 0 — investigation and ADRs
 
-- [x] Repository rules, license, changelog
+- [x] Repository rules, license, changelog, AGENTS.md
 - [x] ADRs 0001–0007 (architecture, persistence, source contract, auth,
       policy and scheduling, MCP, updates)
 - [x] Catalog of 112 candidate origins (`catalog/candidates.json`)
-- [x] Threat model and certification matrix
-- [ ] Real-origin investigations (requires external terms review; tracked in
-      `docs/certification-matrix.md`, none started here)
+- [x] Threat model and certification matrix with every real origin
+      `pending` / `candidate` (none certified)
+- [ ] Real-origin investigations (terms, APIs, feeds per origin) — requires
+      per-origin review outside this repository; nothing is claimed
 
 ## Phase 1 — deterministic core
 
-- [x] Workspace, money, listing and offer types, errors and invariants
-- [x] Manifest DSL, validation, transforms, HTML/JSON extraction
+- [x] Workspace, exact money, listings, offers, conditions, price kinds,
+      errors and invariants
+- [x] Manifest DSL validation, transforms, HTML/JSON extraction, drift vs
+      empty evidence
 - [x] Source registry, generic manifest adapter, guarded HTTP transport,
-      fixture transport
-- [x] SQLite WAL store, migrations, dedup keys, cache scopes
-- [x] Federated search with per-source states, partial results, local
-      filters, deterministic ordering, signed cursor
-- [x] Favorites, collections, query history, saved searches
-- [x] Watches (listing and query), price history, occurrences, outbox,
-      scheduler tick
-- [x] REST API with scopes, idempotency, SSE progress, health
-- [x] MCP read and write tools with annotations
-- [x] Web interface and paapeOS app protocol endpoints
-- [x] `paapeshopperd` binary, configuration, CLI, worker
+      fixture transport with three synthetic origins
+- [x] SQLite WAL store, migrations, dedup keys, price history, scopes
+- [x] Federated search: parallel sources, per-source states, deadlines,
+      cancellation, circuit check, residual local filters with exclusions,
+      progressive results, deterministic ordering, signed cursor
+- [x] Favorites, collections, history, saved searches
+- [x] Watches (listing price/availability and query new-results), baseline
+      rules, hysteresis/rearm, price history, occurrences, outbox, worker tick
+- [x] REST API with scopes, idempotency, SSE, health, uniform errors
+- [x] MCP read and write tools over Streamable HTTP with annotations
+- [x] Web interface (Explorar, Detalhe, Favoritos, Monitores, Alertas,
+      Fontes, Contas, Administração) with progressive fragments
+- [x] paapeOS app protocol adapter using `paapeos-app-sdk` 0.18.1
+- [x] `paapeshopperd` binary, CLI, composition, worker
 
 ## Phase 2 — browser and accounts
 
-- [x] Account records, state machine, revocation clearing private data
-- [x] Session state persisted and secret vault (AEAD) for API-key accounts
-- [ ] Interactive Chromium login worker (CDP) — deferred; requires a browser
-      worker and an authorized origin; reported as unsupported until present
-- [ ] OAuth authorization-code + PKCE flows — deferred per source evidence
+- [x] Account records, state machine, revocation deleting secret rows and
+      account-scoped private cache; account secrets table (ciphertext/nonce
+      columns) exists
+- [ ] Interactive Chromium login worker (CDP) — deferred; not present, and
+      `POST /api/v1/accounts/connect` answers `unsupported_operation`
+- [ ] OAuth authorization-code + PKCE flows, API-key vault encryption
+      (AEAD key management) — deferred; schema columns exist, encryption
+      service is not shipped, no secret is accepted over the API
 
 ## Phase 3 — UI and paapeOS
 
-- [x] Server-rendered pages: Explore, Detail, Favorites, Monitors, Alerts,
-      Sources, Accounts, Administration with progressive search
-- [x] `paapeos-app.toml`, manifest endpoint, health/ready, screens, search,
-      actions and events with person header and install bearer
-- [ ] `paapeos app check` against the current paapeOS binary in CI
+- [x] Server-rendered pages in pt-BR, progressive search fragments, CSRF,
+      CSP headers
+- [x] `paapeos-app.toml` (validated by `Manifest::from_toml` in tests) and
+      manifest/health/screens/actions/events/search routes
+- [x] `paapeos app validate .` with paapeOS 0.18.1 accepts the manifest
+      (`paapeshopper 0.1.0 is a valid manifest ... 4 widgets, 4 actions,
+      1 events`); the validator notes that section `shopping` must exist in
+      the installation
+- [ ] Live `paapeos app check` against a running daemon installed in a
+      paapeOS instance — not run here; it needs an installation with a
+      declared `shopping` section and the install secret
 
 ## Phase 4 — monitoring and MCP
 
 - [x] Watch evaluation in one transaction with occurrences and outbox
 - [x] MCP tools for reading and for favorites/watches
-- [x] Export, deletion, backup, Dockerfile and compose example
-- [ ] Real Hermes / ChatGPT client validation (needs external clients)
+- [x] Export, deletion endpoints, online backup, Dockerfile and compose
+- [x] Web session login, alert inbox, mark read
+- [ ] Real Hermes / ChatGPT client validation — needs external clients;
+      compatibility is tested against the MCP wire contract only
+- [ ] Prometheus/OpenMetrics exporter — not shipped; structured logs and
+      source health API exist
 
 ## Phase 5 — Brazilian coverage
 
-- [x] Catalog and coverage counters; synthetic fixture origins
-- [ ] Real origin adapters and certifications — blocked on per-origin
-      authorization evidence; none is claimed
+- [x] Catalog (112), coverage counters, synthetic fixture origins
+- [ ] Real origin manifests/adapters and certifications — blocked on
+      per-origin authorization evidence; none is claimed. `sources/` holds
+      only a README until a reviewed manifest exists
 
 ## Phase 6 — evolution
 
-- [x] Signed catalog index verification, staged update, rollback over
-      database-backed active-version pointer with fixture catalogs
-- [ ] Executable extension runtime (separate ADR and security gates)
+- [ ] Signed catalog index verification, staged update, atomic activation,
+      rollback — designed in ADR 0007, **not yet implemented** (no tests yet)
+- [ ] Executable extension runtime — requires a separate ADR and security
+      gates; out of P0
 - [ ] Checkout, second factor and PaapeFinance — explicitly out of P0

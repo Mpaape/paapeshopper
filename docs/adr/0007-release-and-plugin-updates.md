@@ -35,12 +35,13 @@ behind a separate ADR and security gates.
    history, listing ids) is independent of the package version. Rollback
    returns to the last intact, compatible, non-revoked version.
 4. **P0 delivery.** Sources shipped in this repository are validated at
-   startup and by `paapeshopperd source check`; the store records installed
-   version, source of origin and state. The index client, signature
-   verification and hot activation are implemented as the catalog module with
-   fixture catalogs in tests and a local-directory catalog provider; a remote
-   official catalog is published separately and remains optional. No
-   executable third-party runtime is loaded; manifests are data only.
+   startup and by `paapeshopperd source check`; each manifest carries its own
+   SemVer version and `extractor_version` (`id@version`) in provenance. No
+   executable third-party runtime is loaded; manifests are data only. The
+   signed index client, Ed25519 verification, staged activation and rollback
+   pipeline are **specified by this ADR as the next increment and are not yet
+   implemented** (no catalog module, no fixture-catalog tests). They are
+   tracked as open in `docs/plan.md`; this ADR does not claim them as shipped.
 5. **Channels and pins.** Stable and experimental channels, per-source
    version pin, manual or automatic check every 6 h with jitter, and
    opt-in auto-update per source. Any new domain, capability or permission

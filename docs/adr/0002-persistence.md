@@ -24,6 +24,10 @@ must be trivially backed up and restored (`AC-27`).
    database needed) is the single P0 backend. WAL gives concurrent readers
    with one writer, `BEGIN IMMEDIATE` serializes short write transactions,
    and the whole store is one file plus its WAL and shared-memory files.
+   Implemented: a four-connection pool, `busy_timeout` 10 s, `foreign_keys`,
+   every write transaction started with `BEGIN IMMEDIATE`, and a concurrency
+   test where two fixture sources record listings in parallel without
+   `SQLITE_BUSY` races.
 2. **No second backend behind `#[cfg]`.** Repositories live in
    `shopper-store` behind ports defined in `shopper-domain`/`shopper-engine`.
    A PostgreSQL backend would be another implementation of those ports, taken
