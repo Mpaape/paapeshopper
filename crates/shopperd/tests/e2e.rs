@@ -254,7 +254,7 @@ async fn the_daemon_serves_all_four_surfaces_and_the_worker_creates_alerts() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "paapeos screen: {screen}");
-    assert_eq!(screen["blocks"][0]["type"], "hero");
+    assert_eq!(screen["blocks"][0]["type"], "form");
     let (status, action, _) = send(
         &client,
         Method::POST,

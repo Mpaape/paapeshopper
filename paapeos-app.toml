@@ -7,7 +7,7 @@ manifest_version = 1
 
 [app]
 id = "paapeshopper"
-version = "0.1.0"
+version = "0.1.1"
 name = "PaapeShopper"
 names = { pt = "PaapeShopper", es = "PaapeShopper" }
 summary = "Deterministic marketplace search, favorites and price monitors."
@@ -39,8 +39,8 @@ placement = "screen"
 title = "Explore"
 titles = { pt = "Explorar", es = "Explorar" }
 screen = "explore"
-blocks = ["hero", "cards", "notice"]
-refresh_seconds = 30
+blocks = ["form", "table", "cards", "notice"]
+refresh_seconds = 10
 
 [[widgets]]
 id = "favorites"
@@ -70,6 +70,22 @@ blocks = ["hero", "table", "notice"]
 refresh_seconds = 60
 
 # Personal actions for members; the core checks role, grant and audit.
+[[actions]]
+id = "search_products"
+label = "Search"
+labels = { pt = "Buscar", es = "Buscar" }
+role = "member"
+personal = true
+confirm = "Search the enabled stores?"
+confirms = { pt = "Pesquisar nas lojas habilitadas?", es = "¿Buscar en las tiendas habilitadas?" }
+audit = { verb = "shopper.search", target = "marketplace search" }
+
+[[actions.params]]
+name = "query"
+label = "Produto"
+type = "string"
+max_length = 256
+
 [[actions]]
 id = "favorite_add"
 label = "Add to favorites"
