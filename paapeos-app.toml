@@ -7,7 +7,7 @@ manifest_version = 1
 
 [app]
 id = "paapeshopper"
-version = "0.2.1"
+version = "0.2.2"
 name = "PaapeShopper"
 names = { pt = "PaapeShopper", es = "PaapeShopper" }
 summary = "Deterministic marketplace search, favorites and price monitors."

@@ -876,6 +876,8 @@ async fn ui_source_action(
 struct TicketQuery {
     #[serde(default)]
     ticket: String,
+    #[serde(default)]
+    source: Option<String>,
 }
 
 async fn sources_with_auth(
@@ -935,7 +937,7 @@ async fn accounts_connect_ticket(
     State(engine): State<EngineState>,
     Query(query): Query<TicketQuery>,
 ) -> Response {
-    let Some((_principal, session)) = engine.redeem_portal_ticket(&query.ticket).await else {
+    let Some((principal, session)) = engine.redeem_portal_ticket(&query.ticket).await else {
         return html_response(
             StatusCode::UNAUTHORIZED,
             pages::login(Some(
@@ -943,7 +945,17 @@ async fn accounts_connect_ticket(
             )),
         );
     };
-    let mut response = redirect("/accounts");
+    let mut location = "/accounts".to_owned();
+    if let Some(source) = query
+        .source
+        .as_deref()
+        .and_then(|id| SourceId::parse(id).ok())
+    {
+        if let Ok(login_id) = engine.start_browser_login(&principal, &source).await {
+            location = format!("/accounts/login/{login_id}");
+        }
+    }
+    let mut response = redirect(&location);
     let cookie =
         format!("{PORTAL_COOKIE}={session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=1800");
     if let Ok(value) = HeaderValue::from_str(&cookie) {

@@ -250,16 +250,35 @@ impl PaapeosApp {
                 cards,
             });
         }
-        if let Some(url) = self.web_url("/") {
-            blocks.push(Block::Cards {
-                title: "Interface completa".into(),
-                style: CardStyle::Panel,
-                cards: vec![Card {
-                    title: "Abrir o PaapeShopper".into(),
-                    url: Some(url),
-                    ..Card::default()
-                }],
-            });
+        let sources = self.engine.list_sources().await.unwrap_or_default();
+        if let Some(source) = sources.iter().find(|view| {
+            view.descriptor
+                .operations
+                .iter()
+                .any(|op| op.auth == shopper_domain::source::AuthKind::WebSession)
+        }) {
+            if let Some(url) = self.web_url("/") {
+                if let Ok(ticket) = self.engine.issue_portal_ticket(principal).await {
+                    let source_id = source.descriptor.id.to_string();
+                    if let Some(link) = self.web_url(&format!(
+                        "/accounts/connect?ticket={ticket}&source={source_id}"
+                    )) {
+                        let _ = url;
+                        blocks.push(Block::Cards {
+                            title: "Minhas contas".into(),
+                            style: CardStyle::Panel,
+                            cards: vec![Card {
+                                title: format!("Conectar {}", source.descriptor.name),
+                                subtitle: Some(
+                                    "Entrar no site pelo celular e consultar seus dados".into(),
+                                ),
+                                url: Some(link),
+                                ..Card::default()
+                            }],
+                        });
+                    }
+                }
+            }
         }
         ScreenAnswer::new(blocks)
     }

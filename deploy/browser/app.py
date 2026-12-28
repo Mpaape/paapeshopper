@@ -37,7 +37,15 @@ def state(page):
 
 
 def new_context(storage_state=None):
-    kwargs = {"viewport": {"width": 390, "height": 780}, "locale": "pt-BR"}
+    kwargs = {
+        "viewport": {"width": 390, "height": 780},
+        "locale": "pt-BR",
+        "timezone_id": "America/Sao_Paulo",
+        "user_agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+        "is_mobile": True,
+        "has_touch": True,
+        "extra_http_headers": {"Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8"},
+    }
     if storage_state is not None:
         kwargs["storage_state"] = storage_state
     return BROWSER.new_context(**kwargs)
@@ -182,7 +190,7 @@ def main():
     PLAYWRIGHT = sync_playwright().start()
     BROWSER = PLAYWRIGHT.chromium.launch(
         headless=True,
-        args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
+        args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-blink-features=AutomationControlled"],
     )
     server = HTTPServer(("0.0.0.0", 3000), Handler)
     print("browser worker listening on 3000", flush=True)

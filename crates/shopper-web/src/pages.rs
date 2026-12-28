@@ -1142,7 +1142,7 @@ pub fn account_login(principal: &Principal, csrf: &str, login_id: &str) -> Html 
         html! {
             section.panel {
                 h1 { "Entrar no site" }
-                p.muted { "Toque na imagem para clicar. Digite nos campos abaixo; você resolve o login e qualquer desafio diretamente no site. Depois entre na página que quer consultar (ex.: Favoritos)." }
+                p.muted { "Toque na imagem para clicar. Digite nos campos abaixo; você resolve o login e qualquer desafio diretamente no site. Depois entre na página que quer consultar (ex.: Minhas compras)." }
                 form method="post" action=(action) {
                     input type="hidden" name="_csrf" value=(csrf);
                     input type="hidden" name="action" value="click";
@@ -1170,8 +1170,7 @@ pub fn account_login(principal: &Principal, csrf: &str, login_id: &str) -> Html 
                 form.inline method="post" action=(action) {
                     input type="hidden" name="_csrf" value=(csrf);
                     input type="hidden" name="action" value="navigate";
-                    button type="submit" name="url" value="https://www.mercadolivre.com.br/favoritos" { "Favoritos" }
-                    button type="submit" name="url" value="https://www.mercadolivre.com.br/compras" { "Compras" }
+                    button type="submit" name="url" value="https://myaccount.mercadolivre.com.br/purchases/list" { "Minhas compras" }
                 }
                 form method="post" action=(action) {
                     input type="hidden" name="_csrf" value=(csrf);
