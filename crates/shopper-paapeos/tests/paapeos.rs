@@ -114,7 +114,7 @@ fn manifest_is_valid_and_declares_the_documented_contract() {
     assert_eq!(manifest.app.section.as_str(), "shopping");
     assert_eq!(manifest.app.places.len(), 4);
     assert_eq!(manifest.widgets.len(), 4);
-    assert_eq!(manifest.actions.len(), 4);
+    assert_eq!(manifest.actions.len(), 5);
     assert_eq!(manifest.events.len(), 1);
     let search = manifest.search.as_ref().unwrap();
     assert_eq!(search.kinds.len(), 1);
@@ -232,8 +232,7 @@ async fn screens_show_no_personal_data_without_a_person_and_real_data_with_one()
         assert_eq!(blocks.last().unwrap()["type"], "notice");
         assert_eq!(blocks.last().unwrap()["tone"], "empty");
     }
-    // Explore shows a hero, an informational empty-alerts notice and a link
-    // card to the dedicated interface.
+    // The portal is usable even when the standalone interface is private.
     let (status, explore_empty) = call(
         &h.router,
         Method::GET,
@@ -244,13 +243,11 @@ async fn screens_show_no_personal_data_without_a_person_and_real_data_with_one()
     .await;
     assert_eq!(status, StatusCode::OK);
     let blocks = explore_empty["blocks"].as_array().unwrap();
-    assert_eq!(blocks[0]["type"], "hero");
+    assert_eq!(blocks[0]["type"], "form");
+    assert!(!explore_empty.to_string().contains(WEB_BASE));
     assert!(blocks
         .iter()
         .any(|b| b["type"] == "notice" && b["tone"] == "empty"));
-    assert!(blocks
-        .iter()
-        .any(|b| b["type"] == "cards" && b["title"] == "Interface completa"));
 
     // Create a favorite and a watch for ana through the engine, then read the screens.
     let detail = h
@@ -297,10 +294,7 @@ async fn screens_show_no_personal_data_without_a_person_and_real_data_with_one()
         blocks[1]["cards"][0]["title"],
         "SNES usado com dois controles"
     );
-    assert_eq!(
-        blocks[1]["cards"][0]["url"],
-        format!("{WEB_BASE}/listings/{listing_id}")
-    );
+    assert_eq!(blocks[1]["cards"][0]["url"], detail.card.url.as_str());
     let text = favorites.to_string();
     assert!(text.contains("R$ 220,00"), "{text}");
 
@@ -331,9 +325,8 @@ async fn screens_show_no_personal_data_without_a_person_and_real_data_with_one()
     )
     .await;
     let blocks = explore["blocks"].as_array().unwrap();
-    assert_eq!(blocks[0]["type"], "hero");
-    assert!(blocks.iter().any(|b| b["type"] == "cards"));
-    assert!(explore.to_string().contains("alertas recentes"));
+    assert_eq!(blocks[0]["type"], "form");
+    assert!(!explore.to_string().contains(WEB_BASE));
 }
 
 #[tokio::test]
@@ -539,10 +532,7 @@ async fn events_are_personal_cursor_paged_and_require_a_compatible_core() {
         .as_str()
         .unwrap()
         .contains("SNES usado com dois controles"));
-    assert_eq!(
-        list[0]["url"],
-        format!("{WEB_BASE}/listings/{}", detail.card.listing_id)
-    );
+    assert_eq!(list[0]["url"], detail.card.url.as_str());
     assert_eq!(events["next"], occurrence_id);
 
     // Cursor paging: after the last event there is nothing new.
@@ -685,10 +675,7 @@ async fn search_finds_personal_favorites_only_and_respects_limits() {
     assert_eq!(results.len(), 1);
     assert_eq!(results[0]["kind"], "listing");
     assert_eq!(results[0]["title"], "SNES usado com dois controles");
-    assert_eq!(
-        results[0]["url"],
-        format!("{WEB_BASE}/listings/{}", detail.card.listing_id)
-    );
+    assert_eq!(results[0]["url"], detail.card.url.as_str());
 
     // Query too short, no match, another person and no person: no results, never an error.
     let (_, short) = call(
@@ -733,4 +720,43 @@ async fn search_finds_personal_favorites_only_and_respects_limits() {
     .await;
     assert!(anonymous["results"].as_array().unwrap().is_empty());
     let _ = SourceId::parse("loja-exemplo").unwrap();
+}
+
+#[tokio::test]
+async fn portal_search_opens_store_results_and_keeps_people_separate() {
+    let h = harness().await;
+    let bearer = auth();
+    let headers = [
+        ("authorization", bearer.1.as_str()),
+        ("x-paapeos-person", "ana"),
+        ("x-paapeos-role", "member"),
+        ("x-paapeos-version", "0.18.1"),
+    ];
+    let (_, action) = call(
+        &h.router,
+        Method::POST,
+        "/paapeos/v1/actions/search_products",
+        &headers,
+        Some(json!({"request_id":"search-1","params":{"query":"snes"}})),
+    )
+    .await;
+    assert_eq!(action["outcome"], "succeeded", "{action}");
+    let path = "/paapeos/v1/screens/explore";
+    let (_, view) = call(&h.router, Method::GET, path, &headers, None).await;
+    let table = view["blocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["type"] == "table")
+        .expect("products");
+    let row = &table["rows"][0];
+    assert_eq!(row[0]["type"], "link");
+    assert!(row[0]["url"].as_str().unwrap().starts_with("https://"));
+    assert_eq!(row[3]["command"]["id"], "app.paapeshopper.favorite_add");
+    assert!(!view.to_string().contains(WEB_BASE));
+    let mut other = headers;
+    other[1].1 = "rui";
+    let (_, view) = call(&h.router, Method::GET, path, &other, None).await;
+    assert!(!view.to_string().contains("snes"));
+    assert!(!view.to_string().contains("Produtos"));
 }

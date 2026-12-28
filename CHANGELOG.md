@@ -6,6 +6,10 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Search across enabled stores from Explore inside paapeOS. Results show the store, price and a personal favourite button. Private deployments no longer send a phone to its own loopback address.
+
 ### Added
 
 - Initial repository rules, roadmap and architecture decision records for

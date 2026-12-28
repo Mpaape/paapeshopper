@@ -42,7 +42,7 @@ pattern:
 Key points: paapeOS must have apps enabled (`[app_platform] enabled = true`),
 the section `shopping` declared, and `paapeshopper.paapeshopper.svc.cluster.local:8787`
 in `allowed_hosts`. Install with
-`paapeos app install --endpoint http://paapeshopper.paapeshopper.svc.cluster.local:8787 --grant-notify --grant-action favorite_add --grant-action favorite_remove --grant-action watch_pause --grant-action watch_resume`
+`paapeos app install --endpoint http://paapeshopper.paapeshopper.svc.cluster.local:8787 --grant-notify --grant-action search_products --grant-action favorite_add --grant-action favorite_remove --grant-action watch_pause --grant-action watch_resume`
 and store the secret printed once in the `paapeshopper-secret` Secret (key
 `app_secret`). The daemon exposes the manifest and `/paapeos/v1/health`
 without the secret and refuses every other protocol route with 401 until the
@@ -135,3 +135,10 @@ as fixtures everywhere and never count as coverage.
 - Listing titles/descriptions/attributes are escaped by the web templates and
   treated as untrusted text by MCP; the web UI sends CSP, nosniff, frame-deny
   and no-referrer headers.
+
+
+Explore searches enabled sources using the signed-in paapeOS person. The latest
+run is shown for up to 30 minutes or until the daemon restarts. Reopen Explore
+after the screen cache expires (10 seconds) to see slow sources. Product links
+open the store. An optional standalone interface requires a reachable address
+and its own login. Loopback addresses are omitted from portal links.

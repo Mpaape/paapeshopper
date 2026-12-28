@@ -4,7 +4,12 @@
 //! answers for the person key the core names (`X-Paapeos-Person`), and shows
 //! no personal data when it is absent.
 
+use shopper_domain::search::{SearchRequest, SearchState};
+use shopper_domain::SearchId;
+use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tokio::sync::Mutex;
 
 use axum::Router;
 use paapeos_app_sdk::ui::{Block, Card, CardStyle, Cell, Column, Fact, Health, Status, Tone};
@@ -25,6 +30,9 @@ pub struct PaapeosApp {
     engine: Arc<Engine>,
     manifest: Manifest,
     web_base_url: String,
+    // The engine owns results and checks ownership. Keep only the latest
+    // run pointer per person for the interactive portal session.
+    recent: Mutex<HashMap<PersonId, (Instant, SearchId, String)>>,
 }
 
 impl PaapeosApp {
@@ -34,6 +42,7 @@ impl PaapeosApp {
         Ok(Self {
             engine,
             manifest,
+            recent: Mutex::new(HashMap::new()),
             web_base_url: web_base_url.into().trim_end_matches('/').to_owned(),
         })
     }
@@ -53,6 +62,24 @@ impl PaapeosApp {
     }
 
     fn web_url(&self, path: &str) -> Option<String> {
+        let base = url::Url::parse(&self.web_base_url).ok()?;
+        if !base.username().is_empty()
+            || base.password().is_some()
+            || base.query().is_some()
+            || base.fragment().is_some()
+        {
+            return None;
+        }
+        match base.host()? {
+            url::Host::Domain(host)
+                if host.trim_end_matches('.') == "localhost" || host.ends_with(".localhost") =>
+            {
+                return None
+            }
+            url::Host::Ipv4(ip) if ip.is_loopback() || ip.is_unspecified() => return None,
+            url::Host::Ipv6(ip) if ip.is_loopback() || ip.is_unspecified() => return None,
+            _ => {}
+        }
         let url = format!("{}{}", self.web_base_url, path);
         ((url.starts_with("http://") || url.starts_with("https://")) && url.len() <= 2048)
             .then_some(url)
@@ -71,48 +98,113 @@ impl PaapeosApp {
     }
 
     async fn explore(&self, principal: &Principal) -> ScreenAnswer {
-        let sources = self.engine.list_sources().await.unwrap_or_default();
-        let enabled = sources
-            .iter()
-            .filter(|source| source.enabled)
-            .collect::<Vec<&SourceView>>();
-        let fixtures = enabled.iter().filter(|source| source.fixture).count();
+        let mut blocks = Vec::new();
+        if let Ok(form) = paapeos_app_sdk::form(
+            &self.manifest,
+            "search_products",
+            "Buscar produtos",
+            [("query", "")],
+        ) {
+            blocks.push(form);
+        }
+        let recent = self.recent.lock().await.get(&principal.person_id).cloned();
+        if let Some((_, id, query)) =
+            recent.filter(|(at, _, _)| at.elapsed() < Duration::from_secs(1800))
+        {
+            match self
+                .engine
+                .search_page(principal, &id, None, Some(20))
+                .await
+            {
+                Ok(page) => {
+                    let text = match page.status {
+                        SearchState::Queued | SearchState::Running => {
+                            "Buscando nas lojas. Reabra Explorar para atualizar."
+                        }
+                        SearchState::Failed => {
+                            "As lojas não responderam. Confira Fontes e tente novamente."
+                        }
+                        SearchState::Cancelled => "Busca cancelada.",
+                        SearchState::Partial => {
+                            "Resultados parciais. Algumas lojas não responderam."
+                        }
+                        SearchState::Complete if page.items.is_empty() => {
+                            "Nenhum produto encontrado. Tente outro termo."
+                        }
+                        SearchState::Complete => "Toque em um produto para abrir a loja.",
+                    };
+                    blocks.push(Block::Notice {
+                        title: format!("{} · {} resultados", query, page.total),
+                        tone: if page.status == SearchState::Failed {
+                            Tone::Failed
+                        } else if page.items.is_empty() {
+                            Tone::Empty
+                        } else {
+                            Tone::Good
+                        },
+                        text: text.into(),
+                        detail: None,
+                        code: None,
+                    });
+                    let rows: Vec<_> = page
+                        .items
+                        .into_iter()
+                        .map(|card| {
+                            let favorite = button(
+                                &self.manifest,
+                                "favorite_add",
+                                [("listing_id", card.listing_id.to_string())],
+                            )
+                            .unwrap_or_else(|_| Cell::text("Indisponível"));
+                            vec![
+                                Cell::Link {
+                                    text: card.title,
+                                    url: card.url.as_str().to_owned(),
+                                },
+                                Cell::text(
+                                    card.price
+                                        .as_ref()
+                                        .map(|m| m.format_localized("pt-BR"))
+                                        .unwrap_or_else(|| "Preço não informado".into()),
+                                ),
+                                Cell::text(card.source_id.to_string()),
+                                favorite,
+                            ]
+                        })
+                        .collect();
+                    if !rows.is_empty() {
+                        blocks.push(Block::Table {
+                            title: "Produtos".into(),
+                            note: None,
+                            columns: vec![
+                                Column::text("Produto"),
+                                Column::text("Preço"),
+                                Column::text("Loja"),
+                                Column::text("Favoritos"),
+                            ],
+                            rows,
+                        });
+                    }
+                }
+                Err(_) => blocks.push(Block::Notice {
+                    title: "Busca indisponível".into(),
+                    tone: Tone::NotConfigured,
+                    text: "Faça uma nova busca.".into(),
+                    detail: None,
+                    code: None,
+                }),
+            }
+        }
         let alerts = self
             .engine
             .list_alerts(principal, false, 4)
             .await
             .unwrap_or_default();
-        let health = overall_health(&enabled);
-        let mut blocks = vec![Block::Hero {
-            eyebrow: "PaapeShopper".to_owned(),
-            headline: format!(
-                "{} fonte(s) habilitada(s) para busca{}.",
-                enabled.len(),
-                if fixtures > 0 {
-                    format!(" ({fixtures} sintética(s) de teste)")
-                } else {
-                    String::new()
-                }
-            ),
-            health,
-            facts: vec![
-                Fact {
-                    value: enabled.len().to_string(),
-                    label: "fontes habilitadas".to_owned(),
-                },
-                Fact {
-                    value: alerts.len().to_string(),
-                    label: "alertas recentes".to_owned(),
-                },
-            ],
-        }];
         if alerts.is_empty() {
             blocks.push(Block::Notice {
                 title: "Alertas".to_owned(),
                 tone: Tone::Empty,
-                text:
-                    "Nenhum alerta recente. Crie monitores de preço na interface do PaapeShopper."
-                        .to_owned(),
+                text: "Nenhum alerta recente.".to_owned(),
                 detail: None,
                 code: None,
             });
@@ -132,7 +224,8 @@ impl PaapeosApp {
                                 condition_pt(card.condition)
                             )),
                             vec![format!("Evento: {}", alert.occurrence.event_kind)],
-                            self.web_url(&format!("/listings/{}", card.listing_id)),
+                            self.web_url(&format!("/listings/{}", card.listing_id))
+                                .or_else(|| Some(card.url.as_str().to_owned())),
                         ),
                         None => (
                             "Anúncio indisponível".to_owned(),
@@ -145,9 +238,7 @@ impl PaapeosApp {
                         title,
                         subtitle,
                         lines,
-                        footer: Some(
-                            "Dados da origem; abra o PaapeShopper para detalhes.".to_owned(),
-                        ),
+                        footer: Some("Abra o anúncio para conferir a oferta.".to_owned()),
                         url,
                         ..Card::default()
                     }
@@ -159,20 +250,17 @@ impl PaapeosApp {
                 cards,
             });
         }
-        blocks.push(Block::Cards {
-            title: "Interface completa".to_owned(),
-            style: CardStyle::Panel,
-            cards: vec![Card {
-                title: "Abrir o PaapeShopper".to_owned(),
-                subtitle: Some("Explorar, filtros, detalhes, favoritos e monitores".to_owned()),
-                lines: vec![
-                    "A pesquisa federada, os detalhes e o histórico ficam na interface dedicada."
-                        .to_owned(),
-                ],
-                url: self.web_url("/"),
-                ..Card::default()
-            }],
-        });
+        if let Some(url) = self.web_url("/") {
+            blocks.push(Block::Cards {
+                title: "Interface completa".into(),
+                style: CardStyle::Panel,
+                cards: vec![Card {
+                    title: "Abrir o PaapeShopper".into(),
+                    url: Some(url),
+                    ..Card::default()
+                }],
+            });
+        }
         ScreenAnswer::new(blocks)
     }
 
@@ -225,7 +313,9 @@ impl PaapeosApp {
                             .clone()
                             .map(|note| vec![format!("Nota: {note}")])
                             .unwrap_or_default(),
-                        url: self.web_url(&format!("/listings/{}", card.listing_id)),
+                        url: self
+                            .web_url(&format!("/listings/{}", card.listing_id))
+                            .or_else(|| Some(card.url.as_str().to_owned())),
                         ..Card::default()
                     },
                     None => Card {
@@ -445,6 +535,41 @@ impl App for PaapeosApp {
             ));
         };
         match action {
+            "search_products" => {
+                let Some(query) = request
+                    .text("query")
+                    .map(str::trim)
+                    .filter(|q| !q.is_empty())
+                else {
+                    return Ok(ActionAnswer::failed_at("query", "Digite um produto."));
+                };
+                let search = SearchRequest {
+                    query: query.to_owned(),
+                    limit: Some(20),
+                    ..Default::default()
+                };
+                let run = match self.engine.start_search(&principal, search).await {
+                    Ok(run) => run,
+                    Err(_) => return Ok(ActionAnswer::failed(
+                        "Não foi possível iniciar a busca. Confira as fontes e tente novamente.",
+                    )),
+                };
+                {
+                    let mut recent = self.recent.lock().await;
+                    recent.retain(|_, (at, _, _)| at.elapsed() < Duration::from_secs(1800));
+                    recent.insert(
+                        principal.person_id.clone(),
+                        (Instant::now(), run.id.clone(), query.to_owned()),
+                    );
+                }
+                let _ = self
+                    .engine
+                    .wait_for_search(&run.id, Duration::from_millis(1500))
+                    .await;
+                Ok(ActionAnswer::succeeded(
+                    "Busca iniciada. Consulte os resultados em Explorar.",
+                ))
+            }
             "favorite_add" => {
                 let Some(id) = request
                     .text("listing_id")
@@ -561,7 +686,9 @@ impl App for PaapeosApp {
             };
             let text = truncate_chars(&format!("Alerta: {title} — {price}"), 480);
             let mut event = AppEvent::new("alert_created", occurrence.id.as_str(), text);
-            event.url = self.web_url(&format!("/listings/{}", occurrence.listing_id));
+            event.url = self
+                .web_url(&format!("/listings/{}", occurrence.listing_id))
+                .or_else(|| alert.card.as_ref().map(|card| card.url.as_str().to_owned()));
             next = occurrence.id.as_str().to_owned();
             events.push(event);
         }
@@ -606,7 +733,9 @@ impl App for PaapeosApp {
                 condition_pt(card.condition)
             );
             let mut result = shopper_search_result(&card.title, subtitle);
-            result.url = self.web_url(&format!("/listings/{}", card.listing_id));
+            result.url = self
+                .web_url(&format!("/listings/{}", card.listing_id))
+                .or_else(|| Some(card.url.as_str().to_owned()));
             results.push(result);
             if results.len() >= max {
                 break;

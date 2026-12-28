@@ -36,14 +36,14 @@ apps):
 ```sh
 # build from the repository root
 docker buildx build --platform linux/amd64 -f deploy/Dockerfile \
-  -t ghcr.io/mpaape/paapeshopper:0.1.0 --load .
+  -t ghcr.io/mpaape/paapeshopper:0.1.1 --load .
 
 # option A: push to the (private) registry, then pull normally
-docker push ghcr.io/mpaape/paapeshopper:0.1.0
+docker push ghcr.io/mpaape/paapeshopper:0.1.1
 
 # option B (homelab, private package, no registry pull): import on every node
 # that can run the PVC, e.g. the two storage nodes
-docker save ghcr.io/mpaape/paapeshopper:0.1.0 | gzip > /tmp/paapeshopper.tar.gz
+docker save ghcr.io/mpaape/paapeshopper:0.1.1 | gzip > /tmp/paapeshopper.tar.gz
 # on each node:
 k3s ctr images import /tmp/paapeshopper.tar.gz
 ```
@@ -73,6 +73,7 @@ From a host with the `paapeos` CLI and an operator token:
 paapeos app install \
   --endpoint http://paapeshopper.paapeshopper.svc.cluster.local:8787 \
   --grant-notify \
+  --grant-action search_products \
   --grant-action favorite_add \
   --grant-action favorite_remove \
   --grant-action watch_pause \
@@ -140,6 +141,8 @@ refresh what paapeOS knows about the app:
 ```sh
 kubectl apply -f deploy/k8s/paapeshopper.yaml
 paapeos app update paapeshopper
+# For an installation with the standard grants, add search and retain the others.
+paapeos app update paapeshopper --grant-notify --grant-action search_products --grant-action favorite_add --grant-action favorite_remove --grant-action watch_pause --grant-action watch_resume
 ```
 
 Migrations run automatically on startup (`Recreate` strategy stops the old
