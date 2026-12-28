@@ -6,8 +6,9 @@ PaapeShopper portal; login and challenges are always solved by that person.
 """
 import json
 import secrets
+import threading
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
@@ -15,6 +16,10 @@ from playwright.sync_api import sync_playwright
 SESSIONS = {}
 PLAYWRIGHT = None
 BROWSER = None
+# Playwright's sync API is not thread-safe. The server is threaded so /health
+# answers while one browser action is in flight; browser work still runs one
+# request at a time.
+BROWSER_LOCK = threading.Lock()
 SOURCE_START = {
     "mercado-livre": "https://www.mercadolivre.com.br/",
 }
@@ -80,7 +85,8 @@ class Handler(BaseHTTPRequestHandler):
             if not session:
                 return self._send(404, {"error": "session not found"})
             try:
-                png = session["page"].screenshot(type="png")
+                with BROWSER_LOCK:
+                    png = session["page"].screenshot(type="png")
                 return self._send(200, png, "image/png")
             except Exception:
                 return self._send(500, {"error": "screenshot failed"})
@@ -91,6 +97,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         parts = urlparse(self.path).path.strip("/").split("/")
         body = self._json()
+        with BROWSER_LOCK:
+            return self._handle_post(parts, body)
+
+    def _handle_post(self, parts, body):
         try:
             if parts == ["sessions"]:
                 source = str(body.get("source_id", ""))
@@ -99,7 +109,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {"error": "no supervised login for this source"})
                 context = new_context()
                 page = context.new_page()
-                page.goto(start, wait_until="domcontentloaded", timeout=45000)
+                page.goto(start, wait_until="commit", timeout=30000)
+                page.wait_for_timeout(2000)
                 sid = secrets.token_urlsafe(24)
                 SESSIONS[sid] = {"context": context, "page": page, "source_id": source}
                 return self._send(200, {"session_id": sid, **state(page)})
@@ -192,7 +203,7 @@ def main():
         headless=True,
         args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-blink-features=AutomationControlled"],
     )
-    server = HTTPServer(("0.0.0.0", 3000), Handler)
+    server = ThreadingHTTPServer(("0.0.0.0", 3000), Handler)
     print("browser worker listening on 3000", flush=True)
     server.serve_forever()
 
