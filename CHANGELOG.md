@@ -65,8 +65,9 @@ All notable changes to PaapeShopper are recorded here. The format follows
   alert.
 - Documentation set (architecture, REST API, MCP tools, source manifest
   DSL, operations/runbook, test plan with acceptance trace, implementation
-  status), CI workflow (fmt, clippy, tests, docs, release build) and
-  container files (Dockerfile, compose example).
+  status, seller authentication and publishing analysis), CI workflow (fmt,
+  clippy, tests, docs, release build) and container files (Dockerfile,
+  compose example).
 - k3s deployment matching the homelab pattern of the other paapeOS apps
   (`deploy/k8s/paapeshopper.yaml`, optional `ingress.example.yaml`,
   `deploy/paapeos/config.additions.toml` with the `shopping` section and

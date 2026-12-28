@@ -49,6 +49,10 @@ is deliberately deferred, with honest evidence.
 - [ ] OAuth authorization-code + PKCE flows, API-key vault encryption
       (AEAD key management) — deferred; schema columns exist, encryption
       service is not shipped, no secret is accepted over the API
+- [x] Seller-account, Vaultwarden-backed secret storage, supervised browser
+      automation and AI-assisted listing design analysed in
+      [seller auth and publishing](seller-auth-and-publishing.md); not
+      implemented yet
 
 ## Phase 3 — UI and paapeOS
 
