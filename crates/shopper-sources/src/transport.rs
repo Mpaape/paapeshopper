@@ -17,11 +17,32 @@ use tokio::net::lookup_host;
 
 pub const MAX_REDIRECTS: usize = 5;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct FetchRequest {
     pub url: ValidatedUrl,
     pub timeout_ms: u64,
     pub max_body_bytes: u64,
+    /// Per-request headers. Values may be credentials: Debug prints only the
+    /// header names so logs never contain a secret.
+    pub headers: Vec<(String, String)>,
+}
+
+impl std::fmt::Debug for FetchRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FetchRequest")
+            .field("url", &self.url.as_str())
+            .field("timeout_ms", &self.timeout_ms)
+            .field("max_body_bytes", &self.max_body_bytes)
+            .field(
+                "headers",
+                &self
+                    .headers
+                    .iter()
+                    .map(|(name, _)| name.as_str())
+                    .collect::<Vec<_>>(),
+            )
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -342,17 +363,28 @@ impl Fetcher for HttpFetcher {
         let timeout = Duration::from_millis(request.timeout_ms.clamp(100, 60_000));
         let max_bytes = request.max_body_bytes.clamp(1_024, 10_000_000) as usize;
         let mut current = request.url.clone();
+        let mut custom_headers = request.headers.clone();
 
         for hop in 0..=MAX_REDIRECTS {
             ensure_target_allowed(&current).await?;
-            let send = self
-                .client
-                .get(current.as_str())
-                .header(
-                    reqwest::header::ACCEPT,
-                    "text/html,application/json;q=0.9,*/*;q=0.1",
-                )
-                .send();
+            let mut builder = self.client.get(current.as_str()).header(
+                reqwest::header::ACCEPT,
+                "text/html,application/json;q=0.9,*/*;q=0.1",
+            );
+            for (name, value) in &custom_headers {
+                let name =
+                    reqwest::header::HeaderName::from_bytes(name.as_bytes()).map_err(|_| {
+                        SourceError::new(
+                            ErrorCode::InvalidRequest,
+                            "invalid credential header name",
+                        )
+                    })?;
+                let value = reqwest::header::HeaderValue::from_str(value).map_err(|_| {
+                    SourceError::new(ErrorCode::InvalidRequest, "invalid credential header value")
+                })?;
+                builder = builder.header(name, value);
+            }
+            let send = builder.send();
             let response = match tokio::time::timeout(timeout, send).await {
                 Err(_) => {
                     return Err(SourceError::new(
@@ -402,6 +434,21 @@ impl Fetcher for HttpFetcher {
                         "redirect target is not a valid URL",
                     )
                 })?;
+                // Never forward a credential header to a different origin.
+                let same_origin = match (
+                    url::Url::parse(next.as_str()),
+                    url::Url::parse(current.as_str()),
+                ) {
+                    (Ok(a), Ok(b)) => {
+                        a.scheme() == b.scheme()
+                            && a.host_str() == b.host_str()
+                            && a.port_or_known_default() == b.port_or_known_default()
+                    }
+                    _ => false,
+                };
+                if !same_origin {
+                    custom_headers.clear();
+                }
                 current = next;
                 continue;
             }
@@ -628,6 +675,7 @@ mod tests {
                 url: ValidatedUrl::parse("http://127.0.0.1:9/secret").unwrap(),
                 timeout_ms: 500,
                 max_body_bytes: 10_000,
+                headers: Vec::new(),
             })
             .await
             .unwrap_err();

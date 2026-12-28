@@ -387,15 +387,19 @@ async fn default_sources_consult_enabled_eligible_ones_only_and_report_failures(
     let h = harness().await;
     let ana = principal("ana");
     let page = run_search(&h.engine, &ana, request("snes", &[])).await;
-    // All three fixture sources are enabled; fonte-expirada answers 401, so
-    // the search is partial and says which source needs attention.
+    // All fixture sources are enabled; fonte-expirada answers 401 and the
+    // API-key fixture needs an account, so the search is partial and says
+    // which sources need attention.
     assert_eq!(page.status, SearchState::Partial);
-    assert_eq!(page.sources.len(), 3);
+    assert_eq!(page.sources.len(), 4);
     assert!(page
         .sources
         .iter()
         .any(|s| s.source_id.as_str() == "fonte-expirada"
             && s.status == SourceRunState::AuthRequired));
+    assert!(page.sources.iter().any(
+        |s| s.source_id.as_str() == "loja-api-key" && s.status == SourceRunState::AuthRequired
+    ));
     assert!(!page.items.is_empty());
 
     // An unknown explicit source is a request error, not a silent omission.
@@ -985,14 +989,28 @@ async fn accounts_report_unsupported_flows_and_revoke_owned_records() {
     // A source without auth methods needs no account.
     let err = h
         .engine
-        .connect_account(&ana, &source("loja-exemplo"))
+        .connect_account(
+            &ana,
+            shopper_engine::accounts::ConnectAccountInput {
+                source_id: source("loja-exemplo"),
+                api_key: "chave-exemplo-1234".into(),
+                label: None,
+            },
+        )
         .await
         .unwrap_err();
     assert_eq!(err.code(), ErrorCode::InvalidRequest);
     // Unknown source.
     let err = h
         .engine
-        .connect_account(&ana, &source("nao-existe"))
+        .connect_account(
+            &ana,
+            shopper_engine::accounts::ConnectAccountInput {
+                source_id: source("nao-existe"),
+                api_key: "chave-exemplo-1234".into(),
+                label: None,
+            },
+        )
         .await
         .unwrap_err();
     assert_eq!(err.code(), ErrorCode::NotFound);

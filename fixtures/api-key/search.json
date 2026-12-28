@@ -1,0 +1,10 @@
+{
+  "items": [
+    {
+      "id": "ak-1",
+      "title": "Produto com API key (fixture)",
+      "url": "https://api-key.example.invalid/v1/items/ak-1",
+      "price": 199.9
+    }
+  ]
+}

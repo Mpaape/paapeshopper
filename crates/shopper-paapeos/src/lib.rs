@@ -419,7 +419,7 @@ impl PaapeosApp {
         Ok(ScreenAnswer::new(blocks))
     }
 
-    async fn sources(&self) -> ScreenAnswer {
+    async fn sources(&self, principal: Option<&Principal>) -> ScreenAnswer {
         let sources = self.engine.list_sources().await.unwrap_or_default();
         let enabled = sources
             .iter()
@@ -474,7 +474,7 @@ impl PaapeosApp {
                 ]
             })
             .collect();
-        ScreenAnswer::new(vec![
+        let mut blocks = vec![
             Block::Hero {
                 eyebrow: "PaapeShopper".to_owned(),
                 headline: format!(
@@ -495,7 +495,38 @@ impl PaapeosApp {
                 ],
                 rows,
             },
-        ])
+        ];
+        let has_api_key = sources.iter().any(|view| {
+            view.descriptor
+                .operations
+                .iter()
+                .any(|op| op.auth == shopper_domain::source::AuthKind::ApiKey)
+        });
+        if has_api_key {
+            if let Some(principal) = principal {
+                if let Ok(ticket) = self.engine.issue_portal_ticket(principal).await {
+                    if let Some(url) = self.web_url(&format!("/accounts/connect?ticket={ticket}")) {
+                        blocks.push(Block::Cards {
+                            title: "Contas e conexões".to_owned(),
+                            style: CardStyle::Row,
+                            cards: vec![Card {
+                                title: "Gerenciar contas no celular".to_owned(),
+                                subtitle: Some(
+                                    "Conectar, testar e revogar contas com API key".to_owned(),
+                                ),
+                                lines: vec![
+                                    "O segredo vai direto ao PaapeShopper por HTTPS e fica cifrado; o paapeOS cuida da identidade."
+                                        .to_owned(),
+                                ],
+                                url: Some(url),
+                                ..Card::default()
+                            }],
+                        });
+                    }
+                }
+            }
+        }
+        ScreenAnswer::new(blocks)
     }
 }
 
@@ -518,7 +549,10 @@ impl App for PaapeosApp {
                 Some(principal) => self.monitors(&principal).await,
                 None => Ok(Self::no_person("Monitores")),
             },
-            "sources" => Ok(self.sources().await),
+            "sources" => {
+                let principal = Self::principal(caller);
+                Ok(self.sources(principal.as_ref()).await)
+            }
             _ => Err(AppError::NotFound),
         }
     }

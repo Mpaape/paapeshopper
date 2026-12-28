@@ -171,6 +171,9 @@ pub struct RawOperation {
     pub transport: RawTransport,
     #[serde(default)]
     pub auth: AuthKind,
+    /// HTTP header that carries an API key when `auth: api_key`.
+    #[serde(default)]
+    pub api_key_header: Option<String>,
     #[serde(default)]
     pub supports: RawSupports,
     pub request: RawRequest,
@@ -382,6 +385,7 @@ pub struct CompiledOperation {
     pub operation: OperationName,
     pub transport: Transport,
     pub auth: AuthKind,
+    pub api_key_header: Option<String>,
     pub path: String,
     pub query: Vec<(String, Binding)>,
     pub spec: OperationSpec,
@@ -626,6 +630,34 @@ fn compile_operation(
         RawTransport::HttpHtml => Transport::Html,
         RawTransport::HttpJson => Transport::Json,
         RawTransport::HttpEmbeddedJson => Transport::EmbeddedJson,
+    };
+    let api_key_header = match (raw.auth, raw.api_key_header.as_deref()) {
+        (AuthKind::ApiKey, Some(header)) => {
+            let valid = (1..=64).contains(&header.len())
+                && header
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-');
+            if !valid {
+                return Err(ManifestError::new(
+                    path.named("api_key_header"),
+                    "api_key_header must be 1 to 64 letters, digits or hyphens",
+                ));
+            }
+            Some(header.to_owned())
+        }
+        (AuthKind::ApiKey, None) => {
+            return Err(ManifestError::new(
+                path.named("api_key_header"),
+                "auth: api_key requires api_key_header (for example X-API-Key)",
+            ))
+        }
+        (_, Some(_)) => {
+            return Err(ManifestError::new(
+                path.named("api_key_header"),
+                "api_key_header is only valid with auth: api_key",
+            ))
+        }
+        (_, None) => None,
     };
     let script = match transport {
         Transport::EmbeddedJson => {
@@ -917,6 +949,7 @@ fn compile_operation(
         operation,
         transport,
         auth: raw.auth,
+        api_key_header,
         path: raw.request.path,
         query,
         spec,

@@ -336,7 +336,7 @@ async fn search_listing_price_and_source_tools_work_through_mcp() {
     let sources = call_tool(&h.router, ADMIN, "list_sources", json!({})).await;
     let sources = ok_result(&sources);
     let list = sources["structuredContent"]["sources"].as_array().unwrap();
-    assert_eq!(list.len(), 3);
+    assert_eq!(list.len(), 4);
     assert!(list
         .iter()
         .any(|s| s["id"] == "loja-exemplo" && s["fixture"] == true));
@@ -363,7 +363,7 @@ async fn search_listing_price_and_source_tools_work_through_mcp() {
             .as_array()
             .unwrap()
             .len(),
-        3
+        4
     );
 }
 
@@ -392,7 +392,7 @@ async fn write_without_scope_is_refused_and_creates_nothing() {
             .as_array()
             .unwrap()
             .len(),
-        3
+        4
     );
 
     let search = call_tool(

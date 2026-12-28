@@ -1025,7 +1025,13 @@ pub fn sources(
     )
 }
 
-pub fn accounts(principal: &Principal, csrf: &str, accounts: &[SourceAccount]) -> Html {
+pub fn accounts(
+    principal: &Principal,
+    csrf: &str,
+    accounts: &[SourceAccount],
+    api_sources: &[(String, String)],
+    message: Option<&str>,
+) -> Html {
     layout(
         "Contas",
         Some(principal),
@@ -1035,23 +1041,56 @@ pub fn accounts(principal: &Principal, csrf: &str, accounts: &[SourceAccount]) -
             section.panel {
                 h1 { "Contas em origens" }
                 p.muted {
-                    "O login interativo em navegador isolado e os fluxos OAuth por origem não estão disponíveis neste build; "
-                    "tentativas de conexão respondem que a operação não é suportada. Nenhum token de origem é exibido."
+                    "Conecte uma conta usando uma API key oficial. O segredo é enviado direto ao PaapeShopper por HTTPS, "
+                    "fica cifrado no servidor e nunca é exibido novamente. O paapeOS cuida da identidade e das permissões; "
+                    "o PaapeShopper guarda as credenciais dos marketplaces."
+                }
+                @if let Some(message) = message {
+                    p.notice { (message) }
+                }
+                @if !api_sources.is_empty() {
+                    h2 { "Conectar por API key" }
+                    form method="post" action="/ui/accounts/connect" {
+                        input type="hidden" name="_csrf" value=(csrf);
+                        label {
+                            "Origem "
+                            select name="source_id" {
+                                @for (id, name) in api_sources {
+                                    option value=(id) { (name) }
+                                }
+                            }
+                        }
+                        label {
+                            "Apelido "
+                            input type="text" name="label" maxlength="80" autocomplete="off" placeholder="ex.: conta principal";
+                        }
+                        label {
+                            "API key "
+                            input type="password" name="api_key" required autocomplete="off" minlength="4" maxlength="4096";
+                        }
+                        button type="submit" { "Conectar" }
+                    }
+                } @else {
+                    p.muted { "Nenhuma origem com autenticação por API key está carregada neste momento." }
                 }
                 @if accounts.is_empty() {
                     p { "Nenhuma conta conectada." }
                 } @else {
                     table.data {
-                        thead { tr { th { "Origem" } th { "Conta" } th { "Estado" } th { "Última validação" } th { "Ações" } } }
+                        thead { tr { th { "Origem" } th { "Conta (mascarada)" } th { "Estado" } th { "Última validação" } th { "Ações" } } }
                         tbody {
                             @for account in accounts {
                                 tr {
                                     td { (account.source_id) }
-                                    td { (account.identity_hint.as_deref().unwrap_or(&account.account_id)) }
+                                    td { (account.identity_hint.as_deref().unwrap_or("oculta")) }
                                     td { (serde_json::to_value(account.state).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()) }
                                     td { (short_time(account.last_validated_at)) }
                                     td {
                                         @if account.state != shopper_domain::accounts::AccountState::Revoked && principal.has(shopper_domain::auth::Scope::AccountsManage) {
+                                            form.inline method="post" action=(format!("/ui/accounts/{}/verify", account.id)) {
+                                                input type="hidden" name="_csrf" value=(csrf);
+                                                button.link type="submit" { "testar" }
+                                            }
                                             form.inline method="post" action=(format!("/ui/accounts/{}/revoke", account.id)) {
                                                 input type="hidden" name="_csrf" value=(csrf);
                                                 button.link type="submit" { "revogar" }

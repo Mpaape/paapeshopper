@@ -552,7 +552,8 @@ async fn sources_accounts_and_admin_pages_render_honestly_and_actions_are_audite
         send(&h.router, Method::GET, "/accounts", Some(ADMIN), None).await;
     assert_eq!(status, StatusCode::OK);
     assert!(accounts_html.contains("Nenhuma conta conectada"));
-    assert!(accounts_html.contains("não estão disponíveis neste build"));
+    assert!(accounts_html.contains("Conectar por API key"));
+    assert!(accounts_html.contains("API key oficial"));
 
     // Missing pages are a rendered 404.
     let (status, _, html) = send(&h.router, Method::GET, "/nope", Some(ADMIN), None).await;

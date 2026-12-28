@@ -13,6 +13,7 @@ use serde_json::json;
 use shopper_domain::auth::Scope;
 use shopper_domain::search::{SearchRequest, SearchState};
 use shopper_domain::watch::{NewWatch, WatchPatch};
+use shopper_domain::ErrorCode;
 use shopper_domain::{
     AccountId, CollectionId, HistoryId, ListingId, OccurrenceId, SavedSearchId, SearchId, SourceId,
     WatchId,
@@ -171,8 +172,30 @@ pub async fn connect_account(
     ApiJson(body): ApiJson<ConnectAccountBody>,
 ) -> Result<Response, ApiError> {
     auth.require(Scope::AccountsManage)?;
-    let account = engine.connect_account(&auth, &body.source_id).await?;
+    let account = engine
+        .connect_account(
+            &auth,
+            shopper_engine::accounts::ConnectAccountInput {
+                source_id: body.source_id,
+                api_key: body.api_key,
+                label: body.label,
+            },
+        )
+        .await?;
     Ok((StatusCode::CREATED, Json(account)).into_response())
+}
+
+pub async fn verify_account(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    auth.require(Scope::AccountsManage)?;
+    let id = AccountId::parse(&id).map_err(|e| ApiError::invalid(e.to_string()))?;
+    let result = engine.verify_account(&auth, &id).await?;
+    Ok(Json(serde_json::to_value(result).map_err(|_| {
+        ApiError::new(ErrorCode::InternalError, "result could not be serialized")
+    })?))
 }
 
 pub async fn revoke_account(

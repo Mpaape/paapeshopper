@@ -59,6 +59,11 @@ pub struct UpdateWatchBody(pub WatchPatch);
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ConnectAccountBody {
     pub source_id: SourceId,
+    /// Official API key; accepted only in this authenticated request body,
+    /// encrypted at rest and never returned or logged.
+    pub api_key: String,
+    #[serde(default)]
+    pub label: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

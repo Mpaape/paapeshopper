@@ -34,6 +34,7 @@ async fn start() -> (
         admin_token: Some(ADMIN.into()),
         worker_interval_ms: 100,
         paapeos_secret: Some(Secret::Value(APP_SECRET.into())),
+        master_key: None,
     };
     let running = shopperd::build(&config).await.unwrap();
     // Start the scheduler tick like `serve` does; keep the shutdown sender alive.
@@ -122,7 +123,7 @@ async fn the_daemon_serves_all_four_surfaces_and_the_worker_creates_alerts() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(sources["sources"].as_array().unwrap().len(), 3);
+    assert_eq!(sources["sources"].as_array().unwrap().len(), 4);
 
     // Search through the REST API, progressively until complete.
     let (status, run, _) = send(
@@ -366,7 +367,7 @@ async fn migrate_backup_and_source_check_work_on_a_real_database() {
     assert!(shopperd::backup(&db, &backup).await.is_err());
 
     let lines = shopperd::check_sources(None, Some(&fixtures_root())).unwrap();
-    assert_eq!(lines.len(), 3);
+    assert_eq!(lines.len(), 4);
     let joined = lines.join("\n");
     assert!(joined.contains("loja-exemplo 0.1.0"));
     assert!(joined.contains("fixture=true"));

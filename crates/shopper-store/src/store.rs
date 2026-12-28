@@ -7,7 +7,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
-use shopper_domain::accounts::{AccountState, SourceAccount};
+use shopper_domain::accounts::{AccountState, EncryptedAccountSecret, SourceAccount};
 use shopper_domain::auth::{Scope, TokenRecord};
 use shopper_domain::ports::{
     AlertView, AuditEntry, Collection, Favorite, FavoriteView, IdempotencyRecord, OutboxRow,
@@ -2036,6 +2036,74 @@ impl Repository for SqliteStore {
             other => db(other),
         })?;
         Ok(())
+    }
+
+    async fn create_account_with_secret(
+        &self,
+        account: &SourceAccount,
+        secret: &EncryptedAccountSecret,
+    ) -> Result<(), DomainError> {
+        let mut tx = self.begin().await?;
+        sqlx::query(
+            "INSERT INTO source_accounts (id, person_id, source_id, account_id, identity_hint, state,
+                last_validated_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(account.id.as_str())
+        .bind(account.person_id.as_str())
+        .bind(account.source_id.as_str())
+        .bind(&account.account_id)
+        .bind(&account.identity_hint)
+        .bind(enum_to_str(&account.state)?)
+        .bind(to_rfc_opt(account.last_validated_at))
+        .bind(to_rfc(account.created_at))
+        .bind(to_rfc(account.updated_at))
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| match e {
+            sqlx::Error::Database(ref db_err) if db_err.is_unique_violation() => {
+                DomainError::Conflict("an account with this identity already exists for the source".into())
+            }
+            other => db(other),
+        })?;
+        sqlx::query(
+            "INSERT INTO account_secrets (account_id, ciphertext, nonce, key_version, updated_at)
+             VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(account.id.as_str())
+        .bind(&secret.ciphertext)
+        .bind(&secret.nonce)
+        .bind(&secret.key_version)
+        .bind(to_rfc(account.updated_at))
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        tx.commit().await.map_err(db)?;
+        Ok(())
+    }
+
+    async fn get_account_secret(
+        &self,
+        person: &PersonId,
+        id: &AccountId,
+    ) -> Result<Option<EncryptedAccountSecret>, DomainError> {
+        let row = sqlx::query(
+            "SELECT s.ciphertext, s.nonce, s.key_version
+             FROM account_secrets s
+             JOIN source_accounts a ON a.id = s.account_id
+             WHERE s.account_id = ? AND a.person_id = ?",
+        )
+        .bind(id.as_str())
+        .bind(person.as_str())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(db)?;
+        let Some(row) = row else { return Ok(None) };
+        Ok(Some(EncryptedAccountSecret {
+            ciphertext: row.try_get("ciphertext").map_err(db)?,
+            nonce: row.try_get("nonce").map_err(db)?,
+            key_version: row.try_get("key_version").map_err(db)?,
+        }))
     }
 
     async fn list_accounts(&self, person: &PersonId) -> Result<Vec<SourceAccount>, DomainError> {

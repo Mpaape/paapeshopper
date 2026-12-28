@@ -22,6 +22,7 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 tracing = "0.1"
 ulid = "1"
 getrandom = "0.3"
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc", "getrandom"] }
 
 [dev-dependencies]
 shopper-store = { path = "../shopper-store" }

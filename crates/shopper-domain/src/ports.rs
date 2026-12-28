@@ -388,6 +388,17 @@ pub trait Repository: Send + Sync {
 
     // ---- source accounts -------------------------------------------------
     async fn create_account(&self, account: &SourceAccount) -> Result<(), DomainError>;
+    async fn create_account_with_secret(
+        &self,
+        account: &SourceAccount,
+        secret: &crate::accounts::EncryptedAccountSecret,
+    ) -> Result<(), DomainError>;
+    /// Loads the encrypted secret only when the account belongs to `person`.
+    async fn get_account_secret(
+        &self,
+        person: &PersonId,
+        id: &AccountId,
+    ) -> Result<Option<crate::accounts::EncryptedAccountSecret>, DomainError>;
     async fn list_accounts(&self, person: &PersonId) -> Result<Vec<SourceAccount>, DomainError>;
     async fn get_account(
         &self,

@@ -153,6 +153,24 @@ struct SearchArgs {
     wait_seconds: u64,
 }
 
+/// Reads the account master key from environment or a mounted file. The key
+/// is base64 (32 bytes); its version label is required beside it and is kept
+/// with every ciphertext. Nothing is printed on error.
+fn master_key_from_env() -> anyhow::Result<Option<shopper_engine::MasterKey>> {
+    let encoded = match std::env::var("SHOPPER_MASTER_KEY") {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ => match std::env::var("SHOPPER_MASTER_KEY_FILE") {
+            Ok(path) if !path.trim().is_empty() => std::fs::read_to_string(path.trim())
+                .map_err(|_| anyhow::anyhow!("SHOPPER_MASTER_KEY_FILE could not be read"))?,
+            _ => return Ok(None),
+        },
+    };
+    let version = std::env::var("SHOPPER_MASTER_KEY_VERSION").unwrap_or_else(|_| "1".to_owned());
+    let key = shopper_engine::MasterKey::from_base64(&version, &encoded)
+        .map_err(|e| anyhow::anyhow!("SHOPPER_MASTER_KEY is invalid: {}", e.message()))?;
+    Ok(Some(key))
+}
+
 fn parse_scopes(text: &str) -> Result<Vec<Scope>> {
     let text = text.trim();
     if text.eq_ignore_ascii_case("all") {
@@ -305,6 +323,7 @@ async fn main() -> Result<()> {
                 admin_token: None,
                 worker_interval_ms: 60_000,
                 paapeos_secret: None,
+                master_key: None,
             })
             .await?;
             let principal = Principal {
@@ -376,6 +395,12 @@ async fn main() -> Result<()> {
                     "paapeOS app protocol not mounted: PAAPEOS_APP_SECRET(_FILE) is not set"
                 );
             }
+            let master_key = master_key_from_env()?;
+            if master_key.is_none() {
+                tracing::info!(
+                    "account credential storage disabled: SHOPPER_MASTER_KEY(_FILE) is not set"
+                );
+            }
             let web_base_url = args.web_base_url.unwrap_or_else(|| {
                 let host = if args.bind.starts_with("0.0.0.0:") || args.bind.starts_with("[::]:") {
                     format!(
@@ -396,6 +421,7 @@ async fn main() -> Result<()> {
                 admin_token: admin_token.clone(),
                 worker_interval_ms: args.worker_interval_ms,
                 paapeos_secret,
+                master_key,
             };
             let running = shopperd::build(&config).await?;
             if admin_token.is_none() {

@@ -27,6 +27,11 @@ struct Route {
     status: Option<u16>,
     #[serde(default)]
     content_type: Option<String>,
+    /// Optional credential header the route requires (fixture test origins).
+    #[serde(default)]
+    require_header: Option<String>,
+    #[serde(default)]
+    require_value: Option<String>,
 }
 
 pub struct FixtureFetcher {
@@ -112,6 +117,25 @@ impl Fetcher for FixtureFetcher {
                 "no fixture route matches this request",
             ));
         };
+        if let Some(name) = &route.require_header {
+            let expected = route.require_value.as_deref().ok_or_else(|| {
+                SourceError::new(
+                    ErrorCode::InvalidPayload,
+                    "fixture route has require_header without require_value",
+                )
+            })?;
+            let supplied = request
+                .headers
+                .iter()
+                .find(|(header, _)| header.eq_ignore_ascii_case(name))
+                .map(|(_, value)| value.as_str());
+            if supplied != Some(expected) {
+                return Err(SourceError::new(
+                    ErrorCode::AuthRequired,
+                    "fixture origin refused the credential header",
+                ));
+            }
+        }
         let status = route.status.unwrap_or(200);
         let file = self.root.join(&route.file);
         let body = fs::read(&file).map_err(|_| {

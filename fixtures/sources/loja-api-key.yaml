@@ -1,0 +1,60 @@
+schema_version: 1
+id: loja-api-key
+name: Loja API Key (fixture)
+version: 0.1.0
+type: marketplace
+domains: ["api-key.example.invalid"]
+policy:
+  access_basis: official_api
+  enabled: true
+  max_concurrent: 1
+  min_interval_ms: 10
+  cache_ttl_seconds: 60
+  detail_cache_ttl_seconds: 60
+  request_timeout_ms: 2000
+  max_body_bytes: 100000
+operations:
+  search:
+    transport: http_json
+    auth: api_key
+    api_key_header: X-API-Key
+    supports:
+      filters: [text]
+      orders: [relevance]
+      currencies: [BRL]
+      pagination: false
+      max_pages: 1
+    request:
+      method: GET
+      path: /v1/search
+      query:
+        q: { from: query.text }
+    items: { json: "items" }
+    fields:
+      native_id: { json: "id", required: true }
+      title: { json: "title", required: true }
+      url: { json: "url", transform: absolute_url }
+      price:
+        json: "price"
+        transform:
+          - type: money
+            locale: en-US
+            currency: BRL
+  get_listing:
+    transport: http_json
+    auth: api_key
+    api_key_header: X-API-Key
+    supports:
+      currencies: [BRL]
+    request:
+      method: GET
+      path: "/v1/items/{native_id}"
+    fields:
+      title: { json: "title", required: true }
+      url: { json: "url", transform: absolute_url }
+      price:
+        json: "price"
+        transform:
+          - type: money
+            locale: en-US
+            currency: BRL

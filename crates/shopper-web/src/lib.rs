@@ -27,6 +27,7 @@ use shopper_engine::Engine;
 pub type EngineState = Arc<Engine>;
 
 const SESSION_COOKIE: &str = "shopper_session";
+const PORTAL_COOKIE: &str = "shopper_portal";
 const APP_JS: &str = include_str!("../static/app.js");
 const APP_CSS: &str = include_str!("../static/style.css");
 
@@ -59,6 +60,9 @@ pub fn routes() -> Router<EngineState> {
         .route("/sources", get(sources_page))
         .route("/ui/sources/{id}/action", post(ui_source_action))
         .route("/accounts", get(accounts_page))
+        .route("/accounts/connect", get(accounts_connect_ticket))
+        .route("/ui/accounts/connect", post(ui_account_connect))
+        .route("/ui/accounts/{id}/verify", post(ui_account_verify))
         .route("/ui/accounts/{id}/revoke", post(ui_account_revoke))
         .route("/admin", get(admin_page))
         .layer(axum::middleware::map_response(security_headers))
@@ -103,11 +107,11 @@ fn html_response(status: StatusCode, markup: Page) -> Response {
     response
 }
 
-fn session_token(headers: &HeaderMap) -> Option<String> {
+fn cookie_token(headers: &HeaderMap, name: &str) -> Option<String> {
     let raw = headers.get(COOKIE)?.to_str().ok()?;
     for part in raw.split(';') {
         let part = part.trim();
-        if let Some(value) = part.strip_prefix(&format!("{SESSION_COOKIE}=")) {
+        if let Some(value) = part.strip_prefix(&format!("{name}=")) {
             let value = value.trim();
             if !value.is_empty() && value.len() <= 256 {
                 return Some(value.to_owned());
@@ -117,12 +121,30 @@ fn session_token(headers: &HeaderMap) -> Option<String> {
     None
 }
 
+fn session_token(headers: &HeaderMap) -> Option<String> {
+    cookie_token(headers, SESSION_COOKIE)
+}
+
 async fn session(engine: &Arc<Engine>, headers: &HeaderMap) -> Option<(Principal, String)> {
     let token = session_token(headers)?;
     match engine.authenticate(&token).await {
         Ok(Some(principal)) => Some((principal, token)),
         _ => None,
     }
+}
+
+/// Accounts also accept the short-lived portal session created by a
+/// one-time paapeOS ticket, with only the account-management scope.
+async fn accounts_session(
+    engine: &Arc<Engine>,
+    headers: &HeaderMap,
+) -> Option<(Principal, String)> {
+    if let Some(found) = session(engine, headers).await {
+        return Some(found);
+    }
+    let token = cookie_token(headers, PORTAL_COOKIE)?;
+    let principal = engine.portal_principal(&token).await?;
+    Some((principal, token))
 }
 
 fn csrf_for(token: &str) -> String {
@@ -845,20 +867,168 @@ async fn ui_source_action(
     redirect("/sources")
 }
 
-async fn accounts_page(State(engine): State<EngineState>, headers: HeaderMap) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
-    };
-    let accounts = if principal_can(&principal, Scope::AccountsManage) {
-        engine.list_accounts(&principal).await.unwrap_or_default()
+#[derive(Debug, Deserialize, Default)]
+struct TicketQuery {
+    #[serde(default)]
+    ticket: String,
+}
+
+async fn api_key_sources(engine: &Arc<Engine>) -> Vec<(String, String)> {
+    engine
+        .list_sources()
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|view| {
+            view.descriptor
+                .operations
+                .iter()
+                .any(|op| op.auth == shopper_domain::source::AuthKind::ApiKey)
+        })
+        .map(|view| (view.descriptor.id.to_string(), view.descriptor.name))
+        .collect()
+}
+
+async fn render_accounts(
+    engine: &Arc<Engine>,
+    principal: &Principal,
+    token: &str,
+    message: Option<&str>,
+) -> Response {
+    let accounts = if principal_can(principal, Scope::AccountsManage) {
+        engine.list_accounts(principal).await.unwrap_or_default()
     } else {
         Vec::new()
     };
-    let csrf = csrf_for(&token);
+    let sources = api_key_sources(engine).await;
+    let csrf = csrf_for(token);
     html_response(
         StatusCode::OK,
-        pages::accounts(&principal, &csrf, &accounts),
+        pages::accounts(principal, &csrf, &accounts, &sources, message),
     )
+}
+
+async fn accounts_page(State(engine): State<EngineState>, headers: HeaderMap) -> Response {
+    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
+        return redirect("/login");
+    };
+    render_accounts(&engine, &principal, &token, None).await
+}
+
+async fn accounts_connect_ticket(
+    State(engine): State<EngineState>,
+    Query(query): Query<TicketQuery>,
+) -> Response {
+    let Some((_principal, session)) = engine.redeem_portal_ticket(&query.ticket).await else {
+        return html_response(
+            StatusCode::UNAUTHORIZED,
+            pages::login(Some(
+                "Link de conexão expirado ou já usado. Abra o PaapeShopper no paapeOS e gere um novo.",
+            )),
+        );
+    };
+    let mut response = redirect("/accounts");
+    let cookie =
+        format!("{PORTAL_COOKIE}={session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=1800");
+    if let Ok(value) = HeaderValue::from_str(&cookie) {
+        response.headers_mut().insert(SET_COOKIE, value);
+    }
+    response
+}
+
+async fn ui_account_connect(
+    State(engine): State<EngineState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
+        return redirect("/login");
+    };
+    let form = FormData::parse(&body);
+    if !verify_csrf(&headers, &token, &form) {
+        return forbidden_page(&principal, &token);
+    }
+    if !principal_can(&principal, Scope::AccountsManage) {
+        return forbidden_page(&principal, &token);
+    }
+    let source_id = form.get("source_id").unwrap_or("").trim();
+    let api_key = form.get("api_key").unwrap_or("");
+    let label = form.get("label");
+    let source_id = match SourceId::parse(source_id) {
+        Ok(id) => id,
+        Err(_) => {
+            return render_accounts(
+                &engine,
+                &principal,
+                &token,
+                Some("Escolha uma origem válida."),
+            )
+            .await
+        }
+    };
+    match engine
+        .connect_account(
+            &principal,
+            shopper_engine::accounts::ConnectAccountInput {
+                source_id,
+                api_key: api_key.to_owned(),
+                label: label.map(str::to_owned),
+            },
+        )
+        .await
+    {
+        Ok(_) => redirect("/accounts"),
+        Err(error) => {
+            let message = match error.code() {
+                shopper_domain::ErrorCode::UnsupportedOperation => {
+                    "A conexão por API key não está disponível para esta origem ou falta configurar a chave mestra."
+                }
+                shopper_domain::ErrorCode::InvalidRequest => {
+                    "Confira a origem e a API key: o valor precisa ter de 4 a 4096 caracteres sem espaços."
+                }
+                _ => "Não foi possível conectar a conta. Tente novamente.",
+            };
+            render_accounts(&engine, &principal, &token, Some(message)).await
+        }
+    }
+}
+
+async fn ui_account_verify(
+    State(engine): State<EngineState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Response {
+    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
+        return redirect("/login");
+    };
+    let form = FormData::parse(&body);
+    if !verify_csrf(&headers, &token, &form) {
+        return forbidden_page(&principal, &token);
+    }
+    if !principal_can(&principal, Scope::AccountsManage) {
+        return forbidden_page(&principal, &token);
+    }
+    let Ok(id) = shopper_domain::AccountId::parse(&id) else {
+        return render_accounts(&engine, &principal, &token, Some("Conta inválida.")).await;
+    };
+    match engine.verify_account(&principal, &id).await {
+        Ok(_) => redirect("/accounts"),
+        Err(error) => {
+            let message = match error.code() {
+                shopper_domain::ErrorCode::PolicyBlocked => {
+                    "O acesso foi revogado ou a conta precisa de atenção."
+                }
+                shopper_domain::ErrorCode::AuthRequired
+                | shopper_domain::ErrorCode::AuthExpired => {
+                    "A loja recusou a credencial desta conta."
+                }
+                shopper_domain::ErrorCode::NotFound => "Conta não encontrada.",
+                _ => "Não foi possível testar a conta agora.",
+            };
+            render_accounts(&engine, &principal, &token, Some(message)).await
+        }
+    }
 }
 
 async fn ui_account_revoke(
@@ -867,7 +1037,7 @@ async fn ui_account_revoke(
     Path(id): Path<String>,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
+    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
         return redirect("/login");
     };
     let form = FormData::parse(&body);

@@ -186,5 +186,19 @@
         "host":  "www.havan.com.br",
         "path":  "/notebook-exemplo-diversos/p",
         "file":  "real/havan-produto-notebook-exemplo.html"
+    },
+    {
+        "host":  "api-key.example.invalid",
+        "path":  "/v1/search",
+        "file":  "api-key/search.json",
+        "require_header":  "X-API-Key",
+        "require_value":  "chave-fixture-api-key-0123456789"
+    },
+    {
+        "host":  "api-key.example.invalid",
+        "path":  "/v1/items/ak-1",
+        "file":  "api-key/item-ak-1.json",
+        "require_header":  "X-API-Key",
+        "require_value":  "chave-fixture-api-key-0123456789"
     }
 ]

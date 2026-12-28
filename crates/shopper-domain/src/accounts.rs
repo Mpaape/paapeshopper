@@ -41,6 +41,26 @@ impl AccountState {
     }
 }
 
+/// Ciphertext stored for a source account. Never serialized or logged with
+/// its contents; the key version travels beside the ciphertext so a restored
+/// database decrypts only with the matching master key.
+#[derive(Clone, PartialEq, Eq)]
+pub struct EncryptedAccountSecret {
+    pub ciphertext: Vec<u8>,
+    pub nonce: Vec<u8>,
+    pub key_version: String,
+}
+
+impl std::fmt::Debug for EncryptedAccountSecret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EncryptedAccountSecret")
+            .field("ciphertext_len", &self.ciphertext.len())
+            .field("nonce_len", &self.nonce.len())
+            .field("key_version", &self.key_version)
+            .finish()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourceAccount {
     pub id: AccountId,

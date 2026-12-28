@@ -345,6 +345,20 @@ pub trait SourceAdapter: Send + Sync {
     async fn probe(&self, ctx: &ReadContext) -> Result<SourceHealth, SourceError>;
 }
 
+/// Resolves the credential headers for one authorized operation. The
+/// implementation checks the person, account, source and operation before it
+/// decrypts anything; public operations never call it.
+#[async_trait]
+pub trait AccountSecretResolver: Send + Sync {
+    async fn resolve_headers(
+        &self,
+        ctx: &ReadContext,
+        source_id: &SourceId,
+        operation: OperationName,
+        header_name: &str,
+    ) -> Result<Vec<(String, String)>, SourceError>;
+}
+
 /// The registry the engine sees: descriptors for listing and adapters by id.
 pub trait SourceRegistry: Send + Sync {
     fn descriptors(&self) -> Vec<SourceDescriptor>;

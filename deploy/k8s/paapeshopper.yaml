@@ -67,7 +67,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: paapeshopper
-          image: ghcr.io/mpaape/paapeshopper:0.1.1
+          image: ghcr.io/mpaape/paapeshopper:0.2.0
           imagePullPolicy: IfNotPresent
           args: ["serve", "--bind", "0.0.0.0:8787", "--sources", "/app/sources", "--web-base-url", "https://shopper.example.org"]
           ports:
@@ -81,6 +81,23 @@ spec:
             # call, so creating the Secret later does not need a restart.
             - name: PAAPEOS_APP_SECRET_FILE
               value: /run/secrets/paapeshopper/app_secret
+            # 32-byte base64 master key for account_secrets, in a Kubernetes
+            # Secret separate from the PVC. Optional so the pod starts before
+            # the operator creates it; account connect/use fail closed until
+            # the Secret is present. Never store this key in the database or
+            # in a backup archive.
+            - name: SHOPPER_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: paapeshopper-master-key
+                  key: master_key
+                  optional: true
+            - name: SHOPPER_MASTER_KEY_VERSION
+              valueFrom:
+                secretKeyRef:
+                  name: paapeshopper-master-key
+                  key: key_version
+                  optional: true
             - name: SHOPPER_WORKER_INTERVAL_MS
               value: "5000"
             # Optional operator bootstrap token; prefer personal tokens in

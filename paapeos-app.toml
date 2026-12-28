@@ -7,7 +7,7 @@ manifest_version = 1
 
 [app]
 id = "paapeshopper"
-version = "0.1.1"
+version = "0.2.0"
 name = "PaapeShopper"
 names = { pt = "PaapeShopper", es = "PaapeShopper" }
 summary = "Deterministic marketplace search, favorites and price monitors."
@@ -66,7 +66,7 @@ placement = "screen"
 title = "Sources"
 titles = { pt = "Fontes", es = "Fuentes" }
 screen = "sources"
-blocks = ["hero", "table", "notice"]
+blocks = ["hero", "table", "cards", "notice"]
 refresh_seconds = 60
 
 # Personal actions for members; the core checks role, grant and audit.

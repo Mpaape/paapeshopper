@@ -10,7 +10,9 @@ pub mod error;
 pub mod favorites;
 pub mod idempotency;
 pub mod listings;
+pub mod portal;
 pub mod search;
+pub mod secrets;
 pub mod sources;
 pub mod watches;
 
@@ -24,6 +26,7 @@ use tokio::sync::{broadcast, watch, Mutex};
 
 pub use clock::{Clock, FixedClock, SystemClock};
 pub use error::EngineError;
+pub use secrets::{AccountVault, MasterKey};
 
 /// How long an opaque results cursor stays valid.
 pub const CURSOR_TTL_SECONDS: i64 = 7 * 24 * 3600;
@@ -80,6 +83,8 @@ pub struct Engine {
     pub(crate) events: broadcast::Sender<SearchEvent>,
     /// Cancellation signals for searches running in this process.
     pub(crate) running: Mutex<HashMap<shopper_domain::SearchId, watch::Sender<bool>>>,
+    pub(crate) vault: Arc<AccountVault>,
+    pub(crate) portal: Mutex<portal::PortalState>,
 }
 
 impl Engine {
@@ -88,6 +93,17 @@ impl Engine {
         registry: Arc<dyn SourceRegistry>,
         clock: Arc<dyn Clock>,
         config: EngineConfig,
+    ) -> Result<Arc<Self>, EngineError> {
+        let vault = Arc::new(AccountVault::new(repo.clone(), None));
+        Self::with_vault(repo, registry, clock, config, vault).await
+    }
+
+    pub async fn with_vault(
+        repo: Arc<dyn Repository>,
+        registry: Arc<dyn SourceRegistry>,
+        clock: Arc<dyn Clock>,
+        config: EngineConfig,
+        vault: Arc<AccountVault>,
     ) -> Result<Arc<Self>, EngineError> {
         let secret = repo
             .get_or_init_secret("cursor_hmac_key", 32)
@@ -104,7 +120,13 @@ impl Engine {
             cursor_secret,
             events,
             running: Mutex::new(HashMap::new()),
+            vault,
+            portal: Mutex::new(portal::PortalState::default()),
         }))
+    }
+
+    pub fn account_vault(&self) -> Arc<AccountVault> {
+        self.vault.clone()
     }
 
     pub fn now(&self) -> time::OffsetDateTime {

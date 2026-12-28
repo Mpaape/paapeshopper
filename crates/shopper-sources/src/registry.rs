@@ -6,7 +6,9 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use shopper_domain::source::{SourceAdapter, SourceDescriptor, SourceRegistry};
+use shopper_domain::source::{
+    AccountSecretResolver, SourceAdapter, SourceDescriptor, SourceRegistry,
+};
 use shopper_domain::{ErrorCode, SourceError, SourceId};
 use shopper_extract::{load_manifest_str, CompiledSource};
 
@@ -15,6 +17,7 @@ use crate::transport::Fetcher;
 
 pub struct Registry {
     entries: BTreeMap<SourceId, Entry>,
+    credentials: Option<Arc<dyn AccountSecretResolver>>,
 }
 
 struct Entry {
@@ -32,7 +35,15 @@ impl Registry {
     pub fn new() -> Self {
         Self {
             entries: BTreeMap::new(),
+            credentials: None,
         }
+    }
+
+    /// Shares the account credential resolver with every manifest adapter
+    /// loaded after this call.
+    pub fn with_credentials(mut self, resolver: Arc<dyn AccountSecretResolver>) -> Self {
+        self.credentials = Some(resolver);
+        self
     }
 
     /// Inserts one compiled source. Returns `invalid_manifest` on duplicates.
@@ -49,7 +60,11 @@ impl Registry {
                 format!("duplicate source id '{id}'"),
             ));
         }
-        let adapter: Arc<dyn SourceAdapter> = Arc::new(ManifestAdapter::new(compiled, fetcher));
+        let adapter: Arc<dyn SourceAdapter> = Arc::new(ManifestAdapter::with_credentials(
+            compiled,
+            fetcher,
+            self.credentials.clone(),
+        ));
         self.entries.insert(id.clone(), Entry { adapter, fixture });
         Ok(id)
     }

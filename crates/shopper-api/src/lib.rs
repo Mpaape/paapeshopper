@@ -218,6 +218,10 @@ pub fn api_routes() -> Router<EngineState> {
         .route("/api/v1/accounts", get(handlers::list_accounts))
         .route("/api/v1/accounts/connect", post(handlers::connect_account))
         .route("/api/v1/accounts/{id}", delete(handlers::revoke_account))
+        .route(
+            "/api/v1/accounts/{id}/verify",
+            post(handlers::verify_account),
+        )
         .route("/api/v1/searches", post(handlers::create_search))
         .route("/api/v1/searches/{id}", get(handlers::get_search))
         .route(
