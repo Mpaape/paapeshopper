@@ -1,0 +1,69 @@
+# Navegador supervisionado do PaapeShopper: serviço interno (sem Ingress).
+# O Chromium só é controlado pelo PaapeShopper; o login é feito pelo dono
+# através das capturas exibidas no portal HTTPS. O estado da sessão é
+# exportado e cifrado em account_secrets pelo PaapeShopper.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paapeshopper-browser
+  namespace: paapeshopper
+  labels:
+    app.kubernetes.io/name: paapeshopper-browser
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: paapeshopper-browser
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: paapeshopper-browser
+    spec:
+      automountServiceAccountToken: false
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [node-j1800-02]
+      containers:
+        - name: browser
+          image: ghcr.io/mpaape/paapeshopper-browser:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 30
+          volumeMounts:
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: paapeshopper-browser
+  namespace: paapeshopper
+spec:
+  selector:
+    app.kubernetes.io/name: paapeshopper-browser
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

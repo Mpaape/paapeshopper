@@ -34,6 +34,8 @@ pub struct ServeConfig {
     /// 32-byte master key for `account_secrets` (from a Kubernetes Secret).
     /// When absent, public sources work but account connections fail closed.
     pub master_key: Option<MasterKey>,
+    /// Internal URL of the supervised browser worker.
+    pub browser_url: Option<String>,
 }
 
 /// Everything the daemon needs after startup.
@@ -70,6 +72,7 @@ pub async fn build(config: &ServeConfig) -> Result<Running> {
     }
     let engine_config = EngineConfig {
         admin_token: config.admin_token.clone(),
+        browser_url: config.browser_url.clone(),
         ..Default::default()
     };
     let engine = Engine::with_vault(

@@ -4,6 +4,7 @@
 
 pub mod accounts;
 pub mod auth;
+pub mod browser;
 pub mod clock;
 pub mod cursor;
 pub mod error;
@@ -49,6 +50,8 @@ pub struct EngineConfig {
     pub circuit_cooldown_seconds: u64,
     /// Optional operator bootstrap token (all scopes, person `operator`).
     pub admin_token: Option<String>,
+    /// Internal URL of the supervised browser worker (no Ingress).
+    pub browser_url: Option<String>,
 }
 
 impl Default for EngineConfig {
@@ -62,6 +65,7 @@ impl Default for EngineConfig {
             watch_batch_size: 10,
             circuit_cooldown_seconds: 900,
             admin_token: None,
+            browser_url: None,
         }
     }
 }
@@ -85,6 +89,7 @@ pub struct Engine {
     pub(crate) running: Mutex<HashMap<shopper_domain::SearchId, watch::Sender<bool>>>,
     pub(crate) vault: Arc<AccountVault>,
     pub(crate) portal: Mutex<portal::PortalState>,
+    pub(crate) browser_logins: Mutex<browser::BrowserState>,
 }
 
 impl Engine {
@@ -122,6 +127,7 @@ impl Engine {
             running: Mutex::new(HashMap::new()),
             vault,
             portal: Mutex::new(portal::PortalState::default()),
+            browser_logins: Mutex::new(browser::BrowserState::default()),
         }))
     }
 

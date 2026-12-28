@@ -496,13 +496,39 @@ impl PaapeosApp {
                 rows,
             },
         ];
-        let has_api_key = sources.iter().any(|view| {
+        let has_account_source = sources.iter().any(|view| {
             view.descriptor
                 .operations
                 .iter()
-                .any(|op| op.auth == shopper_domain::source::AuthKind::ApiKey)
+                .any(|op| op.auth != shopper_domain::source::AuthKind::None)
         });
-        if has_api_key {
+        if let Some(principal) = principal {
+            if let Ok(accounts) = self.engine.list_accounts(principal).await {
+                let needing: Vec<_> = accounts
+                    .iter()
+                    .filter(|a| {
+                        matches!(
+                            a.state,
+                            shopper_domain::accounts::AccountState::ActionRequired
+                                | shopper_domain::accounts::AccountState::Expired
+                        )
+                    })
+                    .map(|a| a.source_id.to_string())
+                    .collect();
+                if !needing.is_empty() {
+                    blocks.push(Block::Notice {
+                        title: "Conta precisa entrar novamente".to_owned(),
+                        tone: Tone::NotConfigured,
+                        text: format!("Entre de novo em: {}.", needing.join(", ")),
+                        detail: Some(
+                            "Use o portal de contas no celular para renovar a sessão.".to_owned(),
+                        ),
+                        code: None,
+                    });
+                }
+            }
+        }
+        if has_account_source {
             if let Some(principal) = principal {
                 if let Ok(ticket) = self.engine.issue_portal_ticket(principal).await {
                     if let Some(url) = self.web_url(&format!("/accounts/connect?ticket={ticket}")) {
@@ -512,7 +538,7 @@ impl PaapeosApp {
                             cards: vec![Card {
                                 title: "Gerenciar contas no celular".to_owned(),
                                 subtitle: Some(
-                                    "Conectar, testar e revogar contas com API key".to_owned(),
+                                    "Conectar, consultar e revogar contas".to_owned(),
                                 ),
                                 lines: vec![
                                     "O segredo vai direto ao PaapeShopper por HTTPS e fica cifrado; o paapeOS cuida da identidade."

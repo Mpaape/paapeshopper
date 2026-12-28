@@ -324,6 +324,7 @@ async fn main() -> Result<()> {
                 worker_interval_ms: 60_000,
                 paapeos_secret: None,
                 master_key: None,
+                browser_url: None,
             })
             .await?;
             let principal = Principal {
@@ -422,6 +423,10 @@ async fn main() -> Result<()> {
                 worker_interval_ms: args.worker_interval_ms,
                 paapeos_secret,
                 master_key,
+                browser_url: std::env::var("SHOPPER_BROWSER_URL")
+                    .ok()
+                    .map(|v| v.trim().to_owned())
+                    .filter(|v| !v.is_empty()),
             };
             let running = shopperd::build(&config).await?;
             if admin_token.is_none() {

@@ -35,6 +35,7 @@ async fn start() -> (
         worker_interval_ms: 100,
         paapeos_secret: Some(Secret::Value(APP_SECRET.into())),
         master_key: None,
+        browser_url: None,
     };
     let running = shopperd::build(&config).await.unwrap();
     // Start the scheduler tick like `serve` does; keep the shutdown sender alive.

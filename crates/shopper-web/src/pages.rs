@@ -1030,6 +1030,7 @@ pub fn accounts(
     csrf: &str,
     accounts: &[SourceAccount],
     api_sources: &[(String, String)],
+    browser_sources: &[(String, String)],
     message: Option<&str>,
 ) -> Html {
     layout(
@@ -1047,6 +1048,22 @@ pub fn accounts(
                 }
                 @if let Some(message) = message {
                     p.notice { (message) }
+                }
+                @if !browser_sources.is_empty() {
+                    h2 { "Entrar com navegador supervisionado" }
+                    p.muted { "Você faz o login diretamente no site (inclusive desafios de autenticação); a sessão fica cifrada no PaapeShopper." }
+                    form method="post" action="/ui/accounts/login/start" {
+                        input type="hidden" name="_csrf" value=(csrf);
+                        label {
+                            "Loja "
+                            select name="source_id" {
+                                @for (id, name) in browser_sources {
+                                    option value=(id) { (name) }
+                                }
+                            }
+                        }
+                        button type="submit" { "Abrir navegador" }
+                    }
                 }
                 @if !api_sources.is_empty() {
                     h2 { "Conectar por API key" }
@@ -1087,9 +1104,16 @@ pub fn accounts(
                                     td { (short_time(account.last_validated_at)) }
                                     td {
                                         @if account.state != shopper_domain::accounts::AccountState::Revoked && principal.has(shopper_domain::auth::Scope::AccountsManage) {
-                                            form.inline method="post" action=(format!("/ui/accounts/{}/verify", account.id)) {
-                                                input type="hidden" name="_csrf" value=(csrf);
-                                                button.link type="submit" { "testar" }
+                                            @if browser_sources.iter().any(|(id, _)| id == account.source_id.as_str()) {
+                                                form.inline method="post" action=(format!("/ui/accounts/{}/query", account.id)) {
+                                                    input type="hidden" name="_csrf" value=(csrf);
+                                                    button.link type="submit" { "consultar dados" }
+                                                }
+                                            } @else {
+                                                form.inline method="post" action=(format!("/ui/accounts/{}/verify", account.id)) {
+                                                    input type="hidden" name="_csrf" value=(csrf);
+                                                    button.link type="submit" { "testar" }
+                                                }
                                             }
                                             form.inline method="post" action=(format!("/ui/accounts/{}/revoke", account.id)) {
                                                 input type="hidden" name="_csrf" value=(csrf);
@@ -1102,6 +1126,90 @@ pub fn accounts(
                         }
                     }
                 }
+            }
+        },
+    )
+}
+
+pub fn account_login(principal: &Principal, csrf: &str, login_id: &str) -> Html {
+    let action = format!("/accounts/login/{login_id}/action");
+    let shot = format!("/accounts/login/{login_id}/screen.png?t={csrf}");
+    layout(
+        "Entrar no site",
+        Some(principal),
+        Some(csrf),
+        "accounts",
+        html! {
+            section.panel {
+                h1 { "Entrar no site" }
+                p.muted { "Toque na imagem para clicar. Digite nos campos abaixo; você resolve o login e qualquer desafio diretamente no site. Depois entre na página que quer consultar (ex.: Favoritos)." }
+                form method="post" action=(action) {
+                    input type="hidden" name="_csrf" value=(csrf);
+                    input type="hidden" name="action" value="click";
+                    input type="image" name="shot" src=(shot) width="390" height="780" alt="Tela do navegador";
+                }
+                form method="post" action=(action) {
+                    input type="hidden" name="_csrf" value=(csrf);
+                    input type="hidden" name="action" value="type";
+                    label { "Digitar " input type="text" name="text" autocomplete="off"; }
+                    button type="submit" { "Digitar" }
+                }
+                form.inline method="post" action=(action) {
+                    input type="hidden" name="_csrf" value=(csrf);
+                    input type="hidden" name="action" value="key";
+                    button type="submit" name="key" value="Enter" { "Enter" }
+                    button type="submit" name="key" value="Tab" { "Tab" }
+                    button type="submit" name="key" value="Backspace" { "Apagar" }
+                }
+                form method="post" action=(action) {
+                    input type="hidden" name="_csrf" value=(csrf);
+                    input type="hidden" name="action" value="navigate";
+                    label { "Endereço " input type="url" name="url" value="https://www.mercadolivre.com.br/" autocomplete="off"; }
+                    button type="submit" { "Ir" }
+                }
+                form.inline method="post" action=(action) {
+                    input type="hidden" name="_csrf" value=(csrf);
+                    input type="hidden" name="action" value="navigate";
+                    button type="submit" name="url" value="https://www.mercadolivre.com.br/favoritos" { "Favoritos" }
+                    button type="submit" name="url" value="https://www.mercadolivre.com.br/compras" { "Compras" }
+                }
+                form method="post" action=(action) {
+                    input type="hidden" name="_csrf" value=(csrf);
+                    input type="hidden" name="action" value="finish";
+                    label { "Apelido " input type="text" name="label" maxlength="80" autocomplete="off" placeholder="ex.: minha conta"; }
+                    button type="submit" { "Concluir login" }
+                }
+                form.inline method="post" action=(action) {
+                    input type="hidden" name="_csrf" value=(csrf);
+                    input type="hidden" name="action" value="cancel";
+                    button.link type="submit" { "Cancelar" }
+                }
+            }
+        },
+    )
+}
+
+pub fn account_data(
+    principal: &Principal,
+    csrf: &str,
+    data: &shopper_engine::browser::AccountData,
+) -> Html {
+    layout(
+        "Dados da conta",
+        Some(principal),
+        Some(csrf),
+        "accounts",
+        html! {
+            section.panel {
+                h1 { "Dados da conta (só após login)" }
+                @if data.needs_login {
+                    p.notice { "A sessão expirou ou o site pediu login novamente. Volte às contas e entre de novo." }
+                } @else {
+                    p.muted { "Consultado em " (short_time(Some(data.checked_at))) " · " (data.url) }
+                    h2 { (data.title) }
+                    pre { (data.text) }
+                }
+                p { a href="/accounts" { "Voltar às contas" } }
             }
         },
     )

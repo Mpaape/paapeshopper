@@ -2282,7 +2282,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shopper-api"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axum",
  "futures-util",
@@ -2301,7 +2301,7 @@ dependencies = [
 
 [[package]]
 name = "shopper-domain"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-trait",
  "serde",
@@ -2315,7 +2315,7 @@ dependencies = [
 
 [[package]]
 name = "shopper-engine"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2323,6 +2323,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "hmac",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -2340,7 +2341,7 @@ dependencies = [
 
 [[package]]
 name = "shopper-extract"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "html-escape",
  "percent-encoding",
@@ -2357,7 +2358,7 @@ dependencies = [
 
 [[package]]
 name = "shopper-mcp"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axum",
  "http-body-util",
@@ -2375,7 +2376,7 @@ dependencies = [
 
 [[package]]
 name = "shopper-paapeos"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axum",
  "http-body-util",
@@ -2394,7 +2395,7 @@ dependencies = [
 
 [[package]]
 name = "shopper-sources"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -2412,7 +2413,7 @@ dependencies = [
 
 [[package]]
 name = "shopper-store"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-trait",
  "serde",
@@ -2429,7 +2430,7 @@ dependencies = [
 
 [[package]]
 name = "shopper-web"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axum",
  "http-body-util",
@@ -2450,7 +2451,7 @@ dependencies = [
 
 [[package]]
 name = "shopperd"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "axum",

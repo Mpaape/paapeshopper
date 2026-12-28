@@ -1,6 +1,6 @@
-# PaapeShopper as an app of paapeOS on a k3s homelab (same pattern as the
+﻿# PaapeShopper as an app of paapeOS on a k3s homelab (same pattern as the
 # other personal apps: own namespace, Longhorn PVC for the store, no Ingress
-# by default — only paapeOS talks to it inside the cluster).
+# by default â€” only paapeOS talks to it inside the cluster).
 #
 # Replace before applying:
 #   - image: ghcr.io/mpaape/paapeshopper:<version> (import privately on the
@@ -67,7 +67,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: paapeshopper
-          image: ghcr.io/mpaape/paapeshopper:0.2.0
+          image: ghcr.io/mpaape/paapeshopper:0.2.1
           imagePullPolicy: IfNotPresent
           args: ["serve", "--bind", "0.0.0.0:8787", "--sources", "/app/sources", "--web-base-url", "https://shopper.example.org"]
           ports:
@@ -158,3 +158,4 @@ spec:
     - name: http
       port: 8787
       targetPort: http
+

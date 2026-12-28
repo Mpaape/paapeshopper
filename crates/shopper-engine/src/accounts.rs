@@ -27,7 +27,7 @@ pub struct AccountVerification {
     pub operation: String,
 }
 
-fn masked_hint(label: Option<&str>) -> String {
+pub(crate) fn masked_hint(label: Option<&str>) -> String {
     let text = label.unwrap_or("").trim();
     if text.is_empty() {
         return "API key oculta".into();
@@ -79,7 +79,7 @@ fn validate_label(raw: Option<&str>) -> Result<Option<String>, EngineError> {
 }
 
 impl Engine {
-    async fn audit_account(
+    pub(crate) async fn audit_account(
         &self,
         principal: &Principal,
         operation: &str,

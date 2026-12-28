@@ -1,0 +1,32 @@
+schema_version: 1
+id: mercado-livre
+name: Mercado Livre
+version: 0.1.0
+type: marketplace
+domains: ["www.mercadolivre.com.br", "mercadolivre.com.br"]
+policy:
+  access_basis: user_session
+  enabled: false
+  max_concurrent: 1
+  min_interval_ms: 1500
+  cache_ttl_seconds: 300
+  detail_cache_ttl_seconds: 300
+  request_timeout_ms: 15000
+  max_body_bytes: 3000000
+operations:
+  search:
+    transport: http_html
+    auth: web_session
+    supports:
+      filters: [text]
+      currencies: [BRL]
+    request:
+      method: GET
+      path: /
+      query:
+        q: { from: query.text }
+    items: { css: ".ui-search-result" }
+    fields:
+      native_id: { css: ".ui-search-result", attr: "data-id", required: true }
+      title: { css: ".poly-component__title", required: true }
+      url: { css: "a.poly-component__title", attr: "href", transform: absolute_url }

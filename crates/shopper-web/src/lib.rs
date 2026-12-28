@@ -61,6 +61,11 @@ pub fn routes() -> Router<EngineState> {
         .route("/ui/sources/{id}/action", post(ui_source_action))
         .route("/accounts", get(accounts_page))
         .route("/accounts/connect", get(accounts_connect_ticket))
+        .route("/accounts/login/{id}", get(account_login_page))
+        .route("/accounts/login/{id}/screen.png", get(account_login_screen))
+        .route("/accounts/login/{id}/action", post(account_login_action))
+        .route("/ui/accounts/login/start", post(ui_account_login_start))
+        .route("/ui/accounts/{id}/query", post(ui_account_query))
         .route("/ui/accounts/connect", post(ui_account_connect))
         .route("/ui/accounts/{id}/verify", post(ui_account_verify))
         .route("/ui/accounts/{id}/revoke", post(ui_account_revoke))
@@ -873,20 +878,22 @@ struct TicketQuery {
     ticket: String,
 }
 
-async fn api_key_sources(engine: &Arc<Engine>) -> Vec<(String, String)> {
+async fn sources_with_auth(
+    engine: &Arc<Engine>,
+    want: shopper_domain::source::AuthKind,
+) -> Vec<(String, String)> {
     engine
         .list_sources()
         .await
         .unwrap_or_default()
         .into_iter()
-        .filter(|view| {
-            view.descriptor
-                .operations
-                .iter()
-                .any(|op| op.auth == shopper_domain::source::AuthKind::ApiKey)
-        })
+        .filter(|view| view.descriptor.operations.iter().any(|op| op.auth == want))
         .map(|view| (view.descriptor.id.to_string(), view.descriptor.name))
         .collect()
+}
+
+async fn api_key_sources(engine: &Arc<Engine>) -> Vec<(String, String)> {
+    sources_with_auth(engine, shopper_domain::source::AuthKind::ApiKey).await
 }
 
 async fn render_accounts(
@@ -901,10 +908,19 @@ async fn render_accounts(
         Vec::new()
     };
     let sources = api_key_sources(engine).await;
+    let browser_sources =
+        sources_with_auth(engine, shopper_domain::source::AuthKind::WebSession).await;
     let csrf = csrf_for(token);
     html_response(
         StatusCode::OK,
-        pages::accounts(principal, &csrf, &accounts, &sources, message),
+        pages::accounts(
+            principal,
+            &csrf,
+            &accounts,
+            &sources,
+            &browser_sources,
+            message,
+        ),
     )
 }
 
@@ -1048,6 +1064,225 @@ async fn ui_account_revoke(
         let _ = engine.revoke_account(&principal, &id).await;
     }
     redirect("/accounts")
+}
+
+async fn ui_account_login_start(
+    State(engine): State<EngineState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
+        return redirect("/login");
+    };
+    let form = FormData::parse(&body);
+    if !verify_csrf(&headers, &token, &form) {
+        return forbidden_page(&principal, &token);
+    }
+    if !principal_can(&principal, Scope::AccountsManage) {
+        return forbidden_page(&principal, &token);
+    }
+    let source = match SourceId::parse(form.get("source_id").unwrap_or("")) {
+        Ok(id) => id,
+        Err(_) => {
+            return render_accounts(&engine, &principal, &token, Some("Origem inválida.")).await
+        }
+    };
+    match engine.start_browser_login(&principal, &source).await {
+        Ok(login_id) => redirect(&format!("/accounts/login/{login_id}")),
+        Err(error) => {
+            let message = match error.code() {
+                shopper_domain::ErrorCode::UnsupportedOperation => {
+                    "O navegador supervisionado não está configurado neste servidor."
+                }
+                _ => "Não foi possível abrir o navegador agora.",
+            };
+            render_accounts(&engine, &principal, &token, Some(message)).await
+        }
+    }
+}
+
+async fn account_login_page(
+    State(engine): State<EngineState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
+        return redirect("/login");
+    };
+    if engine.browser_screenshot(&principal, &id).await.is_err() {
+        return render_accounts(
+            &engine,
+            &principal,
+            &token,
+            Some("Sessão de login expirada ou inválida."),
+        )
+        .await;
+    }
+    let csrf = csrf_for(&token);
+    html_response(StatusCode::OK, pages::account_login(&principal, &csrf, &id))
+}
+
+async fn account_login_screen(
+    State(engine): State<EngineState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    let Some((principal, _)) = accounts_session(&engine, &headers).await else {
+        return redirect("/login");
+    };
+    match engine.browser_screenshot(&principal, &id).await {
+        Ok(bytes) => {
+            let mut response = (StatusCode::OK, bytes).into_response();
+            response
+                .headers_mut()
+                .insert(CONTENT_TYPE, HeaderValue::from_static("image/png"));
+            response
+                .headers_mut()
+                .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+            response
+        }
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn account_login_action(
+    State(engine): State<EngineState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Response {
+    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
+        return redirect("/login");
+    };
+    let form = FormData::parse(&body);
+    if !verify_csrf(&headers, &token, &form) {
+        return forbidden_page(&principal, &token);
+    }
+    if !principal_can(&principal, Scope::AccountsManage) {
+        return forbidden_page(&principal, &token);
+    }
+    let action = form.get("action").unwrap_or("");
+    let result = match action {
+        "finish" => {
+            match engine
+                .finish_browser_login(&principal, &id, form.get("label"))
+                .await
+            {
+                Ok(_) => return redirect("/accounts"),
+                Err(error) => Err(error),
+            }
+        }
+        "cancel" => return redirect("/accounts"),
+        "click" => {
+            let x = form
+                .get("shot.x")
+                .or_else(|| form.get("x"))
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.0);
+            let y = form
+                .get("shot.y")
+                .or_else(|| form.get("y"))
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.0);
+            engine
+                .browser_action(
+                    &principal,
+                    &id,
+                    "click",
+                    serde_json::json!({"x": x, "y": y}),
+                )
+                .await
+        }
+        "type" => {
+            engine
+                .browser_action(
+                    &principal,
+                    &id,
+                    "type",
+                    serde_json::json!({"text": form.get("text").unwrap_or("")}),
+                )
+                .await
+        }
+        "key" => {
+            engine
+                .browser_action(
+                    &principal,
+                    &id,
+                    "key",
+                    serde_json::json!({"key": form.get("key").unwrap_or("Enter")}),
+                )
+                .await
+        }
+        "navigate" => {
+            engine
+                .browser_action(
+                    &principal,
+                    &id,
+                    "navigate",
+                    serde_json::json!({"url": form.get("url").unwrap_or("")}),
+                )
+                .await
+        }
+        _ => Err(shopper_engine::EngineError::coded(
+            shopper_domain::ErrorCode::InvalidRequest,
+            "ação inválida",
+        )),
+    };
+    match result {
+        Ok(_) => redirect(&format!("/accounts/login/{id}")),
+        Err(_) => {
+            render_accounts(
+                &engine,
+                &principal,
+                &token,
+                Some("A ação no navegador falhou; tente novamente."),
+            )
+            .await
+        }
+    }
+}
+
+async fn ui_account_query(
+    State(engine): State<EngineState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Response {
+    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
+        return redirect("/login");
+    };
+    let form = FormData::parse(&body);
+    if !verify_csrf(&headers, &token, &form) {
+        return forbidden_page(&principal, &token);
+    }
+    if !principal_can(&principal, Scope::AccountsManage) {
+        return forbidden_page(&principal, &token);
+    }
+    let Ok(id) = shopper_domain::AccountId::parse(&id) else {
+        return render_accounts(&engine, &principal, &token, Some("Conta inválida.")).await;
+    };
+    match engine.read_account_data(&principal, &id).await {
+        Ok(data) => {
+            let csrf = csrf_for(&token);
+            html_response(
+                StatusCode::OK,
+                pages::account_data(&principal, &csrf, &data),
+            )
+        }
+        Err(error) => {
+            let message = match error.code() {
+                shopper_domain::ErrorCode::PolicyBlocked => {
+                    "O acesso foi revogado ou a conta precisa entrar novamente."
+                }
+                shopper_domain::ErrorCode::NotFound => "Conta não encontrada.",
+                shopper_domain::ErrorCode::UpstreamUnavailable => {
+                    "O navegador supervisionado não respondeu."
+                }
+                _ => "Não foi possível consultar os dados agora.",
+            };
+            render_accounts(&engine, &principal, &token, Some(message)).await
+        }
+    }
 }
 
 async fn admin_page(State(engine): State<EngineState>, headers: HeaderMap) -> Response {
