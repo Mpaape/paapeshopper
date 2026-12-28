@@ -37,6 +37,12 @@ operations:
   get_listing: { ... }            # optional
 ```
 
+`auth: api_key` requires `api_key_header` (for example `X-API-Key`); the
+credential is injected only for that operation after the engine resolves the
+person's own active account. Public operations (`auth: none`) never receive a
+credential header. Accounts are connected through `POST /api/v1/accounts/connect`
+with an API key encrypted at rest in `account_secrets`.
+
 `pending_review` and `disallowed` keep the origin visible in the registry and
 in `GET /api/v1/sources` but never executable: `enabled: true` with such a
 basis is a compile error and `POST /sources/{id}/enable` answers
@@ -50,8 +56,9 @@ Only `search` and `get_listing` exist in the DSL. Each declares:
 search:
   transport: http_html            # http_html | http_json | http_embedded_json
   auth: none                      # none | api_key | oauth | web_session
-                                  # (any non-none value makes the adapter answer
-                                  # auth_required until an account is supplied)
+                                  # api_key needs api_key_header and an active
+                                  # connected account; oauth/web_session are still
+                                  # refused on use in this delivery
   supports:
     filters: [text, price_min, price_max, condition, category, location, seller]
     orders: [relevance, price_asc, price_desc, newest]

@@ -11,15 +11,18 @@ bypass.
 - `source_accounts` and `account_secrets` exist in the schema, and the account
   state machine (`disconnected`, `connecting`, `active`, `action_required`,
   `expired`, `revoked`) is modelled in `shopper-domain`.
-- `POST /api/v1/accounts/connect`, `GET /api/v1/accounts` and `DELETE
-  /api/v1/accounts/{id}` exist, but connect answers `unsupported_operation`:
-  there is no credential provider, no OAuth callback, no browser worker and no
-  encryption service yet.
-- Source manifests can declare `auth: api_key | oauth | web_session`, and the
-  adapter refuses such an operation without an account, but the HTTP transport
-  does not yet inject per-account headers or cookies and manifests are GET-only
-  (`search`, `get_listing`). Publishing needs POST/PUT and multipart uploads,
-  which the generic DSL intentionally does not allow.
+- API-key accounts are implemented (first block): `POST
+  /api/v1/accounts/connect` stores an encrypted API key in `account_secrets`
+  (XChaCha20-Poly1305, random nonce, AAD on person/source/account, key
+  version), `POST /api/v1/accounts/{id}/verify` uses the source's declared
+  `auth: api_key` operation with the header injected after ownership checks,
+  and `DELETE /api/v1/accounts/{id}` revokes the account and removes its
+  secret and private cache. The mobile portal is reached through a one-time
+  ticket issued by the paapeOS adapter and keeps the secret in a POST body.
+- OAuth flows, interactive browser sessions, Vaultwarden reference mode and
+  marketplace publishing are still not implemented. Source manifests remain
+  GET-only (`search`, `get_listing`); publishing needs POST/PUT and multipart
+  uploads, which the generic DSL intentionally does not allow.
 - The dedicated web UI and `/mcp` stay read/write for personal data
   (favorites, watches) but have no publish tool. A human-confirmed publishing
   flow needs its own scope, UI and audit trail.

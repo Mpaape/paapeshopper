@@ -44,11 +44,22 @@ is deliberately deferred, with honest evidence.
 - [x] Account records, state machine, revocation deleting secret rows and
       account-scoped private cache; account secrets table (ciphertext/nonce
       columns) exists
-- [ ] Interactive Chromium login worker (CDP) — deferred; not present, and
-      `POST /api/v1/accounts/connect` answers `unsupported_operation`
-- [ ] OAuth authorization-code + PKCE flows, API-key vault encryption
-      (AEAD key management) — deferred; schema columns exist, encryption
-      service is not shipped, no secret is accepted over the API
+- [x] API-key accounts: connected through `POST /api/v1/accounts/connect`,
+      encrypted in `account_secrets` with XChaCha20-Poly1305 (random nonce,
+      AAD binding person/source/account, key version), injected only into
+      declared `auth: api_key` operations after ownership checks, verified by
+      `POST /api/v1/accounts/{id}/verify`, revoked with secret/private-cache
+      cleanup; master key lives in a Kubernetes Secret separate from the PVC
+- [x] Mobile account portal: one-time ticket issued by the paapeOS adapter
+      (identity from `X-Paapeos-Person`), HTTPS page receives the secret in a
+      POST body, masked list, test and revoke from the phone; loopback links
+      are suppressed
+- [ ] Interactive Chromium login worker (CDP) — deferred
+- [ ] OAuth authorization-code + PKCE flows — deferred to the next step
+      (Mercado Livre sandbox first)
+- [ ] Vaultwarden reference integration — deferred; first demonstrate a
+      service identity that can unlock and read only the authorised items of
+      the `Compras` collection
 - [x] Seller-account, Vaultwarden-backed secret storage, supervised browser
       automation and AI-assisted listing design analysed in
       [seller auth and publishing](seller-auth-and-publishing.md); not

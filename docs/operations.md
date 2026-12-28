@@ -63,6 +63,7 @@ and `--person` should match the person key paapeOS sends for that human.
 | Worker tick (ms) | `--worker-interval-ms` | `SHOPPER_WORKER_INTERVAL_MS` | `5000` |
 | Operator bootstrap token | — | `SHOPPER_ADMIN_TOKEN` | none (only DB tokens authenticate) |
 | paapeOS install secret | — | `PAAPEOS_APP_SECRET` or `PAAPEOS_APP_SECRET_FILE` | none: paapeOS routes not mounted |
+| Account master key | — | `SHOPPER_MASTER_KEY` (base64 32 bytes) or `SHOPPER_MASTER_KEY_FILE`, plus `SHOPPER_MASTER_KEY_VERSION` (default `1`) | account connect/use fail closed; public sources still work |
 | Log filter | — | `RUST_LOG` | `info` |
 
 Keep the daemon on loopback or a private network/VPN behind a TLS proxy. The
@@ -71,8 +72,9 @@ SameSite=Strict cookie after login and never puts tokens in URLs. Set
 `Secure` on the cookie at the proxy or serve over TLS when exposing it beyond
 loopback.
 
-`--fixtures fixtures` mounts `loja-exemplo`, `classificados-exemplo` and the
-deliberately failing `fonte-expirada` on `example.invalid`. They are labelled
+`--fixtures fixtures` mounts `loja-exemplo`, `classificados-exemplo`,
+the API-key test origin `loja-api-key` and the deliberately failing
+`fonte-expirada` on `example.invalid`. They are labelled
 as fixtures everywhere and never count as coverage.
 
 ## Backup and restore
@@ -81,13 +83,19 @@ as fixtures everywhere and never count as coverage.
   runs `VACUUM INTO`, producing a consistent single file while the daemon
   runs. Existing destination files are refused. The backup contains
   favorites, collections, saved searches, history, watches, occurrences,
-  outbox, accounts and tokens (hashes only). Account secrets are never
-  included in the plain backup procedure.
+  outbox, accounts, tokens (hashes only) and the ciphertext rows of
+  `account_secrets`. The master key is never in the database or backup: keep
+  `SHOPPER_MASTER_KEY` and `SHOPPER_MASTER_KEY_VERSION` in a separate
+  Kubernetes Secret (and your password vault). Restoring without the matching
+  key leaves account credentials unreadable and use fails closed.
 - **Restore**: stop the daemon, keep the old database aside, copy the backup
   file to the database path (remove stale `-wal`/`-shm` files next to it),
-  start the daemon and check `/api/v1/health/ready` and
-  `GET /api/v1/favorites`. A restore test (`backup_and_restore_recover_personal_data`)
-  exercises favorites, watches, history, saved searches, alerts and outbox.
+  start the daemon with the corresponding `SHOPPER_MASTER_KEY` and version
+  and check `/api/v1/health/ready` and `POST /api/v1/accounts/{id}/verify`.
+  `backup_and_restore_recover_personal_data` covers personal data and
+  `restart_and_backup_restore_require_the_matching_master_key` covers account
+  secrets after restart, restore with the same key and fail-closed restore
+  with another key.
 - **Upgrade**: take a backup first; migrations run automatically at startup
   inside transactions (`migrate` does it explicitly). Roll back by stopping
   the daemon and restoring the pre-upgrade backup. Account sessions live in
@@ -107,10 +115,12 @@ as fixtures everywhere and never count as coverage.
 | Database unavailable/locked | API returns `503` / `500 internal_error` without storage details | Check disk space and file permissions; SQLite WAL + `busy_timeout(10s)` + `BEGIN IMMEDIATE` serialise writers. Restore from backup if corrupt |
 | Lost admin token | — | Create a new token with `paapeshopperd token create` on the host (direct database access) or rotate `SHOPPER_ADMIN_TOKEN` and restart |
 | Token leak | — | `paapeshopperd token revoke --person <key> --id <tok_...>`; revoke immediately, create a replacement |
-| Account revoked | `DELETE /api/v1/accounts/{id}` or `POST /api/v1/accounts/{id}/revoke`: state `revoked`, secret and account-scoped private cache deleted, public observations kept | Reconnect requires a supported login flow (not in this build) |
+| Account revoked | `DELETE /api/v1/accounts/{id}` (API) or the phone portal's revogar button: state `revoked`, `account_secrets` row and account-scoped private cache deleted, public observations kept | Reconnect through a new one-time portal link in paapeOS and an API key |
+| Account credential rejected or master key missing/wrong | `POST /api/v1/accounts/{id}/verify` returns `auth_required` (bad key; account becomes `action_required`) or `internal_error`/`unsupported_operation` (missing/wrong master key) | Reconnect with a valid API key; check `SHOPPER_MASTER_KEY` and `SHOPPER_MASTER_KEY_VERSION`; public sources work without them |
+| Mobile portal link | paapeOS → Fontes → "Gerenciar contas no celular": one-time ticket valid 10 min, exchanged for a 30-min HttpOnly account session; loopback base URLs suppress the link | Set `SHOPPER_WEB_BASE_URL` to the HTTPS Ingress URL (for example `https://shopper.example.org`) and keep the web UI behind TLS |
 | Source retired or disabled | `POST /sources/{id}/disable`; future searches and watch evaluations skip it; favorites and observations are kept | Re-enable when authorized again |
 | Storage growth | Search history and cache are prunable via `DELETE /api/v1/history`; data lives in one SQLite file | Retention windows from the PRD (search cache 5 min, detail 15 min, history 90 days, price points 365 days, audit 180 days) are documented policy defaults; automatic expiry jobs are not shipped in P0 |
-| Secret rotation | Rotate `SHOPPER_ADMIN_TOKEN` and the paapeOS install secret (reinstall in paapeOS) | Old values stop authenticating immediately; personal DB tokens are independent |
+| Secret rotation | Rotate `SHOPPER_ADMIN_TOKEN` and the paapeOS install secret (reinstall in paapeOS); rotate `SHOPPER_MASTER_KEY` by re-encrypting account secrets under a new key and version | Old/revoked values stop authenticating immediately; personal DB tokens are independent |
 
 ## Observability
 

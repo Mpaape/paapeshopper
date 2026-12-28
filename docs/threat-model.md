@@ -26,7 +26,8 @@ and backups.
 | Unbounded resource use | Response size, DOM/JSON limits, regex length limit, selector count limit, HTTP concurrency caps, search deadline, bounded outbox batch | limit tests |
 | Backup or restore corruption | Online `VACUUM INTO` backup, restore test, migrations transactional | restore test |
 
-Residual risks and explicit non-goals for P0: interactive browser login,
-OAuth flows, a public MCP gateway and a third-party executable extension
+Residual risks and explicit non-goals for P0: OAuth flows, interactive
+browser login, Vaultwarden service identity integration, a public MCP gateway
+and a third-party executable extension
 runtime are not shipped; until they are, the corresponding endpoints answer
 `unsupported_operation` or the feature stays out of the manifest.

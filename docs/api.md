@@ -99,17 +99,20 @@ has the descriptor (`id`, `name`, `version`, `kind`, `domains`, `policy`,
 
 ### Accounts
 
-| Method | Path | Scope |
-|---|---|---|
-| GET | `/api/v1/accounts` | `accounts:manage` |
-| POST | `/api/v1/accounts/connect` | `accounts:manage` |
-| DELETE | `/api/v1/accounts/{id}` | `accounts:manage` |
+| Method | Path | Scope | Meaning |
+|---|---|---|---|
+| GET | `/api/v1/accounts` | `accounts:manage` | the caller's accounts with masked hints only |
+| POST | `/api/v1/accounts/connect` | `accounts:manage` | connect an official API-key source: `{ "source_id", "api_key", "label"? }`; returns the masked account, never the secret |
+| POST | `/api/v1/accounts/{id}/verify` | `accounts:manage` | use the account for the source's authorized operation (header injected and consumed by the origin) |
+| DELETE | `/api/v1/accounts/{id}` | `accounts:manage` | revoke the account, delete its `account_secrets` row and account-scoped private cache |
 
-`connect` with `{"source_id": "..."}` answers `400 invalid_request` when the
-source needs no account and `422 unsupported_operation` when it does:
-interactive browser sign-in and OAuth flows are not part of this build, and
-the API says so instead of pretending. Revoking removes the account secret
-and private-scoped cache and keeps public observations.
+Secrets are encrypted with XChaCha20-Poly1305, a random 24-byte nonce and AAD
+binding person, source and account; the 32-byte master key comes from
+`SHOPPER_MASTER_KEY`/`SHOPPER_MASTER_KEY_FILE` (Kubernetes Secret separate from
+the PVC) and its version from `SHOPPER_MASTER_KEY_VERSION`, stored beside each
+ciphertext. Without a master key, connect/use fail closed while public sources
+keep working. OAuth flows and interactive browser sessions are still not part
+of this delivery and answer `unsupported_operation`.
 
 ### Searches
 

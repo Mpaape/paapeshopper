@@ -89,6 +89,14 @@ All notable changes to PaapeShopper are recorded here. The format follows
   (such as `script#__NEXT_DATA__`), and JSON field fallback paths separated
   by `|` (the first non-null scalar wins).
 
+- API-key source accounts: encrypted `account_secrets` (XChaCha20-Poly1305,
+  random nonce, AAD binding person/source/account, key version from
+  `SHOPPER_MASTER_KEY_VERSION`), `POST /api/v1/accounts/connect`,
+  `POST /api/v1/accounts/{id}/verify`, manifest `api_key_header` injection for
+  authorized operations only, and revoke cleanup; mobile account portal with
+  one-time paapeOS tickets, masked list, connect/test/revoke forms and loopback
+  link refusal; fixture API-key source and two-person acceptance tests.
+
 ### Fixed
 
 - The container runtime image uses `useradd --home-dir` (GNU passwd) instead

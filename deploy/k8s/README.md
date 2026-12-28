@@ -36,14 +36,14 @@ apps):
 ```sh
 # build from the repository root
 docker buildx build --platform linux/amd64 -f deploy/Dockerfile \
-  -t ghcr.io/mpaape/paapeshopper:0.1.1 --load .
+  -t ghcr.io/mpaape/paapeshopper:0.2.0 --load .
 
 # option A: push to the (private) registry, then pull normally
-docker push ghcr.io/mpaape/paapeshopper:0.1.1
+docker push ghcr.io/mpaape/paapeshopper:0.2.0
 
 # option B (homelab, private package, no registry pull): import on every node
 # that can run the PVC, e.g. the two storage nodes
-docker save ghcr.io/mpaape/paapeshopper:0.1.1 | gzip > /tmp/paapeshopper.tar.gz
+docker save ghcr.io/mpaape/paapeshopper:0.2.0 | gzip > /tmp/paapeshopper.tar.gz
 # on each node:
 k3s ctr images import /tmp/paapeshopper.tar.gz
 ```
@@ -91,7 +91,36 @@ The daemon reads `/run/secrets/paapeshopper/app_secret` on every call, so the
 secret starts working as soon as the kubelet projects it; no restart is
 needed in principle. If the pod was already running with the optional Secret
 absent, projection may lag: if calls still answer 401, run
-`kubectl -n paapeshopper rollout restart deploy/paapeshopper`. Verify:
+`kubectl -n paapeshopper rollout restart deploy/paapeshopper`.
+
+## Account credential master key
+
+`account_secrets` is encrypted with XChaCha20-Poly1305 using a 32-byte master
+key that lives only in a Kubernetes Secret, separate from the PVC. Create it
+once and keep it safe: a database backup cannot be decrypted without the
+corresponding key and version.
+
+```sh
+kubectl -n paapeshopper create secret generic paapeshopper-master-key \
+  --from-literal=master_key="$(openssl rand -base64 32)" \
+  --from-literal=key_version=1
+kubectl -n paapeshopper rollout restart deploy/paapeshopper
+```
+
+Restart picks up the optional env vars. Keep the master key in your password
+vault as well; rotating it requires re-encrypting existing secrets with the new
+key and updating `key_version`.
+
+## Mobile account portal
+
+Account pages (`/accounts`, `/accounts/connect`) use HTTPS at the public
+`--web-base-url` (for example `https://shopper.example.org` behind the Traefik
+Ingress with TLS). In the paapeOS app, the **Fontes** screen issues a
+one-time ticket link for the paapeOS-authenticated person; the phone exchanges
+it for a short-lived HttpOnly account session, posts the API key directly to
+PaapeShopper in the request body, and can test and revoke the account. The
+loopback default produces no mobile links. Do not put API keys in URLs or pass
+them through paapeOS commands/events. Verify:
 
 ```sh
 paapeos app list
