@@ -7,6 +7,7 @@ pub mod auth;
 pub mod browser;
 pub mod clock;
 pub mod cursor;
+mod device;
 pub mod error;
 pub mod favorites;
 pub mod idempotency;
@@ -79,6 +80,7 @@ pub struct SearchEvent {
 }
 
 pub struct Engine {
+    pub(crate) device: Option<device::Device>,
     pub(crate) repo: Arc<dyn Repository>,
     pub(crate) registry: Arc<dyn SourceRegistry>,
     pub(crate) clock: Arc<dyn Clock>,
@@ -118,6 +120,7 @@ impl Engine {
         cursor_secret.copy_from_slice(&secret[..32]);
         let (events, _) = broadcast::channel(512);
         Ok(Arc::new(Self {
+            device: device::Device::configured(),
             repo,
             registry,
             clock,

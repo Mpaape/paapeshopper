@@ -6,6 +6,10 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in Mercado Livre search through a dedicated Android profile, scoped to one paapeOS person. The first product includes its shared link and the selected price when available.
+
 ### Fixed
 
 - Keep the current search page when progressive results refresh.

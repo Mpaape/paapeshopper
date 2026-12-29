@@ -68,9 +68,26 @@ A single Android device can hold multiple isolated Android users/profiles, but
 each person must have their own profile and app login. Never share one logged-in
 marketplace account between people.
 
-## What is not here yet
+## Mercado Livre search
 
-The bridge is the device-side primitive. The PaapeShopper Rust engine still
+Use a dedicated, signed-in Android profile. Set `ANDROID_SERIAL` explicitly and
+`DEVICE_HOST_SEARCH_ONLY=1` to expose only health and the authenticated
+`POST /marketplace/search` route. Its JSON body is
+`{"source":"mercado-livre","query":"SSD 2 TB"}`. The bridge returns the first
+visible product, the share URL and its selected price in BRL cents when known.
+It uses the device clipboard, replacing its previous contents. It supports
+short ASCII queries and the Brazilian Portuguese interface.
+
+For the daemon, supply `SHOPPER_DEVICE_PERSON` (the exact paapeOS person ID),
+`SHOPPER_DEVICE_URL` (HTTPS or loopback HTTP) and `SHOPPER_DEVICE_TOKEN`
+(the same secret as `DEVICE_HOST_TOKEN`, at least 32 characters). The feature
+is opt-in. An explicit source disable still takes priority. Other users
+cannot submit searches through the assigned profile. The Android workflow
+can take up to 90 seconds. Reopen Explorar to see the result.
+
+## Remaining work
+
+The multi-device workflow still
 needs the broker described in `docs/adr/0008-hosted-device-bridge.md`:
 - register/pair hosts and allocate a profile per `person + source`;
 - call the bridge, run the source workflow (search/open item/read account),

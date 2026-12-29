@@ -47,6 +47,46 @@ impl Engine {
         Ok(override_value.unwrap_or(descriptor.policy.enabled))
     }
 
+    pub(crate) async fn effective_search_enabled(
+        &self,
+        descriptor: &SourceDescriptor,
+        person: &shopper_domain::PersonId,
+    ) -> Result<bool, EngineError> {
+        if self
+            .device
+            .as_ref()
+            .is_some_and(|d| d.permits(person, descriptor.id.as_str()))
+        {
+            return Ok(descriptor.policy.access_basis.permits_collection()
+                && self
+                    .repo
+                    .source_enabled_override(&descriptor.id)
+                    .await
+                    .map_err(EngineError::from)?
+                    != Some(false));
+        }
+        self.effective_enabled(descriptor).await
+    }
+
+    pub async fn sources_for(&self, principal: &Principal) -> Result<Vec<SourceView>, EngineError> {
+        let mut views = self.list_sources().await?;
+        for view in &mut views {
+            if self
+                .device
+                .as_ref()
+                .is_some_and(|d| d.permits(&principal.person_id, view.descriptor.id.as_str()))
+            {
+                view.enabled = self
+                    .effective_search_enabled(&view.descriptor, &principal.person_id)
+                    .await?;
+                if view.enabled {
+                    view.executable_operations = vec![OperationName::Search];
+                }
+            }
+        }
+        Ok(views)
+    }
+
     async fn source_view(
         &self,
         descriptor: SourceDescriptor,

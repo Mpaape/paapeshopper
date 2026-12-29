@@ -91,13 +91,17 @@ fn order_name(order: shopper_domain::search::SortOrder) -> &'static str {
 
 impl Engine {
     /// Validates a request and resolves which sources it will consult.
-    async fn prepare_search(&self, request: SearchRequest) -> Result<Vec<SourceId>, EngineError> {
+    async fn prepare_search(
+        &self,
+        person: &shopper_domain::PersonId,
+        request: SearchRequest,
+    ) -> Result<Vec<SourceId>, EngineError> {
         let request = request.validated().map_err(EngineError::from)?;
         if request.sources.is_empty() {
             let mut ids = Vec::new();
             for descriptor in self.registry.descriptors() {
                 if descriptor.supports(OperationName::Search)
-                    && self.effective_enabled(&descriptor).await?
+                    && self.effective_search_enabled(&descriptor, person).await?
                 {
                     ids.push(descriptor.id);
                 }
@@ -131,7 +135,14 @@ impl Engine {
         request: SearchRequest,
     ) -> Result<SearchRun, EngineError> {
         let request = request.validated().map_err(EngineError::from)?;
-        let source_ids = self.prepare_search(request.clone()).await?;
+        let source_ids = self
+            .prepare_search(&principal.person_id, request.clone())
+            .await?;
+        let has_device = source_ids.iter().any(|id| {
+            self.device
+                .as_ref()
+                .is_some_and(|d| d.permits(&principal.person_id, id.as_str()))
+        });
         let now = self.now();
         let run = SearchRun {
             id: SearchId::parse(new_id(SearchId::PREFIX)).map_err(EngineError::from)?,
@@ -139,7 +150,12 @@ impl Engine {
             request: request.clone(),
             state: SearchState::Queued,
             created_at: now,
-            deadline_at: now + time::Duration::seconds(self.config.search_deadline_seconds as i64),
+            deadline_at: now
+                + time::Duration::seconds(if has_device {
+                    95
+                } else {
+                    self.config.search_deadline_seconds as i64
+                }),
             finished_at: None,
             excluded: BTreeMap::new(),
             applied_filters: Vec::new(),
@@ -703,7 +719,14 @@ async fn run_one_source(
         return empty(running);
     };
 
-    let enabled = engine.effective_enabled(&descriptor).await.unwrap_or(false);
+    let device = engine
+        .device
+        .as_ref()
+        .filter(|d| d.permits(&run.person_id, source_id.as_str()));
+    let enabled = engine
+        .effective_search_enabled(&descriptor, &run.person_id)
+        .await
+        .unwrap_or(false);
     if !descriptor.policy.access_basis.permits_collection() || !enabled {
         let error = shopper_domain::SourceError::new(
             ErrorCode::PolicyBlocked,
@@ -887,7 +910,13 @@ async fn run_one_source(
             deadline: Some(run.deadline_at),
         };
         let response = {
-            let call = adapter.search(&ctx, &query);
+            let call = async {
+                if let Some(device) = device {
+                    device.search(&query.text).await
+                } else {
+                    adapter.search(&ctx, &query).await
+                }
+            };
             tokio::pin!(call);
             tokio::select! {
                 biased;
@@ -1003,6 +1032,9 @@ async fn run_one_source(
         .record_source_outcome(&source_id, OperationName::Search, &outcome)
         .await;
     running.status = SourceRunState::Ok;
+    if device.is_some() {
+        running.message = Some("Primeiro an?ncio dispon?vel no Android.".into());
+    }
     running.count = eligible.len() as u32;
     running.finished_at = Some(engine.now());
     running.latency_ms = Some(started_clock.elapsed().as_millis() as u64);

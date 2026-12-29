@@ -37,9 +37,10 @@ ADB_BIN = os.environ.get("ADB_BIN", "adb")
 SERIAL = os.environ.get("ANDROID_SERIAL") or None
 TOKEN = os.environ.get("DEVICE_HOST_TOKEN", "")
 BIND = os.environ.get("DEVICE_HOST_BIND", "0.0.0.0")
+SEARCH_ONLY = os.getenv("DEVICE_HOST_SEARCH_ONLY") == "1"
 PORT = int(os.environ.get("DEVICE_HOST_PORT", "8790"))
 
-ADB_LOCK = threading.Lock()
+ADB_LOCK = threading.RLock()
 PACKAGE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$")
 KEYS = {
     "enter": "KEYCODE_ENTER",
@@ -204,6 +205,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/health":
                 return self._send(200, device_state())
+            if SEARCH_ONLY:
+                return self._send(404, {"error": "not found"})
             if path == "/screenshot":
                 return self._send(200, screenshot(), "image/png")
             if path == "/ui":
@@ -218,6 +221,13 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         body = self._body()
         try:
+            if path == "/marketplace/search":
+                if body.get("source") != "mercado-livre":
+                    return self._send(400, {"error": "unsupported_source"})
+                import mercado_livre
+                return self._send(200, mercado_livre.search(body.get("query")))
+            if SEARCH_ONLY:
+                return self._send(404, {"error": "not found"})
             if path == "/launch":
                 if isinstance(body.get("url"), str):
                     launch_url(body["url"])
