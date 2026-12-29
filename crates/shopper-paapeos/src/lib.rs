@@ -439,7 +439,11 @@ impl PaapeosApp {
     }
 
     async fn sources(&self, principal: Option<&Principal>) -> ScreenAnswer {
-        let sources = self.engine.list_sources().await.unwrap_or_default();
+        let sources = match principal {
+            Some(person) => self.engine.sources_for(person).await,
+            None => self.engine.list_sources().await,
+        }
+        .unwrap_or_default();
         let enabled = sources
             .iter()
             .filter(|s| s.enabled)
