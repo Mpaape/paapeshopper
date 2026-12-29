@@ -168,7 +168,7 @@ async fn handshake_lists_scoped_tools_with_truthful_annotations() {
     .await;
     assert_eq!(ping["result"], json!({}));
 
-    // tools/list: 14 tools with truthful annotations.
+    // tools/list: 15 tools with truthful annotations.
     let (_, list) = rpc(
         &h.router,
         ADMIN,
@@ -179,6 +179,7 @@ async fn handshake_lists_scoped_tools_with_truthful_annotations() {
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
     let expected = [
         "list_sources",
+        "marketplace_status",
         "search_listings",
         "get_search_results",
         "get_listing",
@@ -331,6 +332,26 @@ async fn search_listing_price_and_source_tools_work_through_mcp() {
     )
     .await;
     assert_eq!(refused["result"]["isError"], true);
+
+    let absent = call_tool(
+        &h.router,
+        ADMIN,
+        "marketplace_status",
+        json!({"source":"olx"}),
+    )
+    .await;
+    assert_eq!(
+        ok_result(&absent)["structuredContent"]["state"],
+        "not_registered"
+    );
+    let present = call_tool(
+        &h.router,
+        ADMIN,
+        "marketplace_status",
+        json!({"source":"loja-exemplo"}),
+    )
+    .await;
+    assert_eq!(ok_result(&present)["structuredContent"]["state"], "enabled");
 
     // Sources list with filters.
     let sources = call_tool(&h.router, ADMIN, "list_sources", json!({})).await;

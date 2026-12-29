@@ -37,6 +37,7 @@ favorites and watches tools below and they require the write scopes.
 
 | Tool | Kind | Scope | Annotations (`readOnly`/`destructive`/`idempotent`/`openWorld`) |
 |---|---|---|---|
+| `marketplace_status` | read | `sources:read` | true / false / true / false |
 | `list_sources` | read | `sources:read` | true / false / true / false |
 | `search_listings` | read (creates internal job + cache entries) | `listings:read` | true / false / true / true |
 | `get_search_results` | read | `listings:read` | true / false / true / false |
@@ -60,6 +61,12 @@ an `idempotency_conflict` error.
 
 ## Arguments and limits
 
+- `marketplace_status` takes `{"source":"mercado-livre"}`. It returns the caller's
+  effective state and last recorded search health. `android_online` confirms
+  bridge connectivity only. `android_unavailable` indicates a failed health
+  check. Other states are `not_registered`, `blocked`, `disabled`,
+  `unsupported`, `account_required` and `enabled`. No login, search or
+  screen interaction occurs. `list_sources` also uses the caller's profile.
 - `search_listings`: `query`, optional `sources`, `filters` (same shape as
   the REST `filters`), `order`, `limit` (1..50, default 25) and `wait_ms`
   (default 20000, max 30000). It waits up to `wait_ms` for the search and
