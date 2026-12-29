@@ -68,6 +68,16 @@ impl Engine {
         self.effective_enabled(descriptor).await
     }
 
+    /// Only the owner can inspect the assigned Android. Health checks do not
+    /// launch apps or expose account details, device identifiers or credentials.
+    pub async fn android_reachable(&self, principal: &Principal, id: &SourceId) -> Option<bool> {
+        let device = self
+            .device
+            .as_ref()
+            .filter(|d| d.permits(&principal.person_id, id.as_str()))?;
+        Some(device.reachable().await)
+    }
+
     pub async fn sources_for(&self, principal: &Principal) -> Result<Vec<SourceView>, EngineError> {
         let mut views = self.list_sources().await?;
         for view in &mut views {

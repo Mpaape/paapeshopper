@@ -62,6 +62,23 @@ impl Device {
         &self.owner == person && source == "mercado-livre"
     }
 
+    pub(crate) async fn reachable(&self) -> bool {
+        let response = self
+            .client
+            .get(format!("{}/health", self.endpoint.trim_end_matches('/')))
+            .bearer_auth(&self.token)
+            .timeout(std::time::Duration::from_secs(5))
+            .send()
+            .await;
+        match response {
+            Ok(response) if response.status().is_success() => response
+                .json::<serde_json::Value>()
+                .await
+                .is_ok_and(|value| value["status"] == "ok"),
+            _ => false,
+        }
+    }
+
     pub(crate) async fn search(&self, query: &str) -> Result<SourcePage, SourceError> {
         let response = self
             .client
