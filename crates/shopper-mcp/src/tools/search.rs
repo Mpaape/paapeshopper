@@ -14,6 +14,7 @@ pub(super) fn specs() -> Vec<Spec> {
                 "type": "object",
                 "properties": {
                     "query": { "type": "string", "minLength": 1, "maxLength": 256 },
+                    "tags": {"type":"array","items":{"type":"string"},"description":"Match any store tag within the selected sources"},
                     "sources": { "type": "array", "items": { "type": "string" } },
                     "filters": filters_schema(),
                     "order": { "type": "string", "enum": ["relevance", "price_asc", "price_desc", "newest", "distance_asc"] },
@@ -49,6 +50,8 @@ struct SearchListingsArgs {
     #[serde(default)]
     sources: Option<Vec<SourceId>>,
     #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
     filters: Option<SearchFilters>,
     #[serde(default)]
     order: Option<SortOrder>,
@@ -78,9 +81,19 @@ pub(super) async fn search_listings(
     }
     let wait_ms = args.wait_ms.unwrap_or(DEFAULT_WAIT_MS).min(MAX_WAIT_MS);
     let limit = args.limit.unwrap_or(25).clamp(1, MAX_TOOL_ITEMS as u16);
+    let mut sources = args.sources.unwrap_or_default();
+    if !args.tags.is_empty() {
+        let tags: Vec<_> = args.tags.iter().map(String::as_str).collect();
+        sources = engine.tagged_sources(principal, &sources, &tags).await?;
+        if sources.is_empty() {
+            return Err(ToolError::InvalidParams(
+                "Nenhuma loja habilitada corresponde às tags selecionadas.".into(),
+            ));
+        }
+    }
     let request = SearchRequest {
         query: args.query,
-        sources: args.sources.unwrap_or_default(),
+        sources,
         filters: args.filters.unwrap_or_default(),
         order: args.order.unwrap_or_default(),
         limit: Some(limit),

@@ -21,6 +21,8 @@ pub struct SourceView {
     pub authorized: bool,
     pub executable_operations: Vec<OperationName>,
     pub fixture: bool,
+    #[serde(default)]
+    pub tags: Vec<String>,
     pub health: Vec<SourceHealth>,
 }
 
@@ -31,7 +33,56 @@ fn new_ulid(prefix: &str) -> String {
     )
 }
 
+fn tags_for(id: &SourceId) -> Vec<String> {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    static TAGS: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
+    TAGS.get_or_init(|| {
+        #[derive(Deserialize)]
+        struct Candidate {
+            id: String,
+            #[serde(default)]
+            tags: Vec<String>,
+        }
+        let catalog: serde_json::Value =
+            serde_json::from_str(include_str!("../../../catalog/candidates.json"))
+                .expect("valid embedded catalog");
+        let candidates: Vec<Candidate> =
+            serde_json::from_value(catalog["candidates"].clone()).expect("valid candidate tags");
+        candidates.into_iter().map(|c| (c.id, c.tags)).collect()
+    })
+    .get(id.as_str())
+    .cloned()
+    .unwrap_or_default()
+}
+
+impl SourceView {
+    pub fn matches_tags(&self, tags: &[&str]) -> bool {
+        tags.is_empty() || self.tags.iter().any(|tag| tags.contains(&tag.as_str()))
+    }
+}
+
 impl Engine {
+    /// Restrict a tagged search to available stores, preserving explicit selections.
+    pub async fn tagged_sources(
+        &self,
+        principal: &Principal,
+        selected: &[SourceId],
+        tags: &[&str],
+    ) -> Result<Vec<SourceId>, EngineError> {
+        Ok(self
+            .sources_for(principal)
+            .await?
+            .into_iter()
+            .filter(|view| {
+                view.enabled && view.executable_operations.contains(&OperationName::Search)
+            })
+            .filter(|view| selected.is_empty() || selected.contains(&view.descriptor.id))
+            .filter(|view| view.matches_tags(tags))
+            .map(|view| view.descriptor.id)
+            .collect())
+    }
+
     pub(crate) async fn effective_enabled(
         &self,
         descriptor: &SourceDescriptor,
@@ -120,7 +171,9 @@ impl Engine {
         };
         let fixture = self.registry.is_fixture(&descriptor.id);
         let manifest_enabled = descriptor.policy.enabled;
+        let tags = tags_for(&descriptor.id);
         Ok(SourceView {
+            tags,
             descriptor,
             enabled,
             manifest_enabled,
@@ -284,5 +337,25 @@ impl Engine {
                 Err(EngineError::Source(error))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tag_tests {
+    use super::*;
+
+    #[test]
+    fn every_candidate_has_tags_and_known_stores_are_classified() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../catalog/candidates.json")).unwrap();
+        for candidate in data["candidates"].as_array().unwrap() {
+            let id = SourceId::parse(candidate["id"].as_str().unwrap()).unwrap();
+            let tags = tags_for(&id);
+            assert!(!tags.is_empty(), "{id}");
+            assert!(tags.iter().all(|tag| !tag.contains('?')));
+        }
+        let tags = tags_for(&SourceId::parse("kabum").unwrap());
+        assert!(tags.iter().any(|tag| tag == "Games"));
+        assert!(tags.iter().any(|tag| tag == "Informática"));
     }
 }

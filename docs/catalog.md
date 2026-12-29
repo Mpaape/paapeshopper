@@ -6,6 +6,14 @@ certification of access, availability, API, legality of collection or current
 operation. Every origin starts as `candidate` with `access_basis = unverified`.
 
 Machine-readable source: [`candidates.json`](../catalog/candidates.json).
+Each candidate has store tags for shopping categories and sales channels.
+In Fontes, filter the catalog by a tag. In Explorar, choose one or more tags
+to search the selected stores matching any of them. The MCP tools
+`list_sources` and `search_listings` accept the same exact labels in
+`tags`, for example `["Games", "Informática"]`. A tagged search with no
+eligible stores returns an error. Tags describe stores, independent of
+product condition and adapter availability.
+
 The certification record for each origin is kept in
 [`certification-matrix.md`](certification-matrix.md).
 
