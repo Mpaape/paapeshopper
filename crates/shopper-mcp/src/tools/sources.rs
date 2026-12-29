@@ -13,6 +13,7 @@ pub(super) fn specs() -> Vec<Spec> {
                 "type": "object",
                 "properties": {
                     "group": { "type": "string", "description": "Optional kind filter: marketplace, classifieds, retail, auction, comparator, b2b, specialized" },
+                    "tags": {"type":"array","items":{"type":"string"},"description":"Match any exact store tag, e.g. Games or Informática"},
                     "capability": { "type": "string", "description": "Optional operation filter, e.g. search or get_listing" }
                 },
                 "additionalProperties": false
@@ -32,6 +33,8 @@ pub(super) fn specs() -> Vec<Spec> {
 struct ListSourcesArgs {
     #[serde(default)]
     group: Option<String>,
+    #[serde(default)]
+    tags: Vec<String>,
     #[serde(default)]
     capability: Option<String>,
 }
@@ -95,8 +98,12 @@ pub(super) async fn list_sources(
     arguments: Value,
 ) -> Result<Value, ToolError> {
     let args: ListSourcesArgs = parse_args(arguments)?;
+    let tags: Vec<_> = args.tags.iter().map(String::as_str).collect();
     let mut sources = Vec::new();
     for view in engine.sources_for(principal).await? {
+        if !view.matches_tags(&tags) {
+            continue;
+        }
         let kind = serde_json::to_value(view.descriptor.kind)?;
         if let Some(group) = &args.group {
             if kind.as_str() != Some(group.as_str()) {
@@ -134,6 +141,7 @@ pub(super) async fn list_sources(
             "name": view.descriptor.name,
             "version": view.descriptor.version,
             "kind": kind,
+            "tags": view.tags,
             "domains": view.descriptor.domains,
             "enabled": view.enabled,
             "authorized": view.authorized,

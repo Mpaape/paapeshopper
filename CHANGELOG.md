@@ -8,6 +8,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ### Added
 
+- Store tags across the 112-site catalog, with web and MCP filtering and labels in paapeOS.
+
 - PaapeOS Explore shows per-store search progress and up to 100 offers.
 
 - Expose marketplace readiness per caller through MCP and ship a Codex skill for agent searches.

@@ -207,6 +207,7 @@ pub fn explore(
                     .any(|op| op.operation.as_str() == "search")
         })
         .collect();
+    let tags: std::collections::BTreeSet<_> = enabled.iter().flat_map(|view| &view.tags).collect();
     let fixtures: Vec<&SourceView> = sources.iter().filter(|s| s.fixture).collect();
     layout(
         "Explorar",
@@ -232,6 +233,15 @@ pub fn explore(
                     input type="hidden" name="_csrf" value=(csrf);
                     label for="query" { "O que você procura" }
                     input #query type="search" name="query" maxlength="256" required placeholder="ex.: snes original, fonte de bancada";
+                    @if !tags.is_empty() {
+                        fieldset {
+                            legend { "Tags das lojas" }
+                            p.muted { "Busque nas lojas marcadas com pelo menos uma das tags escolhidas." }
+                            @for tag in tags {
+                                label.check { input type="checkbox" name="tag" value=(tag); " " (tag) }
+                            }
+                        }
+                    }
                     fieldset {
                         legend { "Fontes habilitadas" }
                         @if enabled.is_empty() {
@@ -904,9 +914,21 @@ pub fn sources(
     csrf: &str,
     sources: &[SourceView],
     catalog: &serde_json::Value,
+    selected: Option<&str>,
 ) -> Html {
     let can_admin = principal.has(shopper_domain::auth::Scope::AdminSources);
+    let filtered: Vec<_> = sources
+        .iter()
+        .filter(|view| selected.is_none_or(|tag| view.matches_tags(&[tag])))
+        .collect();
     let candidates = catalog["candidates"].as_array();
+    let tags: std::collections::BTreeSet<_> = candidates
+        .into_iter()
+        .flatten()
+        .filter_map(|candidate| candidate["tags"].as_array())
+        .flatten()
+        .filter_map(|tag| tag.as_str())
+        .collect();
     let total = candidates.map_or(0, Vec::len);
     let certified_for = |operation: &str| -> usize {
         candidates.map_or(0, |list| {
@@ -932,6 +954,14 @@ pub fn sources(
         html! {
             section.panel {
                 h1 { "Fontes" }
+                form.row method="get" action="/sources" {
+                    label for="tag" { "Filtrar lojas por tag" }
+                    select #tag name="tag" {
+                        option value="" { "Todas" }
+                        @for tag in tags { option value=(tag) selected[selected == Some(tag)] { (tag) } }
+                    }
+                    button type="submit" { "Filtrar" }
+                }
                 p.muted {
                     "Candidatas no catálogo: " (total)
                     " · certificadas para busca: " (certified_search)
@@ -939,16 +969,19 @@ pub fn sources(
                     " · bloqueadas: " (blocked)
                     ". Certificação exige manifesto, testes, robots/termos revisados e execução real registrada."
                 }
-                @if sources.is_empty() {
+                @if filtered.is_empty() && selected.is_some() {
+                    p { "Nenhuma loja integrada com esta tag." }
+                } @else if sources.is_empty() {
                     p { "Nenhuma fonte carregada. Inicie com --fixtures para as origens sintéticas ou instale manifestos em sources/." }
                 } @else {
                     table.data {
                         thead { tr { th { "Fonte" } th { "Tipo" } th { "Versão" } th { "Estado" } th { "Operações" } th { "Saúde" } th { "Ações" } } }
                         tbody {
-                            @for view in sources {
+                            @for view in filtered {
                                 tr {
                                     td {
                                         strong { (view.descriptor.name) }
+                                        @for tag in &view.tags { " " span.tag { (tag) } }
                                         br;
                                         code { (view.descriptor.id) }
                                         @if view.fixture { " " span.tag { "fixture" } }
@@ -1013,14 +1046,16 @@ pub fn sources(
                 p.muted { "Listadas como candidatas, sem acesso verificado. Estar aqui não é certificação." }
                 @if let Some(candidates) = catalog["candidates"].as_array() {
                     table.data {
-                        thead { tr { th { "Nome" } th { "Faixa" } th { "Grupo" } th { "Onda" } th { "Estado" } } }
+                        thead { tr { th { "Nome" } th { "Tags" } th { "Estado" } } }
                         tbody {
-                            @for candidate in candidates {
+                            @for candidate in candidates.iter().filter(|c| selected.is_none_or(|tag| c["tags"].as_array().is_some_and(|tags| tags.iter().any(|t| t == tag)))) {
                                 tr {
                                     td { (candidate["name"].as_str().unwrap_or("")) }
-                                    td { (candidate["band"].as_str().unwrap_or("")) }
-                                    td { (candidate["group"].as_str().unwrap_or("")) }
-                                    td { (candidate["wave"]) }
+                                    td {
+                                        @for tag in candidate["tags"].as_array().into_iter().flatten().filter_map(|t| t.as_str()) {
+                                            a.tag href=(format!("/sources?tag={tag}")) { (tag) } " "
+                                        }
+                                    }
                                     td { (candidate["status"].as_str().unwrap_or("")) }
                                 }
                             }
@@ -1228,6 +1263,7 @@ pub fn admin(
     sources: &[SourceView],
 ) -> Html {
     let can_admin = principal.has(shopper_domain::auth::Scope::AdminSources);
+
     layout(
         "Administração",
         Some(principal),

@@ -6,6 +6,7 @@
     "candidates":  [
                        {
                            "id":  "mercado-livre",
+                           "tags":  ["Marketplace"],
                            "name":  "Mercado Livre",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -21,6 +22,7 @@
                        },
                        {
                            "id":  "facebook-marketplace",
+                           "tags":  ["Classificados", "Usados"],
                            "name":  "Facebook Marketplace",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -36,6 +38,7 @@
                        },
                        {
                            "id":  "olx",
+                           "tags":  ["Classificados", "Usados"],
                            "name":  "OLX",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -51,6 +54,7 @@
                        },
                        {
                            "id":  "shopee",
+                           "tags":  ["Marketplace"],
                            "name":  "Shopee",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -66,6 +70,7 @@
                        },
                        {
                            "id":  "amazon-brasil",
+                           "tags":  ["Livros", "Marketplace"],
                            "name":  "Amazon Brasil",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -81,6 +86,7 @@
                        },
                        {
                            "id":  "aliexpress",
+                           "tags":  ["Importados", "Marketplace"],
                            "name":  "AliExpress",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -96,6 +102,7 @@
                        },
                        {
                            "id":  "shein",
+                           "tags":  ["Importados", "Marketplace", "Moda"],
                            "name":  "SHEIN",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -111,6 +118,7 @@
                        },
                        {
                            "id":  "temu",
+                           "tags":  ["Importados", "Marketplace"],
                            "name":  "Temu",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -126,6 +134,7 @@
                        },
                        {
                            "id":  "tiktok-shop",
+                           "tags":  ["Marketplace"],
                            "name":  "TikTok Shop",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -141,6 +150,7 @@
                        },
                        {
                            "id":  "ebay",
+                           "tags":  ["Importados", "Marketplace", "Usados"],
                            "name":  "eBay",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -156,6 +166,7 @@
                        },
                        {
                            "id":  "enjoei",
+                           "tags":  ["Marketplace", "Moda", "Usados"],
                            "name":  "Enjoei",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -171,6 +182,7 @@
                        },
                        {
                            "id":  "elo7",
+                           "tags":  ["Artesanato", "Casa", "Marketplace"],
                            "name":  "Elo7",
                            "band":  "A",
                            "group":  "Marketplaces e classificados",
@@ -186,6 +198,7 @@
                        },
                        {
                            "id":  "americanas",
+                           "tags":  ["Varejo"],
                            "name":  "Americanas",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -201,6 +214,7 @@
                        },
                        {
                            "id":  "magazine-luiza",
+                           "tags":  ["Eletrodomésticos", "Varejo"],
                            "name":  "Magazine Luiza",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -216,6 +230,7 @@
                        },
                        {
                            "id":  "casas-bahia",
+                           "tags":  ["Eletrodomésticos", "Varejo"],
                            "name":  "Casas Bahia",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -231,6 +246,7 @@
                        },
                        {
                            "id":  "ponto",
+                           "tags":  ["Eletrodomésticos", "Varejo"],
                            "name":  "Ponto",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -246,6 +262,7 @@
                        },
                        {
                            "id":  "extra",
+                           "tags":  ["Supermercado", "Varejo"],
                            "name":  "Extra",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -261,6 +278,7 @@
                        },
                        {
                            "id":  "carrefour",
+                           "tags":  ["Eletrônicos", "Eletrodomésticos", "Supermercado", "Varejo"],
                            "name":  "Carrefour",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -277,6 +295,7 @@
                        },
                        {
                            "id":  "casa-e-video",
+                           "tags":  ["Casa", "Varejo"],
                            "name":  "Casa \u0026 Vídeo",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -292,6 +311,7 @@
                        },
                        {
                            "id":  "havan",
+                           "tags":  ["Casa", "Eletrônicos", "Eletrodomésticos", "Varejo"],
                            "name":  "Havan",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -308,6 +328,7 @@
                        },
                        {
                            "id":  "fast-shop",
+                           "tags":  ["Eletrônicos", "Eletrodomésticos", "Varejo"],
                            "name":  "Fast Shop",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -323,6 +344,7 @@
                        },
                        {
                            "id":  "colombo",
+                           "tags":  ["Eletrodomésticos", "Varejo"],
                            "name":  "Colombo",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -338,6 +360,7 @@
                        },
                        {
                            "id":  "nagem",
+                           "tags":  ["Informática", "Varejo"],
                            "name":  "Nagem",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -353,6 +376,7 @@
                        },
                        {
                            "id":  "bemol",
+                           "tags":  ["Eletrodomésticos", "Varejo"],
                            "name":  "Bemol",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -368,6 +392,7 @@
                        },
                        {
                            "id":  "kalunga",
+                           "tags":  ["Informática", "Papelaria", "Varejo"],
                            "name":  "Kalunga",
                            "band":  "A",
                            "group":  "Varejo generalista",
@@ -383,6 +408,7 @@
                        },
                        {
                            "id":  "kabum",
+                           "tags":  ["Eletrônicos", "Games", "Informática"],
                            "name":  "KaBuM!",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -399,6 +425,7 @@
                        },
                        {
                            "id":  "pichau",
+                           "tags":  ["Games", "Informática"],
                            "name":  "Pichau",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -414,6 +441,7 @@
                        },
                        {
                            "id":  "terabyteshop",
+                           "tags":  ["Games", "Informática"],
                            "name":  "TerabyteShop",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -429,6 +457,7 @@
                        },
                        {
                            "id":  "waz",
+                           "tags":  ["Games", "Informática"],
                            "name":  "Waz",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -444,6 +473,7 @@
                        },
                        {
                            "id":  "hardstore",
+                           "tags":  ["Games", "Informática"],
                            "name":  "Hardstore",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -459,6 +489,7 @@
                        },
                        {
                            "id":  "gk-infostore",
+                           "tags":  ["Games", "Informática"],
                            "name":  "GK InfoStore",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -474,6 +505,7 @@
                        },
                        {
                            "id":  "patoloco",
+                           "tags":  ["Games", "Informática"],
                            "name":  "Patoloco",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -489,6 +521,7 @@
                        },
                        {
                            "id":  "guerra-digital",
+                           "tags":  ["Games", "Informática"],
                            "name":  "Guerra Digital",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -504,6 +537,7 @@
                        },
                        {
                            "id":  "oficina-dos-bits",
+                           "tags":  ["Informática"],
                            "name":  "Oficina dos Bits",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -519,6 +553,7 @@
                        },
                        {
                            "id":  "bringit",
+                           "tags":  ["Informática"],
                            "name":  "BringIT",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -534,6 +569,7 @@
                        },
                        {
                            "id":  "trocafone",
+                           "tags":  ["Celulares", "Usados"],
                            "name":  "Trocafone",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -549,6 +585,7 @@
                        },
                        {
                            "id":  "brused",
+                           "tags":  ["Celulares", "Usados"],
                            "name":  "Brused",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -564,6 +601,7 @@
                        },
                        {
                            "id":  "iplace",
+                           "tags":  ["Celulares", "Eletrônicos"],
                            "name":  "iPlace",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -579,6 +617,7 @@
                        },
                        {
                            "id":  "samsung",
+                           "tags":  ["Celulares", "Eletrônicos"],
                            "name":  "Samsung",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -594,6 +633,7 @@
                        },
                        {
                            "id":  "lg",
+                           "tags":  ["Eletrônicos"],
                            "name":  "LG",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -609,6 +649,7 @@
                        },
                        {
                            "id":  "dell",
+                           "tags":  ["Informática"],
                            "name":  "Dell",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -624,6 +665,7 @@
                        },
                        {
                            "id":  "lenovo",
+                           "tags":  ["Informática"],
                            "name":  "Lenovo",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -639,6 +681,7 @@
                        },
                        {
                            "id":  "acer",
+                           "tags":  ["Informática"],
                            "name":  "Acer",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -654,6 +697,7 @@
                        },
                        {
                            "id":  "asus",
+                           "tags":  ["Informática"],
                            "name":  "ASUS",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -669,6 +713,7 @@
                        },
                        {
                            "id":  "motorola",
+                           "tags":  ["Celulares", "Eletrônicos"],
                            "name":  "Motorola",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -684,6 +729,7 @@
                        },
                        {
                            "id":  "intelbras",
+                           "tags":  ["Eletrônicos", "Segurança"],
                            "name":  "Intelbras",
                            "band":  "B",
                            "group":  "Informática e eletrônicos",
@@ -699,6 +745,7 @@
                        },
                        {
                            "id":  "makerhero",
+                           "tags":  ["Componentes", "Maker"],
                            "name":  "MakerHero",
                            "band":  "B",
                            "group":  "Eletrônica maker e componentes",
@@ -714,6 +761,7 @@
                        },
                        {
                            "id":  "eletrogate",
+                           "tags":  ["Componentes", "Maker"],
                            "name":  "Eletrogate",
                            "band":  "B",
                            "group":  "Eletrônica maker e componentes",
@@ -729,6 +777,7 @@
                        },
                        {
                            "id":  "usinainfo",
+                           "tags":  ["Componentes", "Maker"],
                            "name":  "UsinaInfo",
                            "band":  "B",
                            "group":  "Eletrônica maker e componentes",
@@ -744,6 +793,7 @@
                        },
                        {
                            "id":  "robocore",
+                           "tags":  ["Componentes", "Maker"],
                            "name":  "RoboCore",
                            "band":  "B",
                            "group":  "Eletrônica maker e componentes",
@@ -759,6 +809,7 @@
                        },
                        {
                            "id":  "bau-da-eletronica",
+                           "tags":  ["Componentes", "Maker"],
                            "name":  "Baú da Eletrônica",
                            "band":  "B",
                            "group":  "Eletrônica maker e componentes",
@@ -774,6 +825,7 @@
                        },
                        {
                            "id":  "curto-circuito",
+                           "tags":  ["Componentes", "Maker"],
                            "name":  "Curto Circuito",
                            "band":  "B",
                            "group":  "Eletrônica maker e componentes",
@@ -789,6 +841,7 @@
                        },
                        {
                            "id":  "soldafria",
+                           "tags":  ["Componentes", "Maker"],
                            "name":  "Soldafria",
                            "band":  "B",
                            "group":  "Eletrônica maker e componentes",
@@ -804,6 +857,7 @@
                        },
                        {
                            "id":  "mult-comercial",
+                           "tags":  ["Componentes"],
                            "name":  "Mult Comercial",
                            "band":  "B",
                            "group":  "Eletrônica maker e componentes",
@@ -819,6 +873,7 @@
                        },
                        {
                            "id":  "mouser",
+                           "tags":  ["Componentes", "Importados"],
                            "name":  "Mouser",
                            "band":  "B",
                            "group":  "Eletrônica maker e componentes",
@@ -834,6 +889,7 @@
                        },
                        {
                            "id":  "digikey",
+                           "tags":  ["Componentes", "Importados"],
                            "name":  "DigiKey",
                            "band":  "B",
                            "group":  "Eletrônica maker e componentes",
@@ -849,6 +905,7 @@
                        },
                        {
                            "id":  "lcsc",
+                           "tags":  ["Componentes", "Importados"],
                            "name":  "LCSC",
                            "band":  "B",
                            "group":  "Eletrônica maker e componentes",
@@ -864,6 +921,7 @@
                        },
                        {
                            "id":  "leroy-merlin",
+                           "tags":  ["Casa", "Construção", "Ferramentas"],
                            "name":  "Leroy Merlin",
                            "band":  "B",
                            "group":  "Ferramentas e construção",
@@ -879,6 +937,7 @@
                        },
                        {
                            "id":  "loja-do-mecanico",
+                           "tags":  ["Ferramentas"],
                            "name":  "Loja do Mecânico",
                            "band":  "B",
                            "group":  "Ferramentas e construção",
@@ -894,6 +953,7 @@
                        },
                        {
                            "id":  "dutra-maquinas",
+                           "tags":  ["Ferramentas"],
                            "name":  "Dutra Máquinas",
                            "band":  "B",
                            "group":  "Ferramentas e construção",
@@ -909,6 +969,7 @@
                        },
                        {
                            "id":  "ferramentas-kennedy",
+                           "tags":  ["Ferramentas"],
                            "name":  "Ferramentas Kennedy",
                            "band":  "B",
                            "group":  "Ferramentas e construção",
@@ -924,6 +985,7 @@
                        },
                        {
                            "id":  "palacio-das-ferramentas",
+                           "tags":  ["Ferramentas"],
                            "name":  "Palácio das Ferramentas",
                            "band":  "B",
                            "group":  "Ferramentas e construção",
@@ -939,6 +1001,7 @@
                        },
                        {
                            "id":  "ferramentas-gerais",
+                           "tags":  ["Ferramentas"],
                            "name":  "Ferramentas Gerais",
                            "band":  "B",
                            "group":  "Ferramentas e construção",
@@ -954,6 +1017,7 @@
                        },
                        {
                            "id":  "telhanorte",
+                           "tags":  ["Construção", "Ferramentas"],
                            "name":  "Telhanorte",
                            "band":  "B",
                            "group":  "Ferramentas e construção",
@@ -969,6 +1033,7 @@
                        },
                        {
                            "id":  "obramax",
+                           "tags":  ["Construção", "Ferramentas"],
                            "name":  "Obramax",
                            "band":  "B",
                            "group":  "Ferramentas e construção",
@@ -984,6 +1049,7 @@
                        },
                        {
                            "id":  "frigelar",
+                           "tags":  ["Climatização", "Eletrodomésticos"],
                            "name":  "Frigelar",
                            "band":  "B",
                            "group":  "Climatização e eletrodomésticos",
@@ -999,6 +1065,7 @@
                        },
                        {
                            "id":  "dufrio",
+                           "tags":  ["Climatização", "Eletrodomésticos"],
                            "name":  "Dufrio",
                            "band":  "B",
                            "group":  "Climatização e eletrodomésticos",
@@ -1014,6 +1081,7 @@
                        },
                        {
                            "id":  "leveros",
+                           "tags":  ["Climatização"],
                            "name":  "Leveros",
                            "band":  "B",
                            "group":  "Climatização e eletrodomésticos",
@@ -1029,6 +1097,7 @@
                        },
                        {
                            "id":  "centralar",
+                           "tags":  ["Climatização"],
                            "name":  "CentralAr",
                            "band":  "B",
                            "group":  "Climatização e eletrodomésticos",
@@ -1044,6 +1113,7 @@
                        },
                        {
                            "id":  "poloar",
+                           "tags":  ["Climatização"],
                            "name":  "PoloAr",
                            "band":  "B",
                            "group":  "Climatização e eletrodomésticos",
@@ -1059,6 +1129,7 @@
                        },
                        {
                            "id":  "clima-rio",
+                           "tags":  ["Climatização"],
                            "name":  "Clima Rio",
                            "band":  "B",
                            "group":  "Climatização e eletrodomésticos",
@@ -1074,6 +1145,7 @@
                        },
                        {
                            "id":  "friopecas",
+                           "tags":  ["Climatização", "Eletrodomésticos"],
                            "name":  "Friopeças",
                            "band":  "B",
                            "group":  "Climatização e eletrodomésticos",
@@ -1089,6 +1161,7 @@
                        },
                        {
                            "id":  "webcontinental",
+                           "tags":  ["Climatização", "Eletrodomésticos"],
                            "name":  "Webcontinental",
                            "band":  "B",
                            "group":  "Climatização e eletrodomésticos",
@@ -1104,6 +1177,7 @@
                        },
                        {
                            "id":  "electrolux",
+                           "tags":  ["Eletrodomésticos"],
                            "name":  "Electrolux",
                            "band":  "B",
                            "group":  "Climatização e eletrodomésticos",
@@ -1119,6 +1193,7 @@
                        },
                        {
                            "id":  "brastemp",
+                           "tags":  ["Eletrodomésticos"],
                            "name":  "Brastemp",
                            "band":  "B",
                            "group":  "Climatização e eletrodomésticos",
@@ -1134,6 +1209,7 @@
                        },
                        {
                            "id":  "consul",
+                           "tags":  ["Eletrodomésticos"],
                            "name":  "Consul",
                            "band":  "B",
                            "group":  "Climatização e eletrodomésticos",
@@ -1149,6 +1225,7 @@
                        },
                        {
                            "id":  "kwara",
+                           "tags":  ["Leilões"],
                            "name":  "Kwara",
                            "band":  "B",
                            "group":  "Leilões",
@@ -1164,6 +1241,7 @@
                        },
                        {
                            "id":  "superbid",
+                           "tags":  ["Leilões"],
                            "name":  "Superbid",
                            "band":  "B",
                            "group":  "Leilões",
@@ -1179,6 +1257,7 @@
                        },
                        {
                            "id":  "sold",
+                           "tags":  ["Leilões"],
                            "name":  "Sold",
                            "band":  "B",
                            "group":  "Leilões",
@@ -1194,6 +1273,7 @@
                        },
                        {
                            "id":  "sodre-santoro",
+                           "tags":  ["Leilões"],
                            "name":  "Sodré Santoro",
                            "band":  "B",
                            "group":  "Leilões",
@@ -1209,6 +1289,7 @@
                        },
                        {
                            "id":  "freitas-leiloeiro",
+                           "tags":  ["Leilões"],
                            "name":  "Freitas Leiloeiro",
                            "band":  "B",
                            "group":  "Leilões",
@@ -1224,6 +1305,7 @@
                        },
                        {
                            "id":  "sato-leiloes",
+                           "tags":  ["Leilões"],
                            "name":  "Sato Leilões",
                            "band":  "B",
                            "group":  "Leilões",
@@ -1239,6 +1321,7 @@
                        },
                        {
                            "id":  "milan-leiloes",
+                           "tags":  ["Leilões"],
                            "name":  "Milan Leilões",
                            "band":  "B",
                            "group":  "Leilões",
@@ -1254,6 +1337,7 @@
                        },
                        {
                            "id":  "vip-leiloes",
+                           "tags":  ["Leilões"],
                            "name":  "VIP Leilões",
                            "band":  "B",
                            "group":  "Leilões",
@@ -1269,6 +1353,7 @@
                        },
                        {
                            "id":  "madeiramadeira",
+                           "tags":  ["Casa"],
                            "name":  "MadeiraMadeira",
                            "band":  "C",
                            "group":  "Casa e livros",
@@ -1284,6 +1369,7 @@
                        },
                        {
                            "id":  "mobly",
+                           "tags":  ["Casa"],
                            "name":  "Mobly",
                            "band":  "C",
                            "group":  "Casa e livros",
@@ -1299,6 +1385,7 @@
                        },
                        {
                            "id":  "tok-e-stok",
+                           "tags":  ["Casa"],
                            "name":  "Tok\u0026Stok",
                            "band":  "C",
                            "group":  "Casa e livros",
@@ -1314,6 +1401,7 @@
                        },
                        {
                            "id":  "camicado",
+                           "tags":  ["Casa"],
                            "name":  "Camicado",
                            "band":  "C",
                            "group":  "Casa e livros",
@@ -1329,6 +1417,7 @@
                        },
                        {
                            "id":  "westwing",
+                           "tags":  ["Casa"],
                            "name":  "Westwing",
                            "band":  "C",
                            "group":  "Casa e livros",
@@ -1344,6 +1433,7 @@
                        },
                        {
                            "id":  "estante-virtual",
+                           "tags":  ["Livros", "Usados"],
                            "name":  "Estante Virtual",
                            "band":  "C",
                            "group":  "Casa e livros",
@@ -1359,6 +1449,7 @@
                        },
                        {
                            "id":  "livraria-da-travessa",
+                           "tags":  ["Livros"],
                            "name":  "Livraria da Travessa",
                            "band":  "C",
                            "group":  "Casa e livros",
@@ -1374,6 +1465,7 @@
                        },
                        {
                            "id":  "livrarias-leitura",
+                           "tags":  ["Livros"],
                            "name":  "Livrarias Leitura",
                            "band":  "C",
                            "group":  "Casa e livros",
@@ -1389,6 +1481,7 @@
                        },
                        {
                            "id":  "sebo-do-messias",
+                           "tags":  ["Livros", "Usados"],
                            "name":  "Sebo do Messias",
                            "band":  "C",
                            "group":  "Casa e livros",
@@ -1404,6 +1497,7 @@
                        },
                        {
                            "id":  "netshoes",
+                           "tags":  ["Esporte"],
                            "name":  "Netshoes",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1419,6 +1513,7 @@
                        },
                        {
                            "id":  "centauro",
+                           "tags":  ["Esporte"],
                            "name":  "Centauro",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1434,6 +1529,7 @@
                        },
                        {
                            "id":  "decathlon",
+                           "tags":  ["Esporte"],
                            "name":  "Decathlon",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1449,6 +1545,7 @@
                        },
                        {
                            "id":  "dafiti",
+                           "tags":  ["Moda"],
                            "name":  "Dafiti",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1464,6 +1561,7 @@
                        },
                        {
                            "id":  "zattini",
+                           "tags":  ["Moda"],
                            "name":  "Zattini",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1479,6 +1577,7 @@
                        },
                        {
                            "id":  "renner",
+                           "tags":  ["Moda"],
                            "name":  "Renner",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1494,6 +1593,7 @@
                        },
                        {
                            "id":  "riachuelo",
+                           "tags":  ["Moda"],
                            "name":  "Riachuelo",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1509,6 +1609,7 @@
                        },
                        {
                            "id":  "c-e-a",
+                           "tags":  ["Moda"],
                            "name":  "C\u0026A",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1524,6 +1625,7 @@
                        },
                        {
                            "id":  "petlove",
+                           "tags":  ["Pets"],
                            "name":  "Petlove",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1539,6 +1641,7 @@
                        },
                        {
                            "id":  "cobasi",
+                           "tags":  ["Pets"],
                            "name":  "Cobasi",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1554,6 +1657,7 @@
                        },
                        {
                            "id":  "petz",
+                           "tags":  ["Pets"],
                            "name":  "Petz",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1569,6 +1673,7 @@
                        },
                        {
                            "id":  "adidas-brasil",
+                           "tags":  ["Esporte", "Moda"],
                            "name":  "Adidas Brasil",
                            "band":  "C",
                            "group":  "Moda, esporte e pets",
@@ -1584,6 +1689,7 @@
                        },
                        {
                            "id":  "alibaba",
+                           "tags":  ["Atacado", "B2B", "Importados", "Marketplace"],
                            "name":  "Alibaba",
                            "band":  "C",
                            "group":  "Internacional e B2B",
@@ -1599,6 +1705,7 @@
                        },
                        {
                            "id":  "made-in-china",
+                           "tags":  ["Atacado", "B2B", "Importados"],
                            "name":  "Made-in-China",
                            "band":  "C",
                            "group":  "Internacional e B2B",
@@ -1614,6 +1721,7 @@
                        },
                        {
                            "id":  "dhgate",
+                           "tags":  ["Atacado", "B2B", "Importados", "Marketplace"],
                            "name":  "DHgate",
                            "band":  "C",
                            "group":  "Internacional e B2B",
@@ -1629,6 +1737,7 @@
                        },
                        {
                            "id":  "banggood",
+                           "tags":  ["B2B", "Importados"],
                            "name":  "Banggood",
                            "band":  "C",
                            "group":  "Internacional e B2B",
@@ -1644,6 +1753,7 @@
                        },
                        {
                            "id":  "global-sources",
+                           "tags":  ["Atacado", "B2B", "Importados"],
                            "name":  "Global Sources",
                            "band":  "C",
                            "group":  "Internacional e B2B",
@@ -1659,6 +1769,7 @@
                        },
                        {
                            "id":  "buscape",
+                           "tags":  ["Comparador"],
                            "name":  "Buscapé",
                            "band":  "C",
                            "group":  "Comparadores",
@@ -1674,6 +1785,7 @@
                        },
                        {
                            "id":  "zoom",
+                           "tags":  ["Comparador"],
                            "name":  "Zoom",
                            "band":  "C",
                            "group":  "Comparadores",

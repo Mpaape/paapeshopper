@@ -312,7 +312,7 @@ async fn explore(State(engine): State<EngineState>, headers: HeaderMap) -> Respo
     let Some((principal, token)) = session(&engine, &headers).await else {
         return redirect("/login");
     };
-    let sources = engine.list_sources().await.unwrap_or_default();
+    let sources = engine.sources_for(&principal).await.unwrap_or_default();
     let history = engine
         .list_history(&principal, 10)
         .await
@@ -364,11 +364,23 @@ async fn ui_search(State(engine): State<EngineState>, headers: HeaderMap, body: 
         "newest" => SortOrder::Newest,
         _ => SortOrder::Relevance,
     };
-    let sources: Vec<SourceId> = form
+    let mut sources: Vec<SourceId> = form
         .all("source")
         .into_iter()
         .filter_map(|s| SourceId::parse(s).ok())
         .collect();
+    let tags = form.all("tag");
+    let tags: Vec<_> = tags.iter().map(String::as_str).collect();
+    if !tags.is_empty() {
+        sources =
+            match engine.tagged_sources(&principal, &sources, &tags).await {
+                Ok(matches) if !matches.is_empty() => matches,
+                Ok(_) => return render_error(
+                    "Nenhuma loja selecionada corresponde às tags. Escolha outras tags ou lojas.",
+                ),
+                Err(_) => return render_error("Não foi possível consultar as lojas."),
+            };
+    }
     let request = SearchRequest {
         query,
         sources,
@@ -834,7 +846,16 @@ async fn ui_alert_read(
 // Sources, accounts and administration
 // ---------------------------------------------------------------------------
 
-async fn sources_page(State(engine): State<EngineState>, headers: HeaderMap) -> Response {
+#[derive(Deserialize)]
+struct SourceQuery {
+    tag: Option<String>,
+}
+
+async fn sources_page(
+    State(engine): State<EngineState>,
+    headers: HeaderMap,
+    Query(filter): Query<SourceQuery>,
+) -> Response {
     let Some((principal, token)) = session(&engine, &headers).await else {
         return redirect("/login");
     };
@@ -845,7 +866,13 @@ async fn sources_page(State(engine): State<EngineState>, headers: HeaderMap) -> 
     let csrf = csrf_for(&token);
     html_response(
         StatusCode::OK,
-        pages::sources(&principal, &csrf, &sources, &catalog),
+        pages::sources(
+            &principal,
+            &csrf,
+            &sources,
+            &catalog,
+            filter.tag.as_deref().filter(|tag| !tag.is_empty()),
+        ),
     )
 }
 

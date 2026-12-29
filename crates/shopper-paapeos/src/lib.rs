@@ -460,6 +460,7 @@ impl PaapeosApp {
                     Column { label: "Regra".to_owned(), numeric: false },
                     Column { label: "Alvo".to_owned(), numeric: false },
                     Column { label: "Estado".to_owned(), numeric: false },
+                    Column::text("Tags"),
                     Column { label: "Próxima verificação".to_owned(), numeric: false },
                     Column { label: "Ações".to_owned(), numeric: false },
                 ],
@@ -524,6 +525,7 @@ impl PaapeosApp {
                         health: state.0,
                         label: state.1,
                     },
+                    Cell::text(view.tags.join(" · ")),
                     Cell::Text { text: operations },
                 ]
             })

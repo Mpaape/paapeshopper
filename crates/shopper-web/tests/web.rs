@@ -522,6 +522,27 @@ async fn sources_accounts_and_admin_pages_render_honestly_and_actions_are_audite
     assert!(sources_html.contains("certificadas para detalhe: 3"));
     assert!(sources_html.contains("habilitada"));
 
+    let (_, _, filtered) = send(
+        &h.router,
+        Method::GET,
+        "/sources?tag=Classificados",
+        Some(ADMIN),
+        None,
+    )
+    .await;
+    assert!(filtered.contains("OLX"));
+    assert!(!filtered.contains("Mercado Livre"));
+    let body = format!("_csrf={csrf}&query=snes&source=loja-exemplo&tag=Games");
+    let (status, _, _) = send(
+        &h.router,
+        Method::POST,
+        "/ui/search",
+        Some(ADMIN),
+        Some(&body),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
     // Disable and re-enable through the UI; both are audited.
     let (status, _, _) = send(
         &h.router,
