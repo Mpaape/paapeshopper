@@ -4,7 +4,7 @@
 //! answers for the person key the core names (`X-Paapeos-Person`), and shows
 //! no personal data when it is absent.
 
-use shopper_domain::search::{SearchRequest, SearchState};
+use shopper_domain::search::{SearchRequest, SearchState, SourceRunState, MAX_LIMIT};
 use shopper_domain::SearchId;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -113,7 +113,7 @@ impl PaapeosApp {
         {
             match self
                 .engine
-                .search_page(principal, &id, None, Some(20))
+                .search_page(principal, &id, None, Some(MAX_LIMIT))
                 .await
             {
                 Ok(page) => {
@@ -146,6 +146,37 @@ impl PaapeosApp {
                         detail: None,
                         code: None,
                     });
+                    let stores = page
+                        .sources
+                        .iter()
+                        .map(|source| {
+                            let status = match source.status {
+                                SourceRunState::Pending => "aguardando".to_owned(),
+                                SourceRunState::Running => "buscando".to_owned(),
+                                SourceRunState::Ok => format!("{} ofertas", source.count),
+                                SourceRunState::AuthRequired | SourceRunState::AuthExpired => {
+                                    "login necess?rio".to_owned()
+                                }
+                                SourceRunState::ChallengeRequired => {
+                                    "verifica??o necess?ria".to_owned()
+                                }
+                                SourceRunState::RateLimited => {
+                                    "limite de consultas atingido".to_owned()
+                                }
+                                _ => "indispon?vel".to_owned(),
+                            };
+                            format!("{}: {}", source.source_id, status)
+                        })
+                        .collect::<Vec<_>>();
+                    if !stores.is_empty() {
+                        blocks.push(Block::Notice {
+                            title: "Lojas".into(),
+                            tone: Tone::Good,
+                            text: stores.join(" ? "),
+                            detail: None,
+                            code: None,
+                        });
+                    }
                     let rows: Vec<_> = page
                         .items
                         .into_iter()
@@ -628,7 +659,7 @@ impl App for PaapeosApp {
                 };
                 let search = SearchRequest {
                     query: query.to_owned(),
-                    limit: Some(20),
+                    limit: Some(MAX_LIMIT),
                     ..Default::default()
                 };
                 let run = match self.engine.start_search(&principal, search).await {

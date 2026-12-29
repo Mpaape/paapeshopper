@@ -152,3 +152,8 @@ run is shown for up to 30 minutes or until the daemon restarts. Reopen Explore
 after the screen cache expires (10 seconds) to see slow sources. Product links
 open the store. An optional standalone interface requires a reachable address
 and its own login. Loopback addresses are omitted from portal links.
+
+In paapeOS, open Explorar again to refresh the current search. It shows up
+to 100 offers and a status for each store. A store reporting zero offers
+completed its search. A store requesting login or verification needs action
+before it can return results.
