@@ -296,9 +296,14 @@ fn results_area(
     page: &SearchPage,
     names: &[(SourceId, String)],
     search_id: &shopper_domain::SearchId,
+    current_cursor: Option<&str>,
 ) -> Html {
     let terminal = page.status.is_terminal();
-    let fragment_url = format!("/ui/search/{search_id}/fragment");
+    let mut fragment_url = format!("/ui/search/{search_id}/fragment");
+    if let Some(cursor) = current_cursor {
+        fragment_url.push_str("?cursor=");
+        fragment_url.push_str(cursor);
+    }
     html! {
         div id="results-live" {
             div id="results" data-fragment-url=(fragment_url) data-terminal=(if terminal { "true" } else { "false" }) {
@@ -409,8 +414,9 @@ pub fn search_fragment(
     page: &SearchPage,
     names: &[(SourceId, String)],
     search_id: &shopper_domain::SearchId,
+    current_cursor: Option<&str>,
 ) -> Html {
-    results_area(page, names, search_id)
+    results_area(page, names, search_id, current_cursor)
 }
 
 pub fn search(
@@ -419,6 +425,7 @@ pub fn search(
     page: &SearchPage,
     names: &[(SourceId, String)],
     search_id: &shopper_domain::SearchId,
+    current_cursor: Option<&str>,
 ) -> Html {
     layout(
         "Resultados",
@@ -429,7 +436,7 @@ pub fn search(
             section.panel {
                 h1 { "Resultados" }
                 p.muted { a href="/" { "← Nova busca" } }
-                (results_area(page, names, search_id))
+                (results_area(page, names, search_id, current_cursor))
                 script src="/static/app.js" defer {}
             }
         },
@@ -1287,3 +1294,31 @@ pub fn admin(
 // Keep the SavedSearch type referenced for documentation links.
 #[allow(dead_code)]
 fn _anchor(_: &SavedSearch) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progressive_refresh_keeps_the_current_page_across_polls() {
+        let id = shopper_domain::SearchId::parse("srch_01j0000000000000000000000a").unwrap();
+        let page = SearchPage {
+            search_id: id.clone(),
+            status: SearchState::Running,
+            items: vec![],
+            sources: vec![],
+            applied_filters: vec![],
+            unsupported_filters: vec![],
+            excluded: Default::default(),
+            next_cursor: Some("next".into()),
+            total: 60,
+            partial: true,
+        };
+        let expected = format!(r#"data-fragment-url="/ui/search/{id}/fragment?cursor=current""#);
+        let initial = search_fragment(&page, &[], &id, Some("current")).into_string();
+        assert!(initial.contains(&expected));
+        assert!(initial.contains("?cursor=next"));
+        let first = search_fragment(&page, &[], &id, None).into_string();
+        assert!(first.contains(&format!(r#"data-fragment-url="/ui/search/{id}/fragment""#)));
+    }
+}

@@ -419,7 +419,14 @@ async fn search_page(
     let csrf = csrf_for(&token);
     html_response(
         StatusCode::OK,
-        pages::search(&principal, &csrf, &page, &names, &search_id),
+        pages::search(
+            &principal,
+            &csrf,
+            &page,
+            &names,
+            &search_id,
+            query.cursor.as_deref(),
+        ),
     )
 }
 
@@ -441,7 +448,11 @@ async fn search_fragment(
     {
         Ok(page) => {
             let names = source_names(&engine).await;
-            Html(pages::search_fragment(&page, &names, &search_id).into_string()).into_response()
+            Html(
+                pages::search_fragment(&page, &names, &search_id, query.cursor.as_deref())
+                    .into_string(),
+            )
+            .into_response()
         }
         Err(_) => (StatusCode::NOT_FOUND, "não encontrada").into_response(),
     }

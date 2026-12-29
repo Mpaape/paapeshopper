@@ -78,6 +78,7 @@ failing with `SQLITE_BUSY`.
    residual filters over known fields only and counts exclusions.
 3. Eligible cards are appended to the run immediately (progressive results);
    statuses are persisted and broadcast for SSE after every transition.
+   Web fragment requests retain the current page cursor during polling.
 4. When all sources end (or the deadline/cancel hits), cards are deduplicated
    and ordered deterministically (relevance score rules, price ordering by
    kind then currency, newest by published timestamp, tie-break by listing

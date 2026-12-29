@@ -8,6 +8,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ### Fixed
 
+- Keep the current search page when progressive results refresh.
+
 - Search across enabled stores from Explore inside paapeOS. Results show the store, price and a personal favourite button. Private deployments no longer send a phone to its own loopback address.
 
 ### Added
