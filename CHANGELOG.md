@@ -8,6 +8,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ### Added
 
+- PaapeOS Explore shows per-store search progress and up to 100 offers.
+
 - Expose marketplace readiness per caller through MCP and ship a Codex skill for agent searches.
 
 - Opt-in Mercado Livre search through a dedicated Android profile, scoped to one paapeOS person. The first product includes its shared link and the selected price when available.
