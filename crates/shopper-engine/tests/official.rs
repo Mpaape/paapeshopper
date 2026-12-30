@@ -9,6 +9,7 @@ use shopper_domain::accounts::AccountState;
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::search::{SearchState, SourceRunState};
 use shopper_domain::{ErrorCode, SourceId};
+use shopper_engine::devices::Asker;
 use shopper_engine::official::Connection;
 use shopper_engine::storefront::AbsentWhy;
 use shopper_engine::{AccountVault, Engine, EngineConfig, FixedClock, MasterKey};
@@ -136,7 +137,11 @@ impl Shop {
 
     /// Titles found at the store and how it ended there, if it was asked.
     async fn search(&self, person: &Principal) -> (Vec<String>, Option<SourceRunState>) {
-        let run = self.engine.renew_search(person, "snes").await.unwrap();
+        let run = self
+            .engine
+            .renew_search(person, "snes", Asker::Person)
+            .await
+            .unwrap();
         let ended = self
             .engine
             .wait_for_search(&run.id, std::time::Duration::from_secs(10))
