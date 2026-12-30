@@ -58,6 +58,19 @@ Each row names the automated test(s) that hold the scenario of PRD §15.2.
 | AC-29 | cancel search with slow source: slots freed, no running state left | `engine.rs::cancel_frees_slots_and_leaves_no_running_state` |
 | AC-30 | disabling a source mid-use stops future calls and keeps observations | `engine.rs::disabled_source_stops_future_calls_and_preserves_observations` |
 
+## Devices (ADR 0012)
+
+| Rule | Test |
+|---|---|
+| no store is read before the yes, nor after it is taken back; the day is kept | `shopper-engine/tests/devices.rs::no_store_is_read_before_the_yes_nor_after_it_is_taken_back` |
+| never for a tool or a monitor | `devices.rs::a_device_works_for_a_person_and_never_for_a_tool_or_a_monitor` |
+| a verification or a sign-in stops it until the person comes back, not by a clock | `devices.rs::a_challenge_or_a_sign_in_stops_the_store_until_the_person_comes_back` |
+| one search in each device, and a lost one loses nothing | `devices.rs::two_devices_work_at_once_and_a_lost_one_loses_nothing` |
+| cents, "de/por", instalments, Pix, cut cards, advertisements | `shopper-device/tests/lista.rs`, over recorded screens without personal data |
+| nothing touched but titles, share and back | `shopper-device/tests/visita.rs` |
+| from the search to the application and back | `shopperd/tests/devices.rs` |
+| a real Android without an account | `shopper-device/tests/emulador.rs`, by the workflow `device` |
+
 ## Update pipeline tests
 
 The signed catalog index, staging and rollback model is specified in ADR 0007

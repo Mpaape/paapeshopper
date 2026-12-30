@@ -48,7 +48,16 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 - Expose marketplace readiness per caller through MCP and ship a Codex skill for agent searches.
 
-- Opt-in Mercado Livre search through a dedicated Android profile, scoped to one paapeOS person. The first product includes its shared link and the selected price when available.
+- Android devices that call the shop (`paapeshopper-aparelho`, Windows and
+  Linux), paired by a code in Lojas, Aparelhos. They read whole lists of offers
+  in the application of a store: price, price before, instalments, rating,
+  sold, official store, delivery, advertisement, picture and link. Only their
+  owner sees what they read. They replace the HTTP bridge in Python and its
+  `SHOPPER_DEVICE_*` settings. ADR 0012.
+- Every store is off for a device until the owner of the account says yes on a
+  page with its terms and the risk. A device answers only a search made on the
+  page, never a monitor or a tool, and a verification or a sign-in stops it
+  until the person says it is solved.
 
 ### Changed
 
