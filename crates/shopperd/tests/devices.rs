@@ -8,6 +8,7 @@ use shopper_domain::auth::Principal;
 use shopper_domain::devices::{AppState, Report, Stage, Task, Turn, PROTOCOL};
 use shopper_domain::search::SearchRequest;
 use shopper_domain::{PersonId, SourceId};
+use shopper_engine::devices::Asker;
 use shopperd::ServeConfig;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -60,17 +61,24 @@ async fn the_program_calls_the_shop_and_the_shop_never_calls_it() {
         let (shop, turn) = (shop.clone(), turn.clone());
         async move { shop.turn(&turn).await }
     });
-    while running.engine.android_reachable(&ana, &store) != Some(true) {
+    while running
+        .engine
+        .allow_store(&ana, &store, "2026-12-30")
+        .await
+        .is_err()
+    {
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
     let run = running
         .engine
-        .start_search(
+        .search_as(
             &ana,
             SearchRequest {
                 query: "pão de açúcar".into(),
+                sources: vec![store.clone()],
                 ..Default::default()
             },
+            Asker::Person,
         )
         .await
         .unwrap();

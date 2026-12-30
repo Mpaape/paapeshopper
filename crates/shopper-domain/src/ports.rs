@@ -9,6 +9,7 @@ use time::OffsetDateTime;
 
 use crate::accounts::SourceAccount;
 use crate::auth::TokenRecord;
+use crate::device_terms::StoreConsent;
 use crate::devices::DeviceRecord;
 use crate::error::{DomainError, ErrorCode, SourceError};
 use crate::ids::{
@@ -141,6 +142,10 @@ pub trait DeviceRepository: Send + Sync {
     /// and its last search.
     async fn update_device(&self, device: &DeviceRecord) -> Result<(), DomainError>;
     async fn delete_device(&self, person: &PersonId, id: &DeviceId) -> Result<bool, DomainError>;
+    /// The yes of everyone for each store, with what stopped it since.
+    async fn all_consents(&self) -> Result<Vec<StoreConsent>, DomainError>;
+    async fn put_consent(&self, consent: &StoreConsent) -> Result<(), DomainError>;
+    async fn delete_consent(&self, person: &PersonId, app: &SourceId) -> Result<bool, DomainError>;
     /// `public`, or the scope of whoever alone may see the listing.
     async fn listing_scope(&self, id: &ListingId) -> Result<Option<String>, DomainError>;
     /// Puts the address of the offer itself in the place of a search for its

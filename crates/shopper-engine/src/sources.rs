@@ -66,12 +66,13 @@ impl Engine {
     /// Restrict a tagged search to available stores, preserving explicit selections.
     pub async fn tagged_sources(
         &self,
-        principal: &Principal,
+        _principal: &Principal,
         selected: &[SourceId],
         tags: &[&str],
     ) -> Result<Vec<SourceId>, EngineError> {
+        // Only tools ask by tag, and a device does not answer them.
         Ok(self
-            .sources_for(principal)
+            .list_sources()
             .await?
             .into_iter()
             .filter(|view| {

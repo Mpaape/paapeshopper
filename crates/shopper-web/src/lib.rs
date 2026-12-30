@@ -87,6 +87,7 @@ pub fn routes_with(web: WebConfig) -> Router<EngineState> {
         .route("/ui/alerts/{id}/read", post(ui_alert_read))
         .route("/sources", get(sources_page))
         .route("/ui/sources/{id}/action", post(ui_source_action))
+        .route("/devices/stores/{app}", get(devices::store_page))
         .route("/ui/devices", post(devices::act))
         .route("/ui/listings/{id}/link", post(devices::read_link))
         .route("/pictures/{id}", get(devices::picture))
@@ -537,7 +538,10 @@ async fn search_page(
             .collect::<Vec<_>>();
         return html_response(StatusCode::OK, results::start(&shell, &ask, &stores));
     }
-    let run = match engine.open_search(&principal, &ask.query).await {
+    let run = match engine
+        .open_search_as(&principal, &ask.query, caller.asker())
+        .await
+    {
         Ok(run) => run,
         Err(error) => return search_failed(&shell, &error),
     };
@@ -611,7 +615,7 @@ async fn ui_renew_search(
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let query = form.get("q").unwrap_or("");
-    if let Err(error) = engine.renew_search(&principal, query).await {
+    if let Err(error) = engine.renew_search(&principal, query, caller.asker()).await {
         let shell = shell_for(&engine, &caller, &principal, &token).await;
         return search_failed(&shell, &error);
     }

@@ -18,6 +18,7 @@ use shopper_domain::search::{
 use shopper_domain::{ErrorCode, PersonId, SearchId, ValidatedUrl};
 use time::OffsetDateTime;
 
+use crate::devices::{Asker, Standing};
 use crate::error::EngineError;
 use crate::Engine;
 
@@ -74,6 +75,15 @@ impl Engine {
         principal: &Principal,
         query: &str,
     ) -> Result<SearchRun, EngineError> {
+        self.open_search_as(principal, query, Asker::Person).await
+    }
+
+    pub async fn open_search_as(
+        self: &Arc<Self>,
+        principal: &Principal,
+        query: &str,
+        asker: Asker,
+    ) -> Result<SearchRun, EngineError> {
         principal
             .require(Scope::ListingsRead)
             .map_err(EngineError::from)?;
@@ -98,9 +108,37 @@ impl Engine {
                 }
         });
         match current {
-            Some(run) => Ok(run),
-            None => self.start_search(principal, request).await,
+            Some(run) if !self.a_device_was_left_out(&run, asker).await? => Ok(run),
+            _ => self.search_as(principal, request, asker).await,
         }
+    }
+
+    /// The search in memory is of before the yes to a store, or was asked by a
+    /// program: a device can now add what is not in it.
+    async fn a_device_was_left_out(
+        &self,
+        run: &SearchRun,
+        asker: Asker,
+    ) -> Result<bool, EngineError> {
+        if asker == Asker::Program {
+            return Ok(false);
+        }
+        let asked = self
+            .repo
+            .search_source_statuses(&run.id)
+            .await
+            .map_err(EngineError::from)?;
+        for descriptor in self.registry.descriptors() {
+            if !asked.iter().any(|status| status.source_id == descriptor.id)
+                && self.device_standing(&run.person_id, &descriptor.id) == Some(Standing::Ready)
+                && self
+                    .effective_search_enabled(&descriptor, &run.person_id)
+                    .await?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// A failure is shown for a moment, so that a page does not ask the
@@ -115,11 +153,12 @@ impl Engine {
         self: &Arc<Self>,
         principal: &Principal,
         query: &str,
+        asker: Asker,
     ) -> Result<SearchRun, EngineError> {
         principal
             .require(Scope::ListingsRead)
             .map_err(EngineError::from)?;
-        self.start_search(principal, Self::storefront_request(query)?)
+        self.search_as(principal, Self::storefront_request(query)?, asker)
             .await
     }
 

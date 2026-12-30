@@ -12,6 +12,17 @@ CREATE TABLE devices (
 );
 CREATE INDEX idx_devices_person ON devices (person_id);
 
+-- The yes of the person who owns the account, for one store: without a row no
+-- device of theirs reads it. What stopped the store stays until they come back.
+CREATE TABLE device_consents (
+    person_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    terms_read_on TEXT NOT NULL,
+    given_at TEXT NOT NULL,
+    stop_json TEXT,
+    PRIMARY KEY (person_id, source_id)
+);
+
 -- Small pictures cut from the screen of a device, for a few days only.
 CREATE TABLE device_pictures (
     id TEXT PRIMARY KEY,

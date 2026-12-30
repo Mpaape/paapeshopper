@@ -4,6 +4,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use shopper_domain::device_terms::{Stop, StoreConsent};
 use shopper_domain::devices::{
     AppState, DeviceRecord, LastSearch, Need, Report, Stage, Task, Turn, Work,
 };
@@ -55,12 +56,18 @@ pub(crate) struct Held {
     pub(super) device_name: String,
 }
 
+/// What came of a report, with what is worth writing.
+#[derive(Default)]
+pub(super) struct Advance {
+    pub(super) go_on: bool,
+    pub(super) device: Option<DeviceRecord>,
+    pub(super) consent: Option<StoreConsent>,
+}
+
 struct Device {
     record: DeviceRecord,
     saved_seen: Option<OffsetDateTime>,
     need: Option<Need>,
-    /// What an application asked for in the last search, and when.
-    app_needs: HashMap<SourceId, (Need, OffsetDateTime)>,
 }
 
 impl Device {
@@ -75,20 +82,6 @@ impl Device {
             .apps
             .iter()
             .find(|state| state.app == *app && state.searchable())
-    }
-
-    /// What stops a search in this application now. A verification or a lost
-    /// session holds for a while, so that searches do not insist on it.
-    fn stopped(&self, app: &SourceId, now: OffsetDateTime) -> Option<Need> {
-        self.need.or_else(|| {
-            let (need, at) = self.app_needs.get(app)?;
-            let hold = match need {
-                Need::Challenge => 300,
-                Need::SignedOut => 60,
-                _ => 0,
-            };
-            (since(now, *at) < hold).then_some(*need)
-        })
     }
 }
 
@@ -160,9 +153,33 @@ struct Inner {
     jobs: Vec<Job>,
     codes: HashMap<PersonId, PairingCode>,
     wrong: VecDeque<OffsetDateTime>,
+    /// Only those that hold for the terms this version shows.
+    consents: HashMap<(PersonId, SourceId), StoreConsent>,
 }
 
 impl Inner {
+    /// The person said yes to this store, and nothing stopped it since.
+    fn allowed(&self, person: &PersonId, app: &SourceId) -> bool {
+        self.consents
+            .get(&(person.clone(), app.clone()))
+            .is_some_and(|consent| consent.stop.is_none())
+    }
+
+    /// Ends whatever is being done for this person in this store. A list
+    /// already whole stands.
+    fn end(&self, person: &PersonId, app: &SourceId, error: &SourceError) {
+        for job in &self.jobs {
+            if job.person != *person || job.app != *app || !job.open() {
+                continue;
+            }
+            if job.listed.is_some() {
+                job.view.send_modify(|view| view.stage = Stage::Done);
+            } else {
+                job.fail(error.clone());
+            }
+        }
+    }
+
     fn by_token(&mut self, token_hash: &str) -> Option<&mut Device> {
         // Hashes of 256-bit random tokens: comparing them tells nothing.
         self.devices
@@ -218,7 +235,7 @@ pub(crate) struct Devices {
 }
 
 impl Devices {
-    pub(crate) fn new(records: Vec<DeviceRecord>) -> Self {
+    pub(crate) fn new(records: Vec<DeviceRecord>, consents: Vec<StoreConsent>) -> Self {
         let devices = Self {
             inner: Mutex::default(),
             changed: Notify::new(),
@@ -226,12 +243,45 @@ impl Devices {
         for record in records {
             devices.add(record);
         }
+        for consent in consents {
+            devices.allow(consent);
+        }
         devices
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
         // Nothing here panics half way through a change.
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    // ---- the yes of the person ---------------------------------------------
+
+    pub(super) fn allow(&self, consent: StoreConsent) {
+        let key = (consent.person_id.clone(), consent.app.clone());
+        self.lock().consents.insert(key, consent);
+        self.changed.notify_waiters();
+    }
+
+    pub(super) fn withdraw(&self, person: &PersonId, app: &SourceId, error: &SourceError) {
+        let mut inner = self.lock();
+        inner.consents.remove(&(person.clone(), app.clone()));
+        inner.end(person, app, error);
+    }
+
+    pub(super) fn consent(&self, person: &PersonId, app: &SourceId) -> Option<StoreConsent> {
+        self.lock()
+            .consents
+            .get(&(person.clone(), app.clone()))
+            .cloned()
+    }
+
+    pub(super) fn consents(&self, person: &PersonId) -> Vec<StoreConsent> {
+        self.lock()
+            .consents
+            .values()
+            .filter(|consent| consent.person_id == *person)
+            .cloned()
+            .collect()
     }
 
     // ---- codes and devices -------------------------------------------------
@@ -298,7 +348,6 @@ impl Devices {
         let device = Device {
             saved_seen: record.last_seen_at,
             need: None,
-            app_needs: HashMap::new(),
             record,
         };
         self.lock().devices.insert(device.record.id.clone(), device);
@@ -326,6 +375,15 @@ impl Devices {
         }
         if let Some(code) = inner.codes.remove(from) {
             inner.codes.insert(to.clone(), code);
+        }
+        let held: Vec<_> = inner
+            .consents
+            .extract_if(|(person, _), _| person == from)
+            .collect();
+        for ((_, app), mut consent) in held {
+            consent.person_id = to.clone();
+            // The person's own word stands over the one of the profile.
+            inner.consents.entry((to.clone(), app)).or_insert(consent);
         }
         // Results already read belong to the profile that is gone.
         inner.jobs.retain(|job| job.person != *from);
@@ -361,7 +419,9 @@ impl Devices {
                         .iter()
                         .map(|state| AppState {
                             need: state.need.or_else(|| {
-                                device.app_needs.get(&state.app).map(|(need, _)| *need)
+                                let key = (person.clone(), state.app.clone());
+                                let stop = inner.consents.get(&key)?.stop.as_ref()?;
+                                (stop.device_id == device.record.id).then_some(stop.need)
                             }),
                             ..state.clone()
                         })
@@ -373,6 +433,8 @@ impl Devices {
             .collect()
     }
 
+    /// `None` when the person never said yes to this store, or has no device
+    /// that knows it.
     pub(super) fn standing(
         &self,
         person: &PersonId,
@@ -380,16 +442,20 @@ impl Devices {
         now: OffsetDateTime,
     ) -> Option<Standing> {
         let inner = self.lock();
+        let consent = inner.consents.get(&(person.clone(), app.clone()))?;
         let mut found = None;
         for device in inner.devices.values() {
             if device.record.person_id != *person || device.app(app).is_none() {
                 continue;
             }
+            if let Some(stop) = &consent.stop {
+                return Some(Standing::Needs(stop.need));
+            }
             if !device.online(now) {
                 found.get_or_insert_with(|| Standing::Away(device.record.name.clone()));
                 continue;
             }
-            match device.stopped(app, now) {
+            match device.need {
                 None => return Some(Standing::Ready),
                 Some(need) => found = Some(Standing::Needs(need)),
             }
@@ -442,6 +508,17 @@ impl Devices {
         let device = inner.devices.get_mut(id)?;
         device.record.last_seen_at = Some(now);
         let device = &inner.devices[id];
+        if device.need.is_some() {
+            return None;
+        }
+        let person = &device.record.person_id;
+        let allowed: Vec<SourceId> = device
+            .record
+            .apps
+            .iter()
+            .map(|state| state.app.clone())
+            .filter(|app| inner.allowed(person, app))
+            .collect();
         let job = inner
             .jobs
             .iter_mut()
@@ -449,9 +526,9 @@ impl Devices {
                 job.by.is_none()
                     && job.open()
                     && job.listed.is_none()
-                    && job.person == device.record.person_id
+                    && job.person == *person
+                    && allowed.contains(&job.app)
                     && device.app(&job.app).is_some()
-                    && device.stopped(&job.app, now).is_none()
             })
             .min_by_key(|job| (!job.is_search(), job.created))?;
         job.by = Some(id.clone());
@@ -522,21 +599,15 @@ impl Devices {
         self.lock().job(job)?.listings.get(&key).cloned()
     }
 
-    /// Moves the work on. Returns whether the device goes on with it, and the
-    /// record of the device when it is worth writing.
-    pub(super) fn advance(
-        &self,
-        id: &JobId,
-        report: &Report,
-        now: OffsetDateTime,
-    ) -> (bool, Option<DeviceRecord>) {
+    /// Moves the work on.
+    pub(super) fn advance(&self, id: &JobId, report: &Report, now: OffsetDateTime) -> Advance {
         let mut guard = self.lock();
         let inner = &mut *guard;
         let Some(job) = inner.jobs.iter_mut().find(|job| job.id == *id) else {
-            return (false, None);
+            return Advance::default();
         };
         let Some(device) = job.by.as_ref().and_then(|by| inner.devices.get_mut(by)) else {
-            return (false, None);
+            return Advance::default();
         };
         let app_name = device
             .app(&job.app)
@@ -551,24 +622,42 @@ impl Devices {
             .problem
             .or_else(|| nothing.then_some(Need::UnknownScreen));
         if let Some(need) = problem {
+            let (person, app, by) = (job.person.clone(), job.app.clone(), job.by.clone());
+            if need.stops_the_store() {
+                // Not on this device nor on another: it is the same account.
+                let stop = Stop {
+                    need,
+                    device_id: device.record.id.clone(),
+                    at: now,
+                };
+                let consent = inner.consents.get_mut(&(person.clone(), app.clone()));
+                let consent = consent.map(|consent| {
+                    consent.stop = Some(stop);
+                    consent.clone()
+                });
+                inner.end(&person, &app, &need.error(&app_name));
+                return Advance {
+                    consent,
+                    ..Advance::default()
+                };
+            }
             if matches!(need, Need::Unplugged | Need::Locked) {
                 device.need = Some(need);
-            } else {
-                device.app_needs.insert(job.app.clone(), (need, now));
+            } else if let Some(state) = device.record.apps.iter_mut().find(|s| s.app == app) {
+                state.need = Some(need);
             }
-            let (person, app, by) = (job.person.clone(), job.app.clone(), job.by.clone());
             let another = inner.devices.values().any(|other| {
                 Some(&other.record.id) != by.as_ref()
                     && other.record.person_id == person
                     && other.online(now)
                     && other.app(&app).is_some()
-                    && other.stopped(&app, now).is_none()
+                    && other.need.is_none()
             });
             if job.listed.is_none() && another && job.tries + 1 < TRIES {
                 job.by = None;
                 job.tries += 1;
                 self.changed.notify_waiters();
-                return (false, None);
+                return Advance::default();
             }
             if job.listed.is_none() {
                 job.fail(need.error(&app_name));
@@ -578,7 +667,6 @@ impl Devices {
         } else {
             if ends && job.is_search() {
                 job.listed = Some(now);
-                device.app_needs.remove(&job.app);
                 device.record.last_search = Some(LastSearch {
                     words: job.words().to_owned(),
                     app: job.app.clone(),
@@ -615,7 +703,11 @@ impl Devices {
             }
         }
         inner.tidy(now);
-        (go_on, save)
+        Advance {
+            go_on,
+            device: save,
+            consent: None,
+        }
     }
 
     // ---- searches ------------------------------------------------------------

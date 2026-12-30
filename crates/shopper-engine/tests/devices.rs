@@ -11,10 +11,12 @@ use shopper_domain::devices::{
     AppState, Need, PairRequest, Paired, ReadLink, ReadOffer, Report, Stage, Task, Turn, Work,
     PROTOCOL, STATED_FROM,
 };
+use shopper_domain::ports::DeviceRepository;
 use shopper_domain::search::{SearchPage, SearchRequest, SearchRun, SearchState, SourceRunState};
+use shopper_domain::watch::{NewWatch, WatchKind, WatchRule};
 use shopper_domain::{Currency, ErrorCode, Money, PriceKind, SourceId};
-use shopper_engine::devices::LinkOutcome;
-use shopper_engine::Engine;
+use shopper_engine::devices::{Asker, LinkOutcome};
+use shopper_engine::{Clock, Engine};
 
 const STORE: &str = "loja-exemplo";
 
@@ -95,16 +97,32 @@ async fn work(engine: &Engine, device: &Paired) -> Option<Work> {
 
 async fn search(engine: &Arc<Engine>, person: &Principal, words: &str) -> SearchRun {
     engine
-        .start_search(
-            person,
-            SearchRequest {
-                query: words.into(),
-                sources: vec![SourceId::parse(STORE).unwrap()],
-                ..Default::default()
-            },
-        )
+        .search_as(person, request(words), Asker::Person)
         .await
         .unwrap()
+}
+
+fn request(words: &str) -> SearchRequest {
+    SearchRequest {
+        query: words.into(),
+        sources: vec![SourceId::parse(STORE).unwrap()],
+        ..Default::default()
+    }
+}
+
+fn store() -> SourceId {
+    SourceId::parse(STORE).unwrap()
+}
+
+/// A device that is there, of a person who said yes to the store.
+async fn ready(engine: &Engine, person: &Principal, name: &str) -> Paired {
+    let device = pair(engine, person, name).await;
+    arrive(engine, &device).await;
+    engine
+        .allow_store(person, &store(), common::TERMS[0].read_on)
+        .await
+        .unwrap();
+    device
 }
 
 fn offer(key: u32, title: &str, units: i64) -> ReadOffer {
@@ -238,8 +256,7 @@ async fn the_first_screen_shows_before_the_list_ends_and_only_to_its_owner() {
     let t = shop(false).await;
     let ana = common::principal("ana");
     let bia = common::principal("bia");
-    let device = pair(&t.engine, &ana, "Sala").await;
-    arrive(&t.engine, &device).await;
+    let device = ready(&t.engine, &ana, "Sala").await;
     let run = search(&t.engine, &ana, "café em grãos").await;
     let job = work(&t.engine, &device).await.unwrap();
     assert!(matches!(&job.task, Task::Search { words, .. } if words == "café em grãos"));
@@ -286,8 +303,7 @@ async fn the_first_screen_shows_before_the_list_ends_and_only_to_its_owner() {
 async fn the_link_takes_the_place_of_the_search_and_is_remembered() {
     let t = shop(false).await;
     let ana = common::principal("ana");
-    let device = pair(&t.engine, &ana, "Sala").await;
-    arrive(&t.engine, &device).await;
+    let device = ready(&t.engine, &ana, "Sala").await;
     let run = search(&t.engine, &ana, "café").await;
     let job = work(&t.engine, &device).await.unwrap();
     let offers = vec![offer(0, "Café um", 6_790), offer(1, "Café dois", 100)];
@@ -370,8 +386,7 @@ async fn the_link_takes_the_place_of_the_search_and_is_remembered() {
 async fn the_same_search_does_not_go_twice_to_the_device() {
     let t = shop(false).await;
     let ana = common::principal("ana");
-    let device = pair(&t.engine, &ana, "Sala").await;
-    arrive(&t.engine, &device).await;
+    let device = ready(&t.engine, &ana, "Sala").await;
     let one = search(&t.engine, &ana, "Café em Grãos").await;
     let job = work(&t.engine, &device).await.unwrap();
     let two = search(&t.engine, &ana, "cafe em graos").await;
@@ -408,8 +423,7 @@ async fn two_devices_work_at_once_and_a_lost_one_loses_nothing() {
     let t = shop(false).await;
     let ana = common::principal("ana");
     let sala = pair(&t.engine, &ana, "Sala").await;
-    let mesa = pair(&t.engine, &ana, "Mesa").await;
-    arrive(&t.engine, &sala).await;
+    let mesa = ready(&t.engine, &ana, "Mesa").await;
     arrive(&t.engine, &mesa).await;
     let coffee = search(&t.engine, &ana, "café").await;
     let first = work(&t.engine, &sala).await.unwrap();
@@ -452,43 +466,205 @@ async fn two_devices_work_at_once_and_a_lost_one_loses_nothing() {
     assert_eq!((all.status, all.items.len()), (SearchState::Complete, 2));
 }
 
+fn problem(need: Need) -> Report {
+    Report {
+        stage: Stage::Done,
+        problem: Some(need),
+        ..Report::default()
+    }
+}
+
+fn state(page: &SearchPage) -> (SourceRunState, String) {
+    let source = &page.sources[0];
+    (source.status, source.message.clone().unwrap_or_default())
+}
+
 #[tokio::test]
-async fn a_device_that_is_off_or_needs_someone_says_so() {
+async fn a_device_that_is_off_says_so() {
+    let t = shop(false).await;
+    let ana = common::principal("ana");
+    ready(&t.engine, &ana, "Sala").await;
+    t.clock.advance(time::Duration::seconds(3_600));
+    assert!(!t.engine.devices_of(&ana)[0].online);
+    let run = search(&t.engine, &ana, "chá").await;
+    let (status, message) = state(&ended(&t.engine, &ana, &run).await);
+    assert_eq!(status, SourceRunState::UpstreamUnavailable);
+    assert!(message.contains("Sala"));
+}
+
+#[tokio::test]
+async fn a_challenge_or_a_sign_in_stops_the_store_until_the_person_comes_back() {
+    for (need, status) in [
+        (Need::Challenge, SourceRunState::ChallengeRequired),
+        (Need::SignedOut, SourceRunState::AuthRequired),
+        (Need::UnknownScreen, SourceRunState::SelectorDrift),
+    ] {
+        let t = shop(false).await;
+        let ana = common::principal("ana");
+        let sala = ready(&t.engine, &ana, "Sala").await;
+        let mesa = ready(&t.engine, &ana, "Mesa").await;
+        let run = search(&t.engine, &ana, "café").await;
+        let other = search(&t.engine, &ana, "lâmpada").await;
+        let job = work(&t.engine, &sala).await.unwrap();
+        let second = work(&t.engine, &mesa).await.unwrap();
+        t.engine
+            .device_report(&sala.token, &job.id, problem(need))
+            .await
+            .unwrap();
+        let page = ended(&t.engine, &ana, &run).await;
+        assert_eq!(page.status, SearchState::Failed);
+        assert_eq!(state(&page).0, status);
+        // The other device has the same account: it stops as well.
+        ended(&t.engine, &ana, &other).await;
+        let begun = read(vec![offer(0, "Lâmpada", 990)], Stage::Reading);
+        let reply = t
+            .engine
+            .device_report(&mesa.token, &second.id, begun)
+            .await
+            .unwrap();
+        assert!(!reply.go_on);
+        let devices = t.engine.devices_of(&ana);
+        assert_eq!(
+            (devices[0].apps[0].need, devices[1].apps[0].need),
+            (Some(need), None),
+            "the person is told where to look"
+        );
+
+        // Neither time nor a new start of the shop ends it.
+        t.clock.advance(time::Duration::days(10));
+        let engine = common::restart_with_fixtures(&t.shop, t.fixtures.clone()).await;
+        arrive(&engine, &sala).await;
+        arrive(&engine, &mesa).await;
+        let run = search(&engine, &ana, "chá").await;
+        assert_eq!(state(&ended(&engine, &ana, &run).await).0, status);
+        assert_eq!(work_now(&engine, &sala).await, None);
+        assert_eq!(work_now(&engine, &mesa).await, None);
+        let stores = engine.device_stores(&ana);
+        assert_eq!(stores[0].stopped_on.as_deref(), Some("Sala"));
+
+        let bia = common::principal("bia");
+        assert!(!engine.resume_store(&bia, &store()).await.unwrap());
+        assert!(engine.resume_store(&ana, &store()).await.unwrap());
+        search(&engine, &ana, "chá").await;
+        assert!(work(&engine, &sala).await.is_some());
+    }
+}
+
+#[tokio::test]
+async fn no_store_is_read_before_the_yes_nor_after_it_is_taken_back() {
+    let t = shop(false).await;
+    let ana = common::principal("ana");
+    let device = pair(&t.engine, &ana, "Sala").await;
+    let read_on = common::TERMS[0].read_on;
+    let early = t.engine.allow_store(&ana, &store(), read_on).await;
+    assert!(early.is_err(), "no device of hers reads it yet");
+    arrive(&t.engine, &device).await;
+
+    // Paired and ready, and still off.
+    assert_eq!(t.engine.device_stores(&ana)[0].consent, None);
+    assert_eq!(t.engine.android_reachable(&ana, &store()), None);
+    let run = search(&t.engine, &ana, "café").await;
+    let page = ended(&t.engine, &ana, &run).await;
+    assert_eq!(state(&page).0, SourceRunState::PolicyBlocked);
+    assert_eq!(work_now(&t.engine, &device).await, None);
+
+    let other_terms = t.engine.allow_store(&ana, &store(), "2025-01-01").await;
+    assert_eq!(other_terms.unwrap_err().code(), ErrorCode::Conflict);
+    let bia = common::principal("bia");
+    assert!(t.engine.allow_store(&bia, &store(), read_on).await.is_err());
+    t.engine.allow_store(&ana, &store(), read_on).await.unwrap();
+    let given = t.engine.device_stores(&ana)[0].consent.clone().unwrap();
+    assert_eq!(given.given_at, t.clock.now());
+    assert_eq!(t.engine.android_reachable(&bia, &store()), None);
+
+    // The day is kept over a new start of the shop.
+    t.clock.advance(time::Duration::seconds(30));
+    let engine = common::restart_with_fixtures(&t.shop, t.fixtures.clone()).await;
+    assert_eq!(engine.device_stores(&ana)[0].consent, Some(given.clone()));
+
+    let run = search(&engine, &ana, "café").await;
+    let job = work(&engine, &device).await.unwrap();
+    assert!(engine.withdraw_store(&ana, &store()).await.unwrap());
+    let begun = read(vec![offer(0, "Café um", 6_790)], Stage::Reading);
+    let reply = engine
+        .device_report(&device.token, &job.id, begun)
+        .await
+        .unwrap();
+    assert!(!reply.go_on, "what was being read stops");
+    let page = ended(&engine, &ana, &run).await;
+    assert_eq!(state(&page).0, SourceRunState::PolicyBlocked);
+    assert_eq!(engine.device_stores(&ana)[0].consent, None);
+    let said: Vec<_> = engine
+        .list_audit(&ana, 10)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|entry| entry.operation)
+        .collect();
+    assert!(said.contains(&"device.allow".into()) && said.contains(&"device.withdraw".into()));
+
+    // A yes to terms that were read again since does not hold.
+    let old = shopper_domain::device_terms::StoreConsent {
+        terms_read_on: "2025-01-01".into(),
+        ..given
+    };
+    t.repo.put_consent(&old).await.unwrap();
+    let engine = common::restart_with_fixtures(&t.shop, t.fixtures.clone()).await;
+    assert_eq!(engine.android_reachable(&ana, &store()), None);
+}
+
+#[tokio::test]
+async fn a_device_works_for_a_person_and_never_for_a_tool_or_a_monitor() {
+    let t = shop(false).await;
+    let ana = common::principal("ana");
+    let device = ready(&t.engine, &ana, "Sala").await;
+    let run = t.engine.start_search(&ana, request("café")).await.unwrap();
+    let (status, message) = state(&ended(&t.engine, &ana, &run).await);
+    assert_eq!(status, SourceRunState::PolicyBlocked);
+    assert!(message.contains("quando a pessoa mesma busca"));
+    assert!(t
+        .engine
+        .tagged_sources(&ana, &[store()], &[])
+        .await
+        .unwrap()
+        .is_empty());
+
+    let watch = t
+        .engine
+        .create_watch(
+            &ana,
+            NewWatch {
+                kind: WatchKind::Query,
+                listing_id: None,
+                query: Some(request("café")),
+                rule: WatchRule::NewResults {
+                    notify_existing: false,
+                },
+                interval_seconds: Some(3600),
+            },
+        )
+        .await;
+    if let Ok(watch) = watch {
+        let _ = t.engine.run_watch_now(&ana, &watch.id).await;
+    }
+    assert_eq!(work_now(&t.engine, &device).await, None);
+}
+
+#[tokio::test]
+async fn a_page_opened_before_the_yes_is_not_the_answer_after_it() {
     let t = shop(false).await;
     let ana = common::principal("ana");
     let device = pair(&t.engine, &ana, "Sala").await;
     arrive(&t.engine, &device).await;
-    let state = |page: &SearchPage| (page.sources[0].status, page.sources[0].message.clone());
-
-    let run = search(&t.engine, &ana, "café").await;
-    let job = work(&t.engine, &device).await.unwrap();
-    let challenged = Report {
-        stage: Stage::Done,
-        problem: Some(Need::Challenge),
-        ..Report::default()
-    };
-    t.engine
-        .device_report(&device.token, &job.id, challenged)
-        .await
-        .unwrap();
-    let page = ended(&t.engine, &ana, &run).await;
-    assert_eq!(page.status, SearchState::Failed);
-    assert_eq!(state(&page).0, SourceRunState::ChallengeRequired);
-    assert_eq!(
-        t.engine.devices_of(&ana)[0].apps[0].need,
-        Some(Need::Challenge)
-    );
-    // It is not asked again while the verification waits for the person.
-    let run = search(&t.engine, &ana, "chá").await;
-    let page = ended(&t.engine, &ana, &run).await;
-    assert_eq!(state(&page).0, SourceRunState::ChallengeRequired);
-
-    t.clock.advance(time::Duration::seconds(3_600));
-    assert!(!t.engine.devices_of(&ana)[0].online);
-    let run = search(&t.engine, &ana, "chá").await;
-    let page = ended(&t.engine, &ana, &run).await;
-    assert_eq!(state(&page).0, SourceRunState::UpstreamUnavailable);
-    assert!(state(&page).1.unwrap().contains("Sala"));
+    let before = t.engine.open_search(&ana, "snes").await.unwrap();
+    ended(&t.engine, &ana, &before).await;
+    let read_on = common::TERMS[0].read_on;
+    t.engine.allow_store(&ana, &store(), read_on).await.unwrap();
+    let after = t.engine.open_search(&ana, "snes").await.unwrap();
+    assert_ne!(before.id, after.id);
+    assert!(work(&t.engine, &device).await.is_some());
+    let again = t.engine.open_search(&ana, "snes").await.unwrap();
+    assert_eq!(after.id, again.id);
 }
 
 #[tokio::test]
@@ -508,18 +684,12 @@ async fn another_device_takes_the_search_that_one_cannot_do() {
     let t = shop(false).await;
     let ana = common::principal("ana");
     let sala = pair(&t.engine, &ana, "Sala").await;
-    let mesa = pair(&t.engine, &ana, "Mesa").await;
-    arrive(&t.engine, &sala).await;
+    let mesa = ready(&t.engine, &ana, "Mesa").await;
     arrive(&t.engine, &mesa).await;
     let run = search(&t.engine, &ana, "café").await;
     let job = work(&t.engine, &sala).await.unwrap();
-    let out = Report {
-        stage: Stage::Done,
-        problem: Some(Need::SignedOut),
-        ..Report::default()
-    };
     t.engine
-        .device_report(&sala.token, &job.id, out)
+        .device_report(&sala.token, &job.id, problem(Need::AppCloses))
         .await
         .unwrap();
     let job = work(&t.engine, &mesa).await.unwrap();
@@ -535,8 +705,7 @@ async fn another_device_takes_the_search_that_one_cannot_do() {
 async fn a_list_without_offers_is_empty_only_when_the_application_says_so() {
     let t = shop(false).await;
     let ana = common::principal("ana");
-    let device = pair(&t.engine, &ana, "Sala").await;
-    arrive(&t.engine, &device).await;
+    let device = ready(&t.engine, &ana, "Sala").await;
     for (words, empty, expected) in [
         ("nada", true, SourceRunState::Ok),
         ("mudou", false, SourceRunState::SelectorDrift),

@@ -17,6 +17,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use ipnet::IpNet;
 use shopper_domain::auth::{Principal, Scope};
+use shopper_engine::devices::Asker;
 use shopper_engine::Engine;
 
 use crate::{constant_time_eq, cookie_token, SESSION_COOKIE};
@@ -180,6 +181,16 @@ impl Caller {
     /// The page a script asks for is only the part that changes.
     pub fn wants_part(&self) -> bool {
         self.headers.contains_key("x-part")
+    }
+
+    /// Where paapeOS says who the person is, a session opened with a token may
+    /// be of a program that holds it: no device works for it.
+    pub fn asker(&self) -> Asker {
+        if self.web.trust.is_some() && self.vouched.is_none() {
+            Asker::Program
+        } else {
+            Asker::Person
+        }
     }
 
     pub fn cookie(&self, name: &str) -> Option<String> {

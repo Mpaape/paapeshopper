@@ -22,6 +22,7 @@ pub mod watches;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use shopper_domain::device_terms::{StoreTerms, SHIPPED_TERMS};
 use shopper_domain::ports::Repository;
 use shopper_domain::source::SourceRegistry;
 use shopper_domain::{Currency, SourceId};
@@ -57,6 +58,9 @@ pub struct EngineConfig {
     /// Address of the web interface. Without it, no picture of a device is
     /// kept: there would be no address to show it at.
     pub public_url: Option<String>,
+    /// The terms of each store as they were read. A device reads no store
+    /// that is not here.
+    pub device_terms: &'static [StoreTerms],
 }
 
 impl Default for EngineConfig {
@@ -72,6 +76,7 @@ impl Default for EngineConfig {
             admin_token: None,
             browser_url: None,
             public_url: None,
+            device_terms: SHIPPED_TERMS,
         }
     }
 }
@@ -124,11 +129,18 @@ impl Engine {
             .await
             .map_err(EngineError::from)?;
         let paired = repo.all_devices().await.map_err(EngineError::from)?;
+        let mut consents = repo.all_consents().await.map_err(EngineError::from)?;
+        consents.retain(|consent| {
+            // A yes to an older reading of the terms is asked again.
+            config.device_terms.iter().any(|terms| {
+                terms.app == consent.app.as_str() && terms.read_on == consent.terms_read_on
+            })
+        });
         let mut cursor_secret = [0u8; 32];
         cursor_secret.copy_from_slice(&secret[..32]);
         let (events, _) = broadcast::channel(512);
         Ok(Arc::new(Self {
-            devices: devices::Devices::new(paired),
+            devices: devices::Devices::new(paired, consents),
             repo,
             registry,
             clock,

@@ -19,6 +19,7 @@ use shopper_domain::{
     Availability, Condition, Currency, ErrorCode, ListingDraft, Money, PersonId, PriceKind,
     SourceError, SourceId, ValidatedUrl,
 };
+use shopper_engine::devices::Asker;
 use shopper_engine::{Engine, EngineConfig};
 use shopper_sources::Registry;
 use time::macros::datetime;
@@ -1232,7 +1233,11 @@ async fn a_page_and_its_refresh_are_one_search_and_each_person_has_their_own() {
     assert_ne!(first.id, theirs.id);
     assert!(h.engine.search_run(&bia, &first.id).await.is_err());
 
-    let renewed = h.engine.renew_search(&ana, "snes").await.unwrap();
+    let renewed = h
+        .engine
+        .renew_search(&ana, "snes", Asker::Person)
+        .await
+        .unwrap();
     assert_ne!(first.id, renewed.id);
 }
 

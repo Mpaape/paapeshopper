@@ -1,9 +1,12 @@
 //! Android devices, their pictures and the listings only their owner sees.
 
 use async_trait::async_trait;
+use shopper_domain::device_terms::StoreConsent;
 use shopper_domain::devices::{person_scope, DeviceRecord, STATED_LINK};
 use shopper_domain::ports::DeviceRepository;
-use shopper_domain::{DeviceId, DomainError, ListingId, PersonId, PictureId, ValidatedUrl};
+use shopper_domain::{
+    DeviceId, DomainError, ListingId, PersonId, PictureId, SourceId, ValidatedUrl,
+};
 use sqlx::sqlite::SqliteRow;
 use sqlx::Row;
 use time::OffsetDateTime;
@@ -42,6 +45,12 @@ pub(crate) async fn move_devices(
         ),
         (
             "UPDATE device_pictures SET person_id = ? WHERE person_id = ?",
+            person.to_string(),
+            provisional.to_string(),
+        ),
+        // Where both have one, the person's own word stands.
+        (
+            "UPDATE OR IGNORE device_consents SET person_id = ? WHERE person_id = ?",
             person.to_string(),
             provisional.to_string(),
         ),
@@ -109,6 +118,55 @@ impl DeviceRepository for SqliteStore {
         let done = sqlx::query("DELETE FROM devices WHERE id = ? AND person_id = ?")
             .bind(id.as_str())
             .bind(person.as_str())
+            .execute(self.pool())
+            .await
+            .map_err(db)?;
+        Ok(done.rows_affected() > 0)
+    }
+
+    async fn all_consents(&self) -> Result<Vec<StoreConsent>, DomainError> {
+        sqlx::query("SELECT * FROM device_consents ORDER BY person_id, source_id")
+            .fetch_all(self.pool())
+            .await
+            .map_err(db)?
+            .iter()
+            .map(|row| {
+                let text = |name: &str| row.try_get::<String, _>(name).map_err(db);
+                Ok(StoreConsent {
+                    person_id: PersonId::parse(text("person_id")?)?,
+                    app: SourceId::parse(text("source_id")?)?,
+                    terms_read_on: text("terms_read_on")?,
+                    given_at: from_rfc(&text("given_at")?)?,
+                    stop: row
+                        .try_get::<Option<String>, _>("stop_json")
+                        .map_err(db)?
+                        .map(|text| from_json(&text))
+                        .transpose()?,
+                })
+            })
+            .collect()
+    }
+
+    async fn put_consent(&self, consent: &StoreConsent) -> Result<(), DomainError> {
+        sqlx::query(
+            "INSERT OR REPLACE INTO device_consents
+             (person_id, source_id, terms_read_on, given_at, stop_json) VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(consent.person_id.as_str())
+        .bind(consent.app.as_str())
+        .bind(&consent.terms_read_on)
+        .bind(to_rfc(consent.given_at))
+        .bind(consent.stop.as_ref().map(to_json).transpose()?)
+        .execute(self.pool())
+        .await
+        .map_err(db)?;
+        Ok(())
+    }
+
+    async fn delete_consent(&self, person: &PersonId, app: &SourceId) -> Result<bool, DomainError> {
+        let done = sqlx::query("DELETE FROM device_consents WHERE person_id = ? AND source_id = ?")
+            .bind(person.as_str())
+            .bind(app.as_str())
             .execute(self.pool())
             .await
             .map_err(db)?;

@@ -5,10 +5,12 @@
 mod queue;
 mod search;
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use base64::Engine as _;
 use shopper_domain::auth::{Principal, Scope};
+use shopper_domain::device_terms::{StoreConsent, StoreTerms};
 use shopper_domain::devices::{
     device_name, person_scope, AppState, DeviceRecord, LastSearch, Need, PairRequest, Paired,
     ReadOffer, Report, ReportReply, Stage, Task, Turn, TurnReply, MAX_OFFERS_PER_REPORT,
@@ -56,6 +58,27 @@ pub struct DeviceView {
     pub apps: Vec<AppState>,
     pub last_seen_at: Option<OffsetDateTime>,
     pub last_search: Option<LastSearch>,
+}
+
+/// A store the devices of a person know, and what the person decided on it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceStore {
+    pub app: SourceId,
+    pub name: String,
+    pub proven: bool,
+    /// Without them there is nothing to say yes to.
+    pub terms: Option<&'static StoreTerms>,
+    pub consent: Option<StoreConsent>,
+    /// The device to look at when something stopped the store.
+    pub stopped_on: Option<String>,
+}
+
+/// Who asked for a search. The devices answer only a person at the page:
+/// never a monitor, a tool of an agent or a program with a token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asker {
+    Person,
+    Program,
 }
 
 /// What became of asking a device for the link of one offer.
@@ -201,6 +224,140 @@ impl Engine {
         Ok(removed)
     }
 
+    // ---- the yes for each store --------------------------------------------
+
+    fn terms_of(&self, app: &SourceId) -> Option<&'static StoreTerms> {
+        let terms = self.config.device_terms;
+        terms.iter().find(|terms| terms.app == app.as_str())
+    }
+
+    /// The stores the devices of this person know, and those already decided.
+    pub fn device_stores(&self, principal: &Principal) -> Vec<DeviceStore> {
+        let devices = self.devices_of(principal);
+        let mut stores: BTreeMap<SourceId, (String, bool)> = BTreeMap::new();
+        for state in devices.iter().flat_map(|device| &device.apps) {
+            if state.need != Some(Need::AppMissing) {
+                stores.insert(state.app.clone(), (state.name.clone(), state.proven));
+            }
+        }
+        for consent in self.devices.consents(&principal.person_id) {
+            // Its device may be gone; the yes can still be taken back.
+            let name = self.registry.descriptor(&consent.app).map(|d| d.name);
+            stores
+                .entry(consent.app.clone())
+                .or_insert_with(|| (name.unwrap_or_else(|| consent.app.to_string()), true));
+        }
+        stores
+            .into_iter()
+            .map(|(app, (name, proven))| {
+                let consent = self.devices.consent(&principal.person_id, &app);
+                let stop = consent.as_ref().and_then(|consent| consent.stop.as_ref());
+                DeviceStore {
+                    name,
+                    proven,
+                    terms: self.terms_of(&app),
+                    stopped_on: stop.and_then(|stop| {
+                        let device = devices.iter().find(|d| d.id == stop.device_id)?;
+                        Some(device.name.clone())
+                    }),
+                    consent,
+                    app,
+                }
+            })
+            .collect()
+    }
+
+    /// The person who owns the account says yes to one store, having seen the
+    /// terms read on `terms_read_on`.
+    pub async fn allow_store(
+        &self,
+        principal: &Principal,
+        app: &SourceId,
+        terms_read_on: &str,
+    ) -> Result<(), EngineError> {
+        principal
+            .require(Scope::AccountsManage)
+            .map_err(EngineError::from)?;
+        let known = self.device_stores(principal);
+        if !known.iter().any(|store| store.app == *app && store.proven) {
+            return Err(EngineError::coded(
+                ErrorCode::UnsupportedOperation,
+                "no device of this person reads this store",
+            ));
+        }
+        if self.terms_of(app).map(|terms| terms.read_on) != Some(terms_read_on) {
+            return Err(EngineError::coded(
+                ErrorCode::Conflict,
+                "the terms shown are not the ones known now; read them again",
+            ));
+        }
+        let consent = StoreConsent {
+            person_id: principal.person_id.clone(),
+            app: app.clone(),
+            terms_read_on: terms_read_on.to_owned(),
+            given_at: self.now(),
+            stop: None,
+        };
+        self.repo
+            .put_consent(&consent)
+            .await
+            .map_err(EngineError::from)?;
+        self.devices.allow(consent);
+        self.audit_account(principal, "device.allow", app.as_str(), "ok", self.now())
+            .await;
+        Ok(())
+    }
+
+    /// Takes the yes back: what is being read stops at once.
+    pub async fn withdraw_store(
+        &self,
+        principal: &Principal,
+        app: &SourceId,
+    ) -> Result<bool, EngineError> {
+        principal
+            .require(Scope::AccountsManage)
+            .map_err(EngineError::from)?;
+        let stopped = SourceError::new(ErrorCode::PolicyBlocked, "Você desligou esta loja.");
+        self.devices.withdraw(&principal.person_id, app, &stopped);
+        let held = self
+            .repo
+            .delete_consent(&principal.person_id, app)
+            .await
+            .map_err(EngineError::from)?;
+        if held {
+            self.audit_account(principal, "device.withdraw", app.as_str(), "ok", self.now())
+                .await;
+        }
+        Ok(held)
+    }
+
+    /// The person solved on the device what had stopped the store.
+    pub async fn resume_store(
+        &self,
+        principal: &Principal,
+        app: &SourceId,
+    ) -> Result<bool, EngineError> {
+        principal
+            .require(Scope::AccountsManage)
+            .map_err(EngineError::from)?;
+        let Some(mut consent) = self
+            .devices
+            .consent(&principal.person_id, app)
+            .filter(|consent| consent.stop.is_some())
+        else {
+            return Ok(false);
+        };
+        consent.stop = None;
+        self.repo
+            .put_consent(&consent)
+            .await
+            .map_err(EngineError::from)?;
+        self.devices.allow(consent);
+        self.audit_account(principal, "device.resume", app.as_str(), "ok", self.now())
+            .await;
+        Ok(true)
+    }
+
     // ---- what the device calls --------------------------------------------
 
     /// The device tells how it is and waits a while for work.
@@ -281,8 +438,18 @@ impl Engine {
                     .map_err(EngineError::from)?;
             }
         }
-        let (go_on, to_save) = self.devices.advance(job, &report, now);
-        if let Some(record) = to_save {
+        let queue::Advance {
+            go_on,
+            device,
+            consent,
+        } = self.devices.advance(job, &report, now);
+        if let Some(consent) = consent {
+            self.repo
+                .put_consent(&consent)
+                .await
+                .map_err(EngineError::from)?;
+        }
+        if let Some(record) = device {
             self.repo
                 .update_device(&record)
                 .await

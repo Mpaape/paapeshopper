@@ -10,6 +10,7 @@ use axum::http::{Method, Request, StatusCode};
 use axum::Router;
 use http_body_util::BodyExt;
 use shopper_domain::auth::Scope;
+use shopper_domain::device_terms::StoreTerms;
 use shopper_domain::devices::{
     AppState, Need, PairRequest, Paired, ReadLink, ReadOffer, Report, Stage, Turn, Work, PROTOCOL,
 };
@@ -19,6 +20,15 @@ use shopper_sources::fixture::FixtureFetcher;
 use shopper_sources::Registry;
 use shopper_store::SqliteStore;
 use tower::ServiceExt;
+
+const TERMS: &[StoreTerms] = &[StoreTerms {
+    app: "loja-exemplo",
+    read_on: "2026-12-01",
+    says: &["Nada de leitura automática (item 7)."],
+    not_read: Some("O anexo dois."),
+    risk: "Perder a conta e a reputação.",
+    address: "https://loja-exemplo.example.invalid/termos",
+}];
 
 struct Shop {
     engine: Arc<Engine>,
@@ -45,6 +55,7 @@ async fn shop() -> Shop {
         Arc::new(SystemClock),
         EngineConfig {
             public_url: Some("https://shopper.example.org".into()),
+            device_terms: TERMS,
             ..Default::default()
         },
     )
@@ -129,6 +140,13 @@ impl Shop {
             .unwrap()
     }
 
+    /// The yes given on the page.
+    async fn allow(&self) {
+        let fields = "action=allow&app=loja-exemplo&terms=2026-12-01&owner=yes";
+        let to = self.post(&self.ana, "/ui/devices", fields).await;
+        assert_eq!(to, "/sources#aparelhos");
+    }
+
     async fn turn(&self, device: &Paired, need: Option<Need>, wait: u64) -> Option<Work> {
         let app = |id: &str, name: &str, proven| AppState {
             app: SourceId::parse(id).unwrap(),
@@ -172,13 +190,16 @@ async fn a_device_is_added_by_its_code_shown_with_its_state_and_taken_away() {
     let page = shop.page(&shop.ana, "/sources").await;
     assert!(!page.contains("class=\"code\""), "the code was spent");
     assert!(page.contains("Sala &lt;1&gt;"));
-    assert!(page.contains("Ainda não procura em nenhum aplicativo"));
+    assert!(page.contains("Não procura em nenhuma loja"));
 
     shop.turn(&device, None, 60).await;
     let page = shop.page(&shop.ana, "/sources").await;
     assert!(page.contains("Ligado e livre"));
+    assert!(page.contains("Não procura em nenhuma loja"));
+    assert!(page.contains("Em prova: o leitor desta loja"));
+    shop.allow().await;
+    let page = shop.page(&shop.ana, "/sources").await;
     assert!(page.contains("Procura em Loja Exemplo"));
-    assert!(page.contains("Outra: em prova, ainda não procura nele"));
     shop.turn(&device, Some(Need::Locked), 60).await;
     let page = shop.page(&shop.ana, "/sources").await;
     assert!(page.contains("Precisa de você") && page.contains("A tela está bloqueada"));
@@ -196,6 +217,7 @@ async fn an_offer_of_a_device_has_its_picture_and_owns_up_to_a_link_not_read() {
     let shop = shop().await;
     let device = shop.pair().await;
     shop.turn(&device, None, 60).await;
+    shop.allow().await;
     let results = "/search?q=cafeteira";
     shop.page(&shop.ana, results).await;
     let work = shop.turn(&device, None, 3_000).await.unwrap();
@@ -278,4 +300,105 @@ async fn an_offer_of_a_device_has_its_picture_and_owns_up_to_a_link_not_read() {
     assert!(!html.contains("Ler o link no aparelho"));
     let to = shop.post(&shop.ana, &format!("/ui{page}/link"), "").await;
     assert_eq!(to, page, "known: the device is not asked");
+}
+
+#[tokio::test]
+async fn a_store_is_turned_on_only_by_its_owner_who_saw_the_terms() {
+    let shop = shop().await;
+    let device = shop.pair().await;
+    shop.turn(&device, None, 60).await;
+    let page = shop.page(&shop.ana, "/sources").await;
+    assert!(page.contains("Loja Exemplo</b> · Desligada"));
+    let path = "/devices/stores/loja-exemplo";
+    assert!(page.contains(path));
+    let terms = shop.page(&shop.ana, path).await;
+    for part in [
+        "Nada de leitura automática (item 7).",
+        "O anexo dois.",
+        "Lidos em 01/12/2026",
+        "Perder a conta e a reputação.",
+        "nem para um monitor, nem para um agente de IA",
+        "https://loja-exemplo.example.invalid/termos",
+        "Ligar Loja Exemplo",
+    ] {
+        assert!(terms.contains(part), "{part}");
+    }
+    let (status, ..) = shop.ask(&shop.bia, Method::GET, path, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // Without the word that the account is hers, or over other terms: no.
+    for (fields, to) in [
+        ("terms=2026-12-01", "conta"),
+        ("terms=2025-01-01&owner=yes", "termos"),
+    ] {
+        let fields = format!("action=allow&app=loja-exemplo&{fields}");
+        let went = shop.post(&shop.ana, "/ui/devices", &fields).await;
+        assert_eq!(went, format!("{path}?falta={to}"));
+        assert!(shop.page(&shop.ana, &went).await.contains("role=\"alert\""));
+    }
+    assert!(shop.page(&shop.ana, "/sources").await.contains("Desligada"));
+
+    shop.allow().await;
+    let page = shop.page(&shop.ana, "/sources").await;
+    assert!(page.contains("Loja Exemplo</b> · Ligada") && page.contains("Você ligou em"));
+
+    // A verification stops it; the person says when it is solved.
+    shop.page(&shop.ana, "/search?q=cafeteira").await;
+    let work = shop.turn(&device, None, 3_000).await.unwrap();
+    shop.engine
+        .device_report(
+            &device.token,
+            &work.id,
+            Report {
+                stage: Stage::Done,
+                problem: Some(Need::Challenge),
+                ..Report::default()
+            },
+        )
+        .await
+        .unwrap();
+    let page = shop.page(&shop.ana, "/sources").await;
+    assert!(page.contains("Parada, espera você"));
+    assert!(page.contains("não passa por ela") && page.contains("Aparelho: Sala"));
+    let fields = "action=resume&app=loja-exemplo";
+    shop.post(&shop.ana, "/ui/devices", fields).await;
+    assert!(!shop.page(&shop.ana, "/sources").await.contains("Parada"));
+    let fields = "action=withdraw&app=loja-exemplo";
+    shop.post(&shop.ana, "/ui/devices", fields).await;
+    assert!(shop.page(&shop.ana, "/sources").await.contains("Desligada"));
+}
+
+/// Where paapeOS says who is there, whoever only holds a token may be a
+/// program: it neither says yes nor puts a device to work.
+#[tokio::test]
+async fn behind_paapeos_a_token_alone_does_not_speak_for_the_person() {
+    let mut shop = shop().await;
+    let device = shop.pair().await;
+    shop.turn(&device, None, 60).await;
+    let person = shop.router.clone();
+    let proof = "invented-proxy-proof-0123456789-abcdef";
+    let behind = shopper_web::routes_with(shopper_web::WebConfig {
+        trust: Some(shopper_web::ProxyTrust::new("192.0.2.10", proof).unwrap()),
+        paapeos_url: None,
+    })
+    .with_state(shop.engine.clone());
+
+    shop.router = behind.clone();
+    let page = shop.page(&shop.ana, "/devices/stores/loja-exemplo").await;
+    assert!(!page.contains("Ligar Loja Exemplo"));
+    let csrf = between(
+        &shop.page(&shop.ana, "/sources").await,
+        "name=\"_csrf\" value=\"",
+    );
+    let form = format!("_csrf={csrf}&action=allow&app=loja-exemplo&terms=2026-12-01&owner=yes");
+    let (status, ..) = shop
+        .ask(&shop.ana, Method::POST, "/ui/devices", Some(form))
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    shop.router = person;
+    shop.allow().await;
+    shop.router = behind;
+    shop.page(&shop.ana, "/search?q=cafeteira").await;
+    assert_eq!(shop.turn(&device, None, 300).await, None);
 }

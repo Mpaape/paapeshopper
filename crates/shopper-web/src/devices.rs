@@ -5,21 +5,22 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use maud::{html, Html};
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::devices::{Need, PICTURE_PATH};
-use shopper_domain::{DeviceId, ListingId, PictureId, ValidatedUrl};
-use shopper_engine::devices::{DeviceView, LinkOutcome, PairingCode};
+use shopper_domain::{DeviceId, ListingId, PictureId, SourceId, ValidatedUrl};
+use shopper_engine::devices::{Asker, DeviceStore, DeviceView, LinkOutcome, PairingCode};
 use shopper_engine::Engine;
 
 use crate::caller::{session, Caller};
-use crate::shell::{ago, count, icon, until, Shell};
+use crate::shell::{ago, count, date, icon, layout, until, Frame, Shell};
 use crate::{
-    forbidden_page, not_found_page, redirect, to_login, verify_csrf, EngineState, FormData,
+    forbidden_page, html_response, not_found_page, redirect, shell_for, to_login, verify_csrf,
+    EngineState, FormData,
 };
 
 /// How long the page of an offer waits for its link. A device takes about
@@ -48,20 +49,25 @@ pub fn photo_src(url: &ValidatedUrl) -> &str {
 /// The part of the page of the stores about devices.
 pub fn section(shell: &Shell, engine: &Arc<Engine>, principal: &Principal) -> Html {
     let devices = engine.devices_of(principal);
+    let stores = engine.device_stores(principal);
     let code = engine.pairing_code(principal);
     let may = principal.has(Scope::AccountsManage);
-    if !may && devices.is_empty() {
+    if !may && devices.is_empty() && stores.is_empty() {
         return html! {};
     }
     html! {
         section.panel.glass #aparelhos data-live[!devices.is_empty() || code.is_some()] {
             h2 { "Aparelhos" }
             p.muted {
-                "Um Android seu procura nos aplicativos das lojas, com a conta que está nele. "
+                "Um Android seu procura nos aplicativos das lojas, com a conta que está nele, e só quando você busca. "
                 "Os anúncios que ele lê aparecem só para você. Ele não compra, não escreve e não passa por verificações."
             }
             @if !devices.is_empty() {
-                ul.watches { @for device in &devices { (row(shell, device, may)) } }
+                ul.watches { @for device in &devices { (row(shell, device, &stores, may)) } }
+            }
+            @if !stores.is_empty() {
+                h3 { "Lojas lidas por aparelho" }
+                ul.watches { @for store in &stores { (store_row(shell, store, may)) } }
             }
             @if let Some(code) = &code { (steps(shell, engine, code)) }
             @if may {
@@ -111,12 +117,144 @@ fn state(shell: &Shell, device: &DeviceView) -> (&'static str, String) {
     }
 }
 
-fn row(shell: &Shell, device: &DeviceView, may: bool) -> Html {
+/// One store: off until the person says yes, on since when, or stopped.
+fn store_row(shell: &Shell, store: &DeviceStore, may: bool) -> Html {
+    let page = format!("/devices/stores/{}", store.app);
+    let stop = store.consent.as_ref().and_then(|c| c.stop.as_ref());
+    let (tone, state) = match (&store.consent, stop) {
+        (_, Some(_)) => ("bad", "Parada, espera você"),
+        (Some(_), None) => ("good", "Ligada"),
+        (None, _) => ("off", "Desligada"),
+    };
+    html! {
+        li.watch.glass {
+            i.dot data-tone=(tone) {}
+            div.watch-what {
+                p { b { (store.name) } " · " (state) }
+                @if let Some(stop) = stop {
+                    p.problem {
+                        (stop.need.words(&store.name))
+                        @if let Some(device) = &store.stopped_on { " Aparelho: " (device) "." }
+                    }
+                }
+                @match (&store.consent, store.terms) {
+                    (Some(consent), _) => p.muted { "Você ligou em " (date(consent.given_at)) ". " a href=(page) { "Termos e risco" } },
+                    (None, _) if !store.proven => p.muted { "Em prova: o leitor desta loja ainda não foi conferido." },
+                    (None, Some(_)) => p { a href=(page) { "Ler os termos da loja e decidir" } },
+                    (None, None) => p.muted { "Os termos desta loja ainda não foram lidos. Por isso ela não pode ser ligada." },
+                }
+            }
+            @if may && store.consent.is_some() {
+                div.watch-acts {
+                    @if stop.is_some() { (act_form(shell, "resume", &store.app, "Já resolvi no aparelho")) }
+                    (act_form(shell, "withdraw", &store.app, "Desligar"))
+                }
+            }
+        }
+    }
+}
+
+fn act_form(shell: &Shell, action: &str, app: &SourceId, label: &str) -> Html {
+    html! {
+        form method="post" action="/ui/devices" {
+            input type="hidden" name="_csrf" value=(shell.csrf);
+            input type="hidden" name="action" value=(action);
+            input type="hidden" name="app" value=(app);
+            button.quiet-button type="submit" { (label) }
+        }
+    }
+}
+
+#[derive(Debug, Default, serde::Deserialize)]
+pub(crate) struct StoreQuery {
+    #[serde(default)]
+    falta: Option<String>,
+}
+
+/// What the terms of a store say, the risk, and the place to say yes.
+pub(crate) async fn store_page(
+    State(engine): State<EngineState>,
+    caller: Caller,
+    Path(app): Path<String>,
+    Query(query): Query<StoreQuery>,
+) -> Response {
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
+    };
+    let found = engine
+        .device_stores(&principal)
+        .into_iter()
+        .find(|store| store.app.as_str() == app);
+    let Some((store, terms)) = found.and_then(|store| Some((store.clone(), store.terms?))) else {
+        return not_found_page("Nenhum aparelho seu lê esta loja.");
+    };
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
+    let may = principal.has(Scope::AccountsManage) && caller.asker() == Asker::Person;
+    let read_on: Vec<&str> = terms.read_on.rsplit('-').collect();
+    let title = format!("{} pelo aparelho", store.name);
+    let frame = Frame {
+        title: &title,
+        active: "devices",
+        ..Default::default()
+    };
+    let body = html! {
+        section.panel.glass.narrow.terms {
+            h1 { (title) }
+            @match (&store.consent, query.falta.as_deref()) {
+                (Some(consent), _) => p { "Ligada por você em " (date(consent.given_at)) "." },
+                (None, Some("conta")) => p.problem role="alert" { "Marque que a conta é sua para ligar a loja." },
+                (None, Some(_)) => p.problem role="alert" { "A loja não foi ligada. Leia os termos abaixo e tente de novo." },
+                (None, None) => p { "Desligada. Nada é lido nesta loja até você decidir aqui." },
+            }
+            h2 { "O que os termos dizem" }
+            ul { @for said in terms.says { li { (said) } } }
+            @if let Some(missing) = terms.not_read { p { b { "Não foi lido: " } (missing) } }
+            p.muted {
+                "Lidos em " (read_on.join("/")) ". "
+                a href=(terms.address) target="_blank" rel="noopener noreferrer" { "Abrir os termos na loja" }
+            }
+            h2 { "O que você arrisca" }
+            p { (terms.risk) }
+            h2 { "O que o aparelho faz" }
+            ul {
+                li { "Quando você busca na página, abre a busca no aplicativo, com a conta que está nele, e lê a lista." }
+                li { "Depois abre os primeiros anúncios e a tela de compartilhar, só para ler o link. Nada é enviado a ninguém." }
+                li { "Não procura sozinho, nem para um monitor, nem para um agente de IA." }
+                li { "Se a loja pedir uma verificação ou que você entre na conta, para e espera você." }
+                li { "Não compra, não põe no carrinho, não escreve, e não guarda seu nome nem seu endereço." }
+            }
+            @if store.consent.is_some() {
+                @if may { (act_form(&shell, "withdraw", &store.app, "Desligar esta loja")) }
+            } @else if may && store.proven {
+                form.fields method="post" action="/ui/devices" {
+                    input type="hidden" name="_csrf" value=(shell.csrf);
+                    input type="hidden" name="action" value="allow";
+                    input type="hidden" name="app" value=(store.app);
+                    input type="hidden" name="terms" value=(terms.read_on);
+                    label.check { input type="checkbox" name="owner" value="yes" required; span { "A conta aberta neste aplicativo é minha, li o que está acima e aceito o risco." } }
+                    button.main-button type="submit" { "Ligar " (store.name) }
+                }
+            } @else if !store.proven {
+                p.muted { "O leitor desta loja ainda está em prova, e por isso ela não pode ser ligada." }
+            } @else {
+                p.muted { "Só a pessoa dona da conta decide, pela página aberta no paapeOS." }
+            }
+            p { a href="/sources#aparelhos" { "Voltar aos aparelhos" } }
+        }
+    };
+    html_response(StatusCode::OK, layout(&frame, &shell, body))
+}
+
+fn row(shell: &Shell, device: &DeviceView, stores: &[DeviceStore], may: bool) -> Html {
     let (tone, state) = state(shell, device);
+    let is_on = |app: &SourceId| {
+        let store = stores.iter().find(|store| store.app == *app);
+        store.is_some_and(|store| store.consent.is_some())
+    };
     let ready: Vec<&str> = device
         .apps
         .iter()
-        .filter(|app| app.searchable())
+        .filter(|app| app.searchable() && is_on(&app.app))
         .map(|app| app.name.as_str())
         .collect();
     html! {
@@ -126,7 +264,7 @@ fn row(shell: &Shell, device: &DeviceView, may: bool) -> Html {
                 p { b { (device.name) } " · " (state) }
                 @if let Some(need) = device.need { p.problem { (need.words("")) } }
                 p {
-                    @if ready.is_empty() { "Ainda não procura em nenhum aplicativo" }
+                    @if ready.is_empty() { "Não procura em nenhuma loja" }
                     @else { "Procura em " (ready.join(", ")) }
                 }
                 @for app in &device.apps {
@@ -134,7 +272,7 @@ fn row(shell: &Shell, device: &DeviceView, may: bool) -> Html {
                         // Not having an application is no trouble of the device.
                         Some(Need::AppMissing) => {}
                         Some(need) => p.problem { (need.words(&app.name)) },
-                        None => @if !app.proven { p.muted { (app.name) ": em prova, ainda não procura nele" } },
+                        None => {}
                     }
                 }
                 p.muted {
@@ -172,6 +310,7 @@ pub(crate) async fn act(
     if !verify_csrf(&token, &form) || !principal.has(Scope::AccountsManage) {
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
+    let app = form.get("app").and_then(|app| SourceId::parse(app).ok());
     match form.get("action") {
         Some("code") => {
             let _ = engine.new_pairing_code(&principal);
@@ -179,6 +318,31 @@ pub(crate) async fn act(
         Some("remove") => {
             if let Some(id) = form.get("id").and_then(|id| DeviceId::parse(id).ok()) {
                 let _ = engine.remove_device(&principal, &id).await;
+            }
+        }
+        Some("withdraw") => {
+            if let Some(app) = &app {
+                let _ = engine.withdraw_store(&principal, app).await;
+            }
+        }
+        Some("allow" | "resume") if caller.asker() == Asker::Program => {
+            return forbidden_page(&engine, &caller, &principal, &token).await;
+        }
+        Some("resume") => {
+            if let Some(app) = &app {
+                let _ = engine.resume_store(&principal, app).await;
+            }
+        }
+        Some("allow") => {
+            if let Some(app) = &app {
+                let page = format!("/devices/stores/{app}");
+                if form.get("owner") != Some("yes") {
+                    return redirect(&format!("{page}?falta=conta"));
+                }
+                let terms = form.get("terms").unwrap_or_default();
+                if engine.allow_store(&principal, app, terms).await.is_err() {
+                    return redirect(&format!("{page}?falta=termos"));
+                }
             }
         }
         _ => {}
@@ -224,7 +388,7 @@ pub(crate) async fn read_link(
     let Some((principal, token)) = session(&engine, &caller).await else {
         return to_login(&caller);
     };
-    if !verify_csrf(&token, &FormData::parse(&body)) {
+    if !verify_csrf(&token, &FormData::parse(&body)) || caller.asker() == Asker::Program {
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let Ok(id) = ListingId::parse(&id) else {

@@ -19,6 +19,7 @@ use time::OffsetDateTime;
 use tokio::sync::watch;
 
 use crate::cursor::{decode_cursor, encode_cursor};
+use crate::devices::{Asker, Standing};
 use crate::error::EngineError;
 use crate::{Engine, SearchEvent, CURSOR_TTL_SECONDS};
 
@@ -95,13 +96,14 @@ impl Engine {
         &self,
         person: &shopper_domain::PersonId,
         request: SearchRequest,
+        asker: Asker,
     ) -> Result<Vec<SourceId>, EngineError> {
         let request = request.validated().map_err(EngineError::from)?;
         if request.sources.is_empty() {
             let mut ids = Vec::new();
             for descriptor in self.registry.descriptors() {
                 if descriptor.supports(OperationName::Search)
-                    && self.effective_search_enabled(&descriptor, person).await?
+                    && self.enabled_for(&descriptor, person, asker).await?
                 {
                     ids.push(descriptor.id);
                 }
@@ -126,22 +128,45 @@ impl Engine {
         }
     }
 
+    /// Whether this store takes part in a search of this asker.
+    async fn enabled_for(
+        &self,
+        descriptor: &shopper_domain::source::SourceDescriptor,
+        person: &shopper_domain::PersonId,
+        asker: Asker,
+    ) -> Result<bool, EngineError> {
+        match asker {
+            Asker::Person => self.effective_search_enabled(descriptor, person).await,
+            Asker::Program => self.effective_enabled(descriptor).await,
+        }
+    }
+
     /// Creates a search run and spawns its execution. Returns immediately with
     /// the run in `queued`; progress is read through `search_status`,
-    /// `search_page` and `subscribe`.
+    /// `search_page` and `subscribe`. The devices of the person take no part
+    /// in it: that is for `search_as` a person.
     pub async fn start_search(
         self: &Arc<Self>,
         principal: &Principal,
         request: SearchRequest,
     ) -> Result<SearchRun, EngineError> {
+        self.search_as(principal, request, Asker::Program).await
+    }
+
+    pub async fn search_as(
+        self: &Arc<Self>,
+        principal: &Principal,
+        request: SearchRequest,
+        asker: Asker,
+    ) -> Result<SearchRun, EngineError> {
         let request = request.validated().map_err(EngineError::from)?;
         let source_ids = self
-            .prepare_search(&principal.person_id, request.clone())
+            .prepare_search(&principal.person_id, request.clone(), asker)
             .await?;
-        let has_device = source_ids.iter().any(|id| {
-            self.device_standing(&principal.person_id, id)
-                .is_some_and(|standing| standing == crate::devices::Standing::Ready)
-        });
+        let has_device = asker == Asker::Person
+            && source_ids
+                .iter()
+                .any(|id| self.device_standing(&principal.person_id, id) == Some(Standing::Ready));
         let now = self.now();
         let run = SearchRun {
             id: SearchId::parse(new_id(SearchId::PREFIX)).map_err(EngineError::from)?,
@@ -181,7 +206,8 @@ impl Engine {
         let engine = Arc::clone(self);
         let search_id = run.id.clone();
         tokio::spawn(async move {
-            if let Err(error) = run_search_task(Arc::clone(&engine), search_id.clone()).await {
+            if let Err(error) = run_search_task(Arc::clone(&engine), search_id.clone(), asker).await
+            {
                 tracing::error!(search = %search_id, error = %error, "search task ended with an internal error");
             }
             engine.running.lock().await.remove(&search_id);
@@ -516,7 +542,11 @@ fn validate_title(title: &str) -> Result<String, EngineError> {
     Ok(clean)
 }
 
-async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(), EngineError> {
+async fn run_search_task(
+    engine: Arc<Engine>,
+    search_id: SearchId,
+    asker: Asker,
+) -> Result<(), EngineError> {
     let Some(run) = engine
         .repo
         .get_search_run(&search_id)
@@ -549,7 +579,7 @@ async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(),
             let engine = Arc::clone(&engine);
             let run = run.clone();
             let cancel_rx = cancel_rx.clone();
-            async move { run_one_source(engine, run, source_id, cancel_rx).await }
+            async move { run_one_source(engine, run, source_id, asker, cancel_rx).await }
         })
         .buffer_unordered(concurrency)
         .collect()
@@ -671,6 +701,7 @@ async fn run_one_source(
     engine: Arc<Engine>,
     run: SearchRun,
     source_id: SourceId,
+    asker: Asker,
     mut cancel_rx: Option<watch::Receiver<bool>>,
 ) -> SourceContribution {
     let started = engine.now();
@@ -721,13 +752,18 @@ async fn run_one_source(
     };
 
     let enabled = engine
-        .effective_search_enabled(&descriptor, &run.person_id)
+        .enabled_for(&descriptor, &run.person_id, asker)
         .await
         .unwrap_or(false);
+    let standing = engine.device_standing(&run.person_id, &source_id);
     if !descriptor.policy.access_basis.permits_collection() || !enabled {
         let error = shopper_domain::SourceError::new(
             ErrorCode::PolicyBlocked,
-            "source is disabled or its access basis does not authorize collection",
+            if asker == Asker::Program && standing.is_some() {
+                "O aparelho só procura nesta loja quando a pessoa mesma busca na página."
+            } else {
+                "source is disabled or its access basis does not authorize collection"
+            },
         );
         running.status = SourceRunState::PolicyBlocked;
         let status = finish_error(running, &error);
@@ -735,10 +771,10 @@ async fn run_one_source(
         engine.emit_current(&run.id, SearchState::Running).await;
         return empty(status);
     }
-    if let Some(standing) = engine.device_standing(&run.person_id, &source_id) {
+    if let Some(standing) = standing.filter(|_| asker == Asker::Person) {
         // A device that cannot search now leaves the store to the way it has
         // without one, when there is any.
-        let other_way = standing != crate::devices::Standing::Ready
+        let other_way = standing != Standing::Ready
             && engine.effective_enabled(&descriptor).await.unwrap_or(false);
         if !other_way {
             return crate::devices::run_on_device(

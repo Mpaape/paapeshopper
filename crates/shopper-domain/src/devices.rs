@@ -76,6 +76,15 @@ pub enum Need {
 }
 
 impl Need {
+    /// The store waits for the person after this. A screen nobody described
+    /// may be a verification in other words.
+    pub fn stops_the_store(self) -> bool {
+        matches!(
+            self,
+            Self::SignedOut | Self::Challenge | Self::UnknownScreen
+        )
+    }
+
     /// What happened and what to do, in the words of the pages.
     pub fn words(self, app: &str) -> String {
         match self {
@@ -92,7 +101,7 @@ impl Need {
                 "O {app} pede uma verificação. Resolva no aparelho; o PaapeShopper não passa por ela."
             ),
             Self::UnknownScreen => format!(
-                "O {app} mostrou uma tela que o leitor não conhece. O leitor precisa de ajuste."
+                "O {app} mostrou uma tela que o leitor não conhece. Pode ser uma verificação: olhe o aparelho antes de continuar."
             ),
         }
     }
@@ -469,10 +478,5 @@ mod tests {
         assert!(app.searchable());
         app.need = Some(Need::AppCloses);
         assert!(!app.searchable());
-        app.need = Some(Need::SignedOut);
-        assert!(
-            app.searchable(),
-            "tried again: the person may have signed in"
-        );
     }
 }
