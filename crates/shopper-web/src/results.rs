@@ -6,13 +6,13 @@ use maud::{html, Html};
 use shopper_domain::facets::{
     Facet, FacetChoice, FacetGroup, SHIPPING_FREE, SHIPPING_STATED, UNKNOWN,
 };
-use shopper_domain::search::{SearchState, SourceRunState, SourceStatus};
-use shopper_engine::storefront::Results;
+use shopper_domain::search::{SearchPage, SearchState, SourceRunState, SourceStatus};
+use shopper_engine::storefront::{Results, Together};
 
 use crate::ask::{price_text, Ask, ORDERS};
 use crate::shell::{
-    ago, availability_name, condition_name, count, icon, layout, money, offer_card, search_box,
-    Frame, Shell,
+    ago, availability_name, condition_name, count, icon, layout, money, money_or_unknown, offer,
+    search_box, Frame, Shell,
 };
 
 /// Choices of a group shown before the rest folds.
@@ -41,7 +41,7 @@ pub fn part(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     let running = !results.status.status.is_terminal();
     let bare = bare(results);
     html! {
-        div.shop #results data-running=(running) data-url=(ask.href()) {
+        div.shop #results data-running=(running) data-url=(ask.href()) data-seen=(answers(&results.status)) {
             (progress(shell, ask, results))
             div.shop-in.alone[bare] {
                 @if !bare {
@@ -76,6 +76,9 @@ fn head(shell: &Shell, ask: &Ask, results: &Results) -> Html {
                         b { (results.total) } " de " (count(results.collected, "anúncio", "anúncios"))
                     } @else {
                         b { (results.total) } (if results.total == 1 { " anúncio" } else { " anúncios" })
+                    }
+                    @if results.products < results.total {
+                        " em " (count(results.products, "produto", "produtos"))
                     }
                     @if results.without_price > 0 {
                         " · " (count(results.without_price, "sem preço ficou", "sem preço ficaram")) " fora da faixa"
@@ -385,6 +388,22 @@ fn answered(source: &SourceStatus) -> bool {
     )
 }
 
+/// What a page already shows of a search, so it is drawn again only when
+/// another store answered.
+pub fn answers(status: &SearchPage) -> String {
+    let done = status
+        .sources
+        .iter()
+        .filter(|source| answered(source))
+        .count();
+    let over = if status.status.is_terminal() {
+        "-over"
+    } else {
+        ""
+    };
+    format!("{}-{done}{over}", status.search_id)
+}
+
 /// One thin line while the stores answer; each store on touch.
 fn progress(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     let sources = &results.status.sources;
@@ -440,7 +459,12 @@ fn body(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     html! {
         @if !results.cards.is_empty() {
             ul.offers.as-list[ask.list] {
-                @for (index, card) in results.cards.iter().enumerate() { (offer_card(card, shell, &back, index < 6)) }
+                @for (index, product) in results.cards.iter().enumerate() {
+                    li {
+                        (offer(&product.best, shell, &back, index < 6))
+                        @if !product.others.is_empty() { (others(shell, product)) }
+                    }
+                }
             }
             (pager(ask, results))
         } @else if !state.is_terminal() {
@@ -460,6 +484,29 @@ fn body(shell: &Shell, ask: &Ask, results: &Results) -> Html {
             div.nothing {
                 h2 { "Nenhum anúncio encontrado" }
                 p { "As lojas que responderam não têm anúncio para “" (ask.query) "”. Tente menos palavras ou outro nome do produto." }
+            }
+        }
+    }
+}
+
+/// The other offers of the same product, folded under the best one.
+fn others(shell: &Shell, product: &Together) -> Html {
+    let stores: std::collections::BTreeSet<_> =
+        product.others.iter().map(|card| &card.source_id).collect();
+    html! {
+        details.others id=(format!("others-{}", product.best.listing_id)) {
+            summary {
+                "Mais " (count(product.others.len(), "oferta", "ofertas")) " deste produto em " (count(stores.len(), "loja", "lojas"))
+            }
+            ul {
+                @for card in &product.others {
+                    li {
+                        a href=(format!("/listings/{}", card.listing_id)) {
+                            span { (shell.store(&card.source_id)) }
+                            b { (money_or_unknown(card.price.as_ref())) }
+                        }
+                    }
+                }
             }
         }
     }

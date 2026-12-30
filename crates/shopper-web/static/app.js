@@ -5,7 +5,7 @@
 // Nothing is drawn here: the server sends the part that changes.
 (function () {
   "use strict";
-  var POLL_MS = 700;
+  var POLL_MS = 1000;
   var part = { headers: { "X-Part": "results" }, credentials: "same-origin" };
   var latest = 0;
   var timer = 0;
@@ -50,10 +50,13 @@
     });
   }
 
-  function load(url, then) {
+  function load(url, then, seen) {
     var turn = ++latest;
     window.clearTimeout(timer);
-    return fetch(url, part).then(function (response) {
+    var ask = seen ? { headers: { "X-Part": "results", "X-Seen": seen }, credentials: "same-origin" } : part;
+    return fetch(url, ask).then(function (response) {
+      // No other store has answered since: the page stays as it is.
+      if (response.status === 204) { if (turn === latest) { watch(); } return null; }
       if (response.status === 401) { window.location.assign(url); return null; }
       if (!response.ok) { throw new Error("status " + response.status); }
       return response.text();
@@ -89,7 +92,7 @@
     timer = window.setTimeout(function () {
       var active = document.activeElement;
       if (document.hidden || (active && active.tagName === "INPUT" && root.contains(active))) { watch(); return; }
-      load(window.location.href).catch(watch);
+      load(window.location.href, null, root.dataset.seen).catch(watch);
     }, POLL_MS);
   }
 

@@ -182,6 +182,11 @@ impl Caller {
         self.headers.contains_key("x-part")
     }
 
+    /// What the script says its page already shows of a search.
+    pub fn seen(&self) -> Option<&str> {
+        self.headers.get("x-seen")?.to_str().ok()
+    }
+
     pub fn cookie(&self, name: &str) -> Option<String> {
         cookie_token(&self.headers, name)
     }

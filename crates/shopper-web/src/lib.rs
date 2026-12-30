@@ -537,6 +537,15 @@ async fn search_page(
         Ok(run) => run,
         Err(error) => return search_failed(&shell, &error),
     };
+    // The script says what its page already shows: when no other store has
+    // answered since, there is nothing to draw, and nothing is.
+    if let Some(seen) = caller.seen() {
+        if let Ok(status) = engine.search_status(&principal, &run.id).await {
+            if results::answers(&status) == seen {
+                return StatusCode::NO_CONTENT.into_response();
+            }
+        }
+    }
     // A store that answers at once is on the first page already.
     let _ = engine.wait_for_search(&run.id, FIRST_PAGE_WAIT).await;
     let found = match engine
