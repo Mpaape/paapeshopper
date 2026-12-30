@@ -470,6 +470,8 @@ pub mod exclusion {
     pub const CATEGORY_MISMATCH: &str = "excluded_category_mismatch";
     pub const UNCONFIRMED_SELLER: &str = "excluded_unconfirmed_seller";
     pub const SELLER_MISMATCH: &str = "excluded_seller_mismatch";
+    /// None of the words of the search is in the listing.
+    pub const OTHER_WORDS: &str = "excluded_other_words";
     pub const INVALID_LISTING: &str = "excluded_invalid_listing";
 }
 

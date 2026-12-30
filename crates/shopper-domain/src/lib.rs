@@ -10,6 +10,7 @@ pub mod facets;
 pub mod filters;
 pub mod ids;
 pub mod listing;
+pub mod matching;
 pub mod money;
 pub mod normalize;
 pub mod official;

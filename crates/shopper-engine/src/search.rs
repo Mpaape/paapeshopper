@@ -8,6 +8,7 @@ use futures_util::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
 use shopper_domain::auth::Principal;
 use shopper_domain::filters::{evaluate_local_filters, FilterVerdict};
+use shopper_domain::matching::{Wanted, WordMatch};
 use shopper_domain::ports::{SavedSearch, SearchHistoryEntry, SourceOutcome};
 use shopper_domain::search::{
     exclusion, ListingCard, SearchFilters, SearchPage, SearchRequest, SearchRun, SearchState,
@@ -34,6 +35,9 @@ fn new_id(prefix: &str) -> String {
 struct SourceContribution {
     status: SourceStatus,
     eligible: Vec<ListingCard>,
+    /// Listings with none of the words of the search. Stores answer with
+    /// something else when they do not have it.
+    beside: Vec<ListingCard>,
     excluded: BTreeMap<String, u32>,
 }
 
@@ -560,7 +564,7 @@ async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(),
     // Every store is waited for at once; how many are asked at once is for
     // `Engine::asking` to say, so two searches do not ask twice as many.
     let stores = source_ids.len().max(1);
-    let contributions: Vec<SourceContribution> = stream::iter(source_ids)
+    let mut contributions: Vec<SourceContribution> = stream::iter(source_ids)
         .map(|source_id| {
             let engine = Arc::clone(&engine);
             let run = run.clone();
@@ -585,6 +589,21 @@ async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(),
         return Ok(());
     }
 
+    // When no store has any of the words, they may be written in another way:
+    // what the stores understood is then better than nothing.
+    if contributions.iter().all(|c| c.eligible.is_empty()) {
+        for contribution in &mut contributions {
+            contribution.eligible = std::mem::take(&mut contribution.beside);
+            if !contribution.eligible.is_empty() {
+                contribution.status.count = contribution.eligible.len() as u32;
+                let _ = engine
+                    .repo
+                    .update_source_status(&search_id, &contribution.status)
+                    .await;
+            }
+        }
+    }
+
     let mut excluded: BTreeMap<String, u32> = BTreeMap::new();
     let mut all_cards: Vec<ListingCard> = Vec::new();
     let mut seen_ids: BTreeSet<String> = BTreeSet::new();
@@ -597,6 +616,11 @@ async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(),
         }
         for (reason, count) in &contribution.excluded {
             *excluded.entry(reason.clone()).or_insert(0) += count;
+        }
+        if !contribution.beside.is_empty() {
+            *excluded
+                .entry(exclusion::OTHER_WORDS.to_owned())
+                .or_insert(0) += contribution.beside.len() as u32;
         }
         for card in &contribution.eligible {
             if seen_ids.insert(card.listing_id.as_str().to_owned()) {
@@ -692,6 +716,7 @@ async fn run_one_source(
     let empty = |status: SourceStatus| SourceContribution {
         status,
         eligible: Vec::new(),
+        beside: Vec::new(),
         excluded: BTreeMap::new(),
     };
     let on_device = engine
@@ -1045,7 +1070,9 @@ async fn run_one_source(
     if rejected_total > 0 {
         excluded.insert(exclusion::INVALID_LISTING.to_owned(), rejected_total);
     }
+    let wanted = Wanted::new(&run.request.query);
     let mut eligible: Vec<ListingCard> = Vec::new();
+    let mut beside: Vec<ListingCard> = Vec::new();
     let mut seen_listing: BTreeSet<String> = BTreeSet::new();
     for (draft, extractor_version) in drafts {
         let recorded = match engine
@@ -1066,6 +1093,9 @@ async fn run_one_source(
             continue;
         }
         match evaluate_local_filters(&recorded.card, &residual) {
+            FilterVerdict::Eligible if wanted.judge(&recorded.card) == WordMatch::None => {
+                beside.push(recorded.card);
+            }
             FilterVerdict::Eligible => eligible.push(recorded.card),
             FilterVerdict::Excluded(reason) => {
                 *excluded.entry(reason.to_owned()).or_insert(0) += 1;
@@ -1102,6 +1132,7 @@ async fn run_one_source(
     SourceContribution {
         status: running,
         eligible,
+        beside,
         excluded,
     }
 }

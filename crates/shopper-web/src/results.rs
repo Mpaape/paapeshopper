@@ -6,7 +6,10 @@ use maud::{html, Html};
 use shopper_domain::facets::{
     Facet, FacetChoice, FacetGroup, SHIPPING_FREE, SHIPPING_STATED, UNKNOWN,
 };
-use shopper_domain::search::{SearchPage, SearchState, SourceRunState, SourceStatus};
+use shopper_domain::matching::WordMatch;
+use shopper_domain::search::{
+    exclusion, SearchPage, SearchState, SortOrder, SourceRunState, SourceStatus,
+};
 use shopper_engine::storefront::{AbsentWhy, Results, Together};
 
 use crate::ask::{price_text, Ask, ORDERS};
@@ -69,6 +72,7 @@ pub fn part(shell: &Shell, ask: &Ask, results: &Results) -> Html {
 
 fn head(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     let narrowed = results.total != results.collected;
+    let by_price = matches!(ask.order, SortOrder::PriceAsc | SortOrder::PriceDesc);
     html! {
         div.found-head {
             div {
@@ -84,6 +88,22 @@ fn head(shell: &Shell, ask: &Ask, results: &Results) -> Html {
                     }
                     @if results.without_price > 0 {
                         " · " (count(results.without_price, "sem preço ficou", "sem preço ficaram")) " fora da faixa"
+                    }
+                    @if by_price && results.pix_only > 0 && results.pix_only < results.total {
+                        " · " (count(results.pix_only, "com preço no Pix vem", "com preço no Pix vêm")) " depois dos outros"
+                    }
+                    @if results.part_of_words > 0 {
+                        " · " a.text-link href=(ask.with_part_of_words(!ask.refinement.part_of_words).href()) data-swap data-key="words" {
+                            @if ask.refinement.part_of_words { "ocultar " (results.part_of_words) " com parte das palavras" }
+                            @else { "ver mais " (results.part_of_words) " com parte das palavras" }
+                        }
+                    }
+                }
+                @if results.status.status.is_terminal() && results.collected > 0 {
+                    @match results.words {
+                        WordMatch::All => {}
+                        WordMatch::Some => p.muted { "Nenhum anúncio tem todas as palavras. Estes têm parte delas." }
+                        WordMatch::None => p.muted { "Nenhum anúncio tem “" (ask.query) "”. Estes são os que as lojas responderam; confira a escrita." }
                     }
                 }
             }
@@ -415,6 +435,13 @@ fn progress(shell: &Shell, ask: &Ask, results: &Results) -> Html {
         .filter(|source| store_state(source.status).0 == "bad")
         .count();
     let running = !results.status.status.is_terminal();
+    // Who failed first, then who has more to show.
+    let mut listed: Vec<&SourceStatus> = sources.iter().collect();
+    listed.sort_by_key(|source| {
+        let failed = store_state(source.status).0 == "bad";
+        (!failed, std::cmp::Reverse(source.count))
+    });
+    let other_words = results.status.excluded.get(exclusion::OTHER_WORDS);
     html! {
         div.stores {
             @if running { progress max=(sources.len().max(1)) value=(done) aria-label="Lojas que já responderam" {} }
@@ -431,16 +458,29 @@ fn progress(shell: &Shell, ask: &Ask, results: &Results) -> Html {
                 }
                 div.stores-pop.glass {
                     ul {
-                        @for source in sources {
+                        @for source in listed {
                             @let (tone, text) = store_state(source.status);
                             li {
                                 i.dot data-tone=(tone) {}
                                 b { (shell.store(&source.source_id)) }
                                 span {
-                                    @if source.status == SourceRunState::Ok { (count(source.count as usize, "anúncio", "anúncios")) }
+                                    @if source.status == SourceRunState::Ok && source.count == 0 { "Nada encontrado" }
+                                    @else if source.status == SourceRunState::Ok { (count(source.count as usize, "anúncio", "anúncios")) }
                                     @else { (text) }
                                 }
                             }
+                        }
+                    }
+                    @if let Some(left_out) = other_words {
+                        p.muted { (count(*left_out as usize, "anúncio sem nenhuma das palavras ficou", "anúncios sem nenhuma das palavras ficaram")) " de fora." }
+                    }
+                    @if !running && !results.absent.is_empty() {
+                        p.muted {
+                            "Não consultadas: "
+                            @for (at, store) in results.absent.iter().enumerate() {
+                                @if at > 0 { ", " } (because(&store.name, why_absent(store.why)))
+                            }
+                            ". " a.text-link href="/sources" { "Escolher lojas" }
                         }
                     }
                     form method="post" action="/ui/search/renew" {
@@ -455,9 +495,12 @@ fn progress(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     }
 }
 
+/// Stores named on the page before the rest is only counted; all of them are
+/// in the list that opens above.
+const NAMED: usize = 4;
+
 /// The first of a list of stores, and how many more there are.
 fn listed(stores: &[String]) -> String {
-    const NAMED: usize = 6;
     if stores.len() <= NAMED + 1 {
         stores.join(", ")
     } else {
@@ -469,11 +512,17 @@ fn listed(stores: &[String]) -> String {
     }
 }
 
+fn because(name: &str, reason: &str) -> String {
+    let mut letters = reason.chars();
+    let first = letters.next().map(|c| c.to_lowercase().to_string());
+    format!("{name} ({}{})", first.unwrap_or_default(), letters.as_str())
+}
+
 fn why_absent(why: AbsentWhy) -> &'static str {
     match why {
         AbsentWhy::Connect(connection) => connection.missing().unwrap_or("ligada depois da busca"),
         AbsentWhy::NotAuthorized => "leitura não autorizada pela loja",
-        AbsentWhy::SwitchedOff => "desabilitada",
+        AbsentWhy::SwitchedOff => "desligada",
         AbsentWhy::NotAskedYet => "ligada depois da busca",
     }
 }
@@ -483,11 +532,6 @@ fn who_answered(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     if !results.status.status.is_terminal() {
         return html! {};
     }
-    let because = |name: &str, reason: &str| {
-        let mut letters = reason.chars();
-        let first = letters.next().map(|c| c.to_lowercase().to_string());
-        format!("{name} ({}{})", first.unwrap_or_default(), letters.as_str())
-    };
     let (good, bad): (Vec<&SourceStatus>, Vec<&SourceStatus>) = results
         .status
         .sources
@@ -498,11 +542,21 @@ fn who_answered(shell: &Shell, ask: &Ask, results: &Results) -> Html {
         .iter()
         .map(|s| because(&shell.store(&s.source_id), store_state(s.status).1))
         .collect();
-    let absent: Vec<String> = results
+    // The ones a person turned off are a number, not news.
+    let (off, missing): (Vec<_>, Vec<_>) = results
         .absent
+        .iter()
+        .partition(|store| store.why == AbsentWhy::SwitchedOff);
+    let mut absent: Vec<String> = missing
         .iter()
         .map(|store| because(&store.name, why_absent(store.why)))
         .collect();
+    if absent.len() > NAMED {
+        absent = vec![listed(&absent)];
+    }
+    if !off.is_empty() {
+        absent.push(count(off.len(), "desligada", "desligadas"));
+    }
     // A store that can be connected and brought nothing has its way in here.
     let without = results.connectable.iter().filter_map(|id| {
         let ended = |s: &&SourceStatus| {
@@ -520,9 +574,9 @@ fn who_answered(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     html! {
         div.who {
             p {
-                @if !good.is_empty() { "Responderam: " (listed(&good)) ". " }
+                @if !good.is_empty() && good.len() <= NAMED { "Responderam: " (listed(&good)) ". " }
                 @if !failed.is_empty() { "Não responderam: " (listed(&failed)) ". " }
-                @if !absent.is_empty() { "Não consultadas: " (listed(&absent)) "." }
+                @if !absent.is_empty() { "Não consultadas: " (absent.join(", ")) "." }
             }
             @for (id, connects) in without {
                 @let name = shell.store(id);
@@ -549,6 +603,13 @@ fn body(shell: &Shell, ask: &Ask, results: &Results) -> Html {
                 }
             }
             (pager(ask, results))
+            @if results.page == results.pages && results.part_of_words > 0 && !ask.refinement.part_of_words && state.is_terminal() {
+                p.more-words {
+                    a.quiet-button href=(ask.with_part_of_words(true).href()) data-swap {
+                        "Ver mais " (count(results.part_of_words, "anúncio", "anúncios")) " com parte das palavras"
+                    }
+                }
+            }
         } @else if !state.is_terminal() {
             ul.offers.waiting aria-hidden="true" { @for _ in 0..8 { li { article.offer { div.plate {} div.offer-body { i {} i {} i {} } } } } }
         } @else if results.collected > 0 {

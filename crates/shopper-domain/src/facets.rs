@@ -68,6 +68,9 @@ pub struct Refinement {
     pub chosen: BTreeMap<Facet, BTreeSet<String>>,
     pub min_price: Option<Money>,
     pub max_price: Option<Money>,
+    /// Show also the listings with only part of the words. It adds instead of
+    /// narrowing, so it is not counted as a choice.
+    pub part_of_words: bool,
 }
 
 impl Refinement {

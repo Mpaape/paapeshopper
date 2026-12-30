@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use futures_util::stream::{self, StreamExt};
 use shopper_domain::auth::Principal;
 use shopper_domain::filters::{evaluate_local_filters, FilterVerdict};
+use shopper_domain::matching::{Wanted, WordMatch};
 use shopper_domain::ports::{AlertView, OutboxRow, SourceOutcome};
 use shopper_domain::search::{SearchRequest, SortOrder};
 use shopper_domain::source::{OperationName, ReadContext, SourceQuery};
@@ -438,6 +439,7 @@ impl Engine {
         let ctx = self.read_context(watch, now);
         let started = std::time::Instant::now();
         let version = format!("{}@{}", descriptor.id, descriptor.version);
+        let wanted = Wanted::new(&request.query);
         let mut found = Vec::new();
         let mut query = SourceQuery {
             text: request.query.clone(),
@@ -467,8 +469,10 @@ impl Engine {
                     .record_listing(source_id, "public", &draft, now, &version)
                     .await
                 {
-                    if evaluate_local_filters(&recorded.card, &request.filters)
-                        == FilterVerdict::Eligible
+                    // What has only part of the words is not news to anybody.
+                    if wanted.judge(&recorded.card) == WordMatch::All
+                        && evaluate_local_filters(&recorded.card, &request.filters)
+                            == FilterVerdict::Eligible
                     {
                         found.push(recorded.listing_id);
                     }

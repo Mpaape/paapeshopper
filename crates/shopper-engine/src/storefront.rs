@@ -10,6 +10,7 @@ use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::facets::{
     facet_groups, price_bands, FacetGroup, PriceBand, Refinement, StoreTags,
 };
+use shopper_domain::matching::{Wanted, WordMatch};
 use shopper_domain::normalize::matching_key;
 use shopper_domain::ordering::sort_cards;
 use shopper_domain::ports::PriceDrop;
@@ -18,7 +19,8 @@ use shopper_domain::search::{
 };
 use shopper_domain::source::OperationName;
 use shopper_domain::{
-    Availability, Condition, Currency, ErrorCode, PersonId, SearchId, SourceId, ValidatedUrl,
+    Availability, Condition, Currency, ErrorCode, PersonId, PriceKind, SearchId, SourceId,
+    ValidatedUrl,
 };
 use time::OffsetDateTime;
 
@@ -81,6 +83,46 @@ fn together(cards: Vec<ListingCard>, currency: &Currency) -> Vec<Together> {
         .collect()
 }
 
+/// The listings a search shows without being asked for more, and how many
+/// with only part of the words stay behind.
+struct Answering {
+    cards: Vec<ListingCard>,
+    behind: usize,
+    words: WordMatch,
+}
+
+fn answering(query: &str, cards: Vec<ListingCard>, part_of_words: bool) -> Answering {
+    let wanted = Wanted::new(query);
+    let judged: Vec<(WordMatch, ListingCard)> = cards
+        .into_iter()
+        .map(|card| (wanted.judge(&card), card))
+        .collect();
+    let words = judged
+        .iter()
+        .map(|(words, _)| *words)
+        .max()
+        .unwrap_or(WordMatch::All);
+    let all = judged.len();
+    let with_every_word = judged
+        .iter()
+        .filter(|(words, _)| *words == WordMatch::All)
+        .count();
+    let only = words == WordMatch::All && !part_of_words;
+    Answering {
+        cards: judged
+            .into_iter()
+            .filter(|(words, _)| !only || *words == WordMatch::All)
+            .map(|(_, card)| card)
+            .collect(),
+        behind: if words == WordMatch::All {
+            all - with_every_word
+        } else {
+            0
+        },
+        words,
+    }
+}
+
 /// Why a store took no part in a search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AbsentWhy {
@@ -117,8 +159,16 @@ pub struct Results {
     pub total: usize,
     /// How many places they take: offers of one product share one.
     pub products: usize,
-    /// Listings the stores answered with, before any choice.
+    /// Listings that answer the words, before any choice.
     pub collected: usize,
+    /// Listings with only part of the words, when others have all of them;
+    /// shown or not, as `Refinement::part_of_words` says.
+    pub part_of_words: usize,
+    /// The most any listing has of the words.
+    pub words: WordMatch,
+    /// Listings with a price of another kind than the usual one, which a
+    /// price order puts after the others.
+    pub pix_only: usize,
     /// Listings a price range leaves out only because their price is unknown.
     pub without_price: usize,
     pub page: usize,
@@ -272,6 +322,11 @@ impl Engine {
             .search_cards(&run.id)
             .await
             .map_err(EngineError::from)?;
+        let Answering {
+            cards,
+            behind,
+            words,
+        } = answering(&run.request.query, cards, refinement.part_of_words);
         let asked: Vec<SourceId> = status
             .sources
             .iter()
@@ -303,6 +358,10 @@ impl Engine {
         let currency = self.default_reference_currency(&run.request.filters);
         sort_cards(&mut kept, &run.request.query, order, &currency);
         let total = kept.len();
+        let pix_only = kept
+            .iter()
+            .filter(|card| card.price_kind == PriceKind::Pix)
+            .count();
         let kept = together(kept, &currency);
         let products = kept.len();
         let pages = products.div_ceil(RESULTS_PER_PAGE).max(1);
@@ -322,6 +381,9 @@ impl Engine {
             total,
             products,
             collected,
+            part_of_words: behind,
+            words,
+            pix_only,
             without_price,
             page,
             pages,
@@ -353,6 +415,7 @@ impl Engine {
                 .search_cards(&run.id)
                 .await
                 .map_err(EngineError::from)?;
+            let cards = answering(&run.request.query, cards, false).cards;
             if cards.is_empty() {
                 continue;
             }
