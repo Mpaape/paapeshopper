@@ -168,6 +168,29 @@ fn a_list_below_other_words_is_not_of_this_search() {
     assert_eq!(app.is_about(&screen("lista-2"), "luminária"), None);
 }
 
+/// Seen on an emulator: the first line, cut by the edge, goes a little into
+/// the second one, and the end of the list was never recognised.
+#[test]
+fn lines_that_touch_a_little_are_not_a_contradiction() {
+    let line = |id: &str, text: &str, top: i32, bottom: i32| {
+        format!("<node class=\"V.TextView\" resource-id=\"{id}\" text=\"{text}\" content-desc=\"\" bounds=\"[32,{top}][500,{bottom}]\"/>")
+    };
+    let card = |top: i32, bottom: i32, inside: String| {
+        format!("<node class=\"V\" resource-id=\"polycard_component\" bounds=\"[0,{top}][539,{bottom}]\">{inside}</node>")
+    };
+    let screen = Screen::parse(&format!(
+        "<hierarchy><node class=\"V\" resource-id=\"search_content\" bounds=\"[0,337][1080,2211]\">{}{}</node></hierarchy>",
+        card(337, 551, line("", "Antes R$ 205,55", 337, 367) + &line("", "R$ 155,55 inventados", 361, 458)),
+        card(551, 2211, line("", "Produto inventado número sete", 994, 1153) + &line("", "Uma linha depois dele", 1159, 1230)),
+    ))
+    .unwrap();
+    let app = app();
+    let mut list = List::default();
+    list.add(&app, &screen);
+    assert_eq!(list.add(&app, &screen), Followed::Still);
+    assert_eq!(list.whole(&app, true).len(), 2);
+}
+
 #[test]
 fn every_price_read_is_shown_beside_the_place_it_was_read_from() {
     let folder = tempfile::tempdir().unwrap();

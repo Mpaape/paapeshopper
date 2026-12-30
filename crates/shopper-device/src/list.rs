@@ -343,10 +343,13 @@ impl List {
             .any(|card| {
                 card.nodes.iter().any(|held| {
                     piece.nodes.iter().any(|node| {
+                        // Lines one after the other may touch a little, more
+                        // so when the edge of the screen cuts one of them.
+                        let shared = held.rect.bottom.min(node.rect.bottom)
+                            - held.rect.top.max(node.rect.top);
                         let same_place = held.rect.left == node.rect.left
                             && held.class == node.class
-                            && held.rect.top < node.rect.bottom - SLACK
-                            && node.rect.top < held.rect.bottom - SLACK;
+                            && shared * 2 > held.rect.height().min(node.rect.height());
                         let lines = !held.text.is_empty() && !node.text.is_empty();
                         same_place && lines && held.text != node.text
                     })
