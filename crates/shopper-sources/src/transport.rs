@@ -497,7 +497,12 @@ impl Fetcher for HttpFetcher {
 
         for hop in 0..=MAX_REDIRECTS {
             ensure_target_allowed(&current).await?;
-            self.ensure_robots_allow(&current, timeout).await?;
+            // robots.txt speaks to programs that read what is open to anybody.
+            // An official interface asked with the person's own key is not
+            // that.
+            if custom_headers.is_empty() {
+                self.ensure_robots_allow(&current, timeout).await?;
+            }
             let mut builder = self.client.get(current.as_str()).header(
                 reqwest::header::ACCEPT,
                 "text/html,application/json;q=0.9,*/*;q=0.1",

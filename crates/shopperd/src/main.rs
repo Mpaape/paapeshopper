@@ -104,12 +104,13 @@ enum SourceCommand {
 #[derive(clap::Args)]
 struct SourceAskArgs {
     /// Directory with real manifests
-    #[arg(long, default_value = "sources")]
+    #[arg(long, default_value = "sources", env = "SHOPPER_SOURCES")]
     sources: PathBuf,
     /// Ask only this store (repeatable)
     #[arg(long)]
     only: Vec<String>,
-    /// What each store answered before
+    /// What each store answered before; the record of the release when the
+    /// file does not exist
     #[arg(long, default_value = "catalog/answers.json")]
     record: PathBuf,
     /// Write what is seen now over the record

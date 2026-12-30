@@ -261,7 +261,8 @@ pub async fn ask(options: &AskOptions) -> Result<usize> {
     let mut record: Record = match std::fs::read_to_string(&options.record) {
         Ok(text) => serde_json::from_str(&text)
             .with_context(|| format!("{} is not a record", options.record.display()))?,
-        Err(_) => Record::new(),
+        // An installation has the program and the manifests, not the catalogue.
+        Err(_) => serde_json::from_str(include_str!("../../../catalog/answers.json"))?,
     };
     let words = words(&options.sources)?;
     let stores: Vec<_> = registry

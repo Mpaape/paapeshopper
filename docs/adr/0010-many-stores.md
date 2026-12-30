@@ -23,7 +23,8 @@ robots.txt, the address that was being read.
    before every address, redirects included, with the `robotstxt` crate (a port
    of Google's matcher). A missing file allows; a refused one (401, 403, 429 or
    a challenge) is a refusal of the store, which is stricter than RFC 9309; one
-   that fails means "not now". The program names itself
+   that fails means "not now". An official interface asked with the person's own
+   key is not asked for one. The program names itself
    `shopper-reader/0.2 (self-hosted price search)`, which says nothing about who
    runs it.
 3. **When the letter of robots.txt allows and the rest is doubtful, the store
