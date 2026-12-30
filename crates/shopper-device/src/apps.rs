@@ -145,6 +145,9 @@ pub struct Parts {
     /// The note of a price that holds only for a payment by Pix.
     #[serde(default)]
     pub pix: Option<Pattern>,
+    /// The note of a price that needs a coupon.
+    #[serde(default)]
+    pub coupon: Option<Pattern>,
     #[serde(default)]
     pub before: Vec<Where>,
     /// Two groups: how many, and how much each.

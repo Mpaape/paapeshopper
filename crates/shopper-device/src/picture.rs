@@ -24,6 +24,21 @@ fn is_blank(cut: &DynamicImage) -> bool {
     different * 100 < middle.len()
 }
 
+/// Whether the middle of the screen shows more than a page being loaded.
+pub fn has_content(screen: &DynamicImage) -> bool {
+    let (width, height) = screen.dimensions();
+    let middle = screen.crop_imm(0, height * 3 / 10, width, height / 2);
+    let small = middle
+        .resize_exact(60, 60, FilterType::Triangle)
+        .to_luma8()
+        .into_raw();
+    let mut sorted = small.clone();
+    sorted.sort_unstable();
+    let usual = sorted[sorted.len() / 2];
+    let different = small.iter().filter(|v| v.abs_diff(usual) > 16).count();
+    different * 20 > small.len()
+}
+
 /// Cuts and shrinks a picture. `None` while it has not come yet.
 pub fn cut(screen: &DynamicImage, rect: Rect) -> Option<Vec<u8>> {
     let side = |n: i32| u32::try_from(n).ok();
@@ -57,6 +72,7 @@ mod tests {
     #[test]
     fn a_place_still_empty_is_not_a_picture() {
         let mut screen = RgbImage::from_pixel(400, 400, Rgb([245, 245, 245]));
+        assert!(!has_content(&screen.clone().into()));
         let rect = Rect {
             left: 50,
             top: 50,
@@ -71,6 +87,7 @@ mod tests {
         }
         let jpeg = cut(&screen.clone().into(), rect).unwrap();
         assert!(jpeg.starts_with(&[0xff, 0xd8, 0xff]));
+        assert!(has_content(&screen.clone().into()));
         let outside = Rect { right: 450, ..rect };
         assert!(cut(&screen.into(), outside).is_none());
     }

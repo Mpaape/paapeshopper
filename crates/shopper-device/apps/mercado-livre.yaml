@@ -24,6 +24,7 @@ parts:
   price_note:
     - { class: TextView, described: ".+", inside: "^discount complement polylabel$" }
   pix: "(?i)^no Pix\\b"
+  coupon: "(?i)\\bcupom\\b"
   before:
     - { id: "^AndesMoneyAmount$", described: "^Antes: (.+)$" }
   installments:

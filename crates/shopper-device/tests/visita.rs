@@ -164,7 +164,10 @@ async fn the_first_screen_is_told_first_and_the_list_ends_by_itself() {
     let reports = told.reports.lock().unwrap();
     assert_eq!(reports[0].offers.len(), 2);
     assert_eq!(reports[0].stage, Stage::Reading);
-    let offers: Vec<_> = reports.iter().flat_map(|r| &r.offers).collect();
+    assert!(reports[0].offers.iter().all(|o| o.picture.is_none()));
+    // Told again with their pictures; each other offer once.
+    assert_eq!(reports[1].offers.len(), 2);
+    let offers: Vec<_> = reports[1..].iter().flat_map(|r| &r.offers).collect();
     // Of the last two cards the screen shows only the picture: not told.
     assert_eq!(offers.len(), 8);
     assert!(offers.iter().all(|offer| offer.picture.is_some()));

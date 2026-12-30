@@ -8,7 +8,7 @@ use shopper_domain::devices::ReadOffer;
 use shopper_domain::{Installments, Money, PriceKind};
 
 use crate::amount::amount;
-use crate::apps::{App, Where};
+use crate::apps::{App, Pattern, Where};
 use crate::screen::{Node, Rect, Screen};
 
 /// Two edges closer than this are the same edge.
@@ -34,6 +34,16 @@ struct Card {
     nodes: Vec<Node>,
     told: bool,
     pictured: bool,
+}
+
+impl Card {
+    /// The same place of the list.
+    fn meets(&self, other: &Self) -> bool {
+        (self.rect.left - other.rect.left).abs() <= SLACK
+            && (self.rect.right - other.rect.right).abs() <= SLACK
+            && self.rect.top < other.rect.bottom - SLACK
+            && other.rect.top < self.rect.bottom - SLACK
+    }
 }
 
 /// An offer and where its price stands on the screen just read, so that it
@@ -65,11 +75,25 @@ struct Mark {
     top: i32,
 }
 
+impl Mark {
+    fn is_like(&self, other: &Self) -> bool {
+        self.content == other.content
+            && self.left == other.left
+            && self.right == other.right
+            && self.height == other.height
+    }
+}
+
 fn marks(app: &App, screen: &Screen, area: Rect) -> Vec<Mark> {
     app.cards(screen)
         .into_iter()
         .flat_map(|card| screen.inside(card))
         .filter(|node| node.rect.top > area.top && node.rect.bottom < area.bottom)
+        // An empty box says nothing: every card has the same ones.
+        .filter(|node| {
+            let told = !node.text.is_empty() || !node.described.is_empty();
+            told || app.parts.picture.iter().any(|way| way.matches(node))
+        })
         .map(|node| Mark {
             content: format!("{}|{}|{}", node.id, node.text, node.described),
             left: node.rect.left,
@@ -80,27 +104,31 @@ fn marks(app: &App, screen: &Screen, area: Rect) -> Vec<Mark> {
         .collect()
 }
 
-/// How far the list moved between two screens: the distance that explains
-/// most of what both show. Prices and labels repeat from card to card, so
-/// one that is not clearly ahead of every other explains nothing.
+/// How far the list moved between two screens. Rows of cards have one height
+/// and the same labels, so a wrong distance also matches many of them: only
+/// what each screen has once is heard, a long line such as a title more than
+/// a short one, and one short line alone is not believed.
 fn moved(before: &[Mark], now: &[Mark]) -> Option<i32> {
+    fn only<'m>(marks: &'m [Mark], mark: &Mark) -> Option<&'m Mark> {
+        let mut like = marks.iter().filter(|other| other.is_like(mark));
+        like.next().filter(|_| like.next().is_none())
+    }
     let mut votes: HashMap<i32, usize> = HashMap::new();
     for new in now {
-        for old in before {
-            let same = old.content == new.content
-                && old.left == new.left
-                && old.right == new.right
-                && old.height == new.height;
-            if same {
-                *votes.entry(old.top - new.top).or_default() += 1;
-            }
+        if let (Some(old), Some(_)) = (only(before, new), only(now, new)) {
+            let weight = if new.content.chars().count() > 24 {
+                3
+            } else {
+                1
+            };
+            *votes.entry(old.top - new.top).or_default() += weight;
         }
     }
-    let (best, count) = votes.iter().max_by_key(|(_, count)| **count)?;
+    let (best, weight) = votes.iter().max_by_key(|(_, weight)| **weight)?;
     let ahead = votes
         .iter()
-        .all(|(other, votes)| other == best || votes < count);
-    (ahead && *count >= 2).then_some(*best)
+        .all(|(other, votes)| other == best || votes < weight);
+    (ahead && *weight >= 2).then_some(*best)
 }
 
 fn first<'n>(ways: &[Where], nodes: &[&'n Node]) -> Option<(&'n Node, Vec<String>)> {
@@ -138,9 +166,10 @@ fn read(app: &App, key: u32, nodes: &[Node]) -> Option<(ReadOffer, Option<Rect>)
         .and_then(|(_, found)| amount(found.first()?));
     let price_rect = price_node.map(|(node, _)| node.rect);
     let note = stated(&parts.price_note, &mine);
-    let pix = note
-        .as_deref()
-        .is_some_and(|note| parts.pix.as_ref().is_some_and(|pix| pix.is_in(note)));
+    let noted = |kind: &Option<Pattern>| {
+        note.as_deref()
+            .is_some_and(|note| kind.as_ref().is_some_and(|kind| kind.is_in(note)))
+    };
     // The price before stands over the price or beside it, never under it.
     let over: Vec<&Node> = mine
         .iter()
@@ -175,10 +204,13 @@ fn read(app: &App, key: u32, nodes: &[Node]) -> Option<(ReadOffer, Option<Rect>)
     let offer = ReadOffer {
         key,
         search_url: app.search_url(&short(&title)),
-        price_kind: match (&price, pix) {
-            (None, _) => PriceKind::Unknown,
-            (_, true) => PriceKind::Pix,
-            _ => PriceKind::Fixed,
+        price_kind: match &price {
+            None => PriceKind::Unknown,
+            Some(_) if noted(&parts.coupon) => PriceKind::Coupon,
+            Some(_) if noted(&parts.pix) => PriceKind::Pix,
+            // The least one pays, in the one way the note tells.
+            Some(_) if note.is_some() => PriceKind::From,
+            Some(_) => PriceKind::Fixed,
         },
         price_note: note,
         before,
@@ -243,55 +275,85 @@ impl List {
         } else {
             Followed::First
         };
-        match followed {
-            Followed::Moved(down) => self.down += down,
-            Followed::Lost => {
-                // Never whole, never told: their place in the list is kept,
-                // because it is the name the shop knows the others by.
-                for card in &mut self.cards {
-                    card.told = true;
-                    card.pictured = true;
-                }
-                // Far from everything read so far.
-                self.down += 100_000;
+        let pieces = |down: i32, first: bool| -> Vec<Card> {
+            app.cards(screen)
+                .into_iter()
+                .map(|at| {
+                    let rect = screen.nodes[at].rect;
+                    Card {
+                        // At the start of the list nothing is above the first card.
+                        top_seen: rect.top > area.top || first,
+                        bottom_seen: rect.bottom < area.bottom,
+                        rect: rect.moved(down),
+                        nodes: screen
+                            .inside(at)
+                            .iter()
+                            .map(|node| {
+                                let mut node = node.clone();
+                                node.rect = node.rect.moved(down);
+                                node
+                            })
+                            .collect(),
+                        told: false,
+                        pictured: false,
+                    }
+                })
+                .collect()
+        };
+        let down = match followed {
+            Followed::Moved(moved) => self.down + moved,
+            _ => self.down,
+        };
+        let mut fresh = pieces(down, followed == Followed::First);
+        let mut followed = followed;
+        if fresh.iter().any(|piece| self.contradicts(piece)) {
+            followed = Followed::Lost;
+        }
+        if followed == Followed::Lost {
+            // Never whole, never told: their place in the list is kept,
+            // because it is the name the shop knows the others by.
+            for card in &mut self.cards {
+                card.told = true;
+                card.pictured = true;
             }
-            Followed::First | Followed::Still => {}
+            // Far from everything read so far.
+            self.down += 100_000;
+            fresh = pieces(self.down, false);
+        } else {
+            self.down = down;
         }
         self.started = true;
         self.marks = now;
         let seen = visible_area(app, screen).unwrap_or(area);
         self.visible = (seen.top + self.down, seen.bottom + self.down);
-        for at in app.cards(screen) {
-            let rect = screen.nodes[at].rect;
-            let piece = Card {
-                // At the start of the list nothing is above the first card.
-                top_seen: rect.top > area.top || followed == Followed::First,
-                bottom_seen: rect.bottom < area.bottom,
-                rect: rect.moved(self.down),
-                nodes: screen
-                    .inside(at)
-                    .iter()
-                    .map(|node| {
-                        let mut node = node.clone();
-                        node.rect = node.rect.moved(self.down);
-                        node
-                    })
-                    .collect(),
-                told: false,
-                pictured: false,
-            };
+        for piece in fresh {
             self.join(piece);
         }
         followed
     }
 
+    /// Two different lines in one place: the distance was wrong, and to join
+    /// them would give the title of one offer the price of another.
+    fn contradicts(&self, piece: &Card) -> bool {
+        self.cards
+            .iter()
+            .filter(|card| card.meets(piece))
+            .any(|card| {
+                card.nodes.iter().any(|held| {
+                    piece.nodes.iter().any(|node| {
+                        let same_place = held.rect.left == node.rect.left
+                            && held.class == node.class
+                            && held.rect.top < node.rect.bottom - SLACK
+                            && node.rect.top < held.rect.bottom - SLACK;
+                        let lines = !held.text.is_empty() && !node.text.is_empty();
+                        same_place && lines && held.text != node.text
+                    })
+                })
+            })
+    }
+
     fn join(&mut self, piece: Card) {
-        let same = self.cards.iter_mut().find(|card| {
-            (card.rect.left - piece.rect.left).abs() <= SLACK
-                && (card.rect.right - piece.rect.right).abs() <= SLACK
-                && card.rect.top < piece.rect.bottom - SLACK
-                && piece.rect.top < card.rect.bottom - SLACK
-        });
+        let same = self.cards.iter_mut().find(|card| card.meets(&piece));
         let Some(card) = same else {
             self.cards.push(piece);
             return;

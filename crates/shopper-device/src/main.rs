@@ -41,7 +41,7 @@ struct Cli {
 enum Command {
     /// Pareia um Android com a loja, com o código de Lojas, Aparelhos
     Parear {
-        /// Endereço da loja, como https://shopper.example.org
+        /// Endereço da loja, começando com https
         #[arg(long)]
         loja: String,
         #[arg(long)]

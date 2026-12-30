@@ -13,7 +13,7 @@ use shopper_domain::Money;
 use crate::adb::Android;
 use crate::apps::{App, LinkWay};
 use crate::list::{short, touchable, visible_area, Followed, List, Told};
-use crate::picture::{cut, in_text};
+use crate::picture::{cut, has_content, in_text};
 use crate::screen::{Screen, Trouble};
 
 const SCREENS: usize = 7;
@@ -112,11 +112,23 @@ impl Visit<'_> {
         self.android
             .open(&app.search_url(words), &app.package)
             .await?;
-        self.android.pause(Duration::from_millis(2500)).await;
+        self.android.pause(Duration::from_millis(1000)).await;
         let process = self.android.process(&app.package).await?;
+        // To read a tree takes seconds, to look takes less: the tree of a page
+        // still empty, or of the list before it, is not worth reading.
+        let mut emptied = false;
+        for look in 0..12 {
+            let content = has_content(&self.android.shot().await?);
+            if content && (emptied || look >= 3) {
+                break;
+            }
+            emptied |= !content;
+            self.android.pause(Duration::from_millis(200)).await;
+        }
         let mut foreign = false;
-        for _ in 0..WAITS {
+        for turn in 0..WAITS {
             let Some(screen) = self.android.screen().await? else {
+                tracing::debug!(turn, "the screen could not be read");
                 self.android.pause(Duration::from_millis(1500)).await;
                 continue;
             };
@@ -137,6 +149,7 @@ impl Visit<'_> {
                 }
             }
             foreign = !screen.is_of(&app.package);
+            tracing::debug!(turn, foreign, "no results yet");
             self.android.pause(Duration::from_millis(800)).await;
         }
         let now = self.android.process(&app.package).await?;
@@ -168,16 +181,18 @@ impl Visit<'_> {
         for number in 0..SCREENS {
             let followed = list.add(app, &screen);
             let ended = followed == Followed::Still;
-            let shot = self.android.shot().await?;
-            self.cut_pictures(&mut list, &shot, &mut pictures);
+            tracing::debug!(number, ?followed, at = ?started.elapsed(), "screen read");
+            // What the first screen has is told before its pictures are cut.
+            let first = number == 0;
+            let mut shot = None;
+            if !first {
+                let taken = self.android.shot().await?;
+                self.cut_pictures(&mut list, &taken, &mut pictures);
+                shot = Some(taken);
+            }
             let mut told = list.whole(app, ended);
-            self.keep_proof(number, &shot, &told)?;
-            let mut late = Vec::new();
             for one in &mut told {
                 one.offer.picture = pictures.remove(&one.offer.key);
-                if one.offer.picture.is_none() {
-                    late.push(one.offer.clone());
-                }
             }
             offers += told.len();
             if !told.is_empty() {
@@ -197,9 +212,12 @@ impl Visit<'_> {
                         }),
                 );
             }
-            // The offers are already told; only the pictures were missing.
-            if number == 0 && !late.is_empty() {
-                self.late_pictures(&mut list, late, &mut pictures).await?;
+            if first {
+                let offers = told.iter().map(|one| one.offer.clone()).collect();
+                shot = Some(self.late_pictures(&mut list, offers, &mut pictures).await?);
+            }
+            if let Some(shot) = &shot {
+                self.keep_proof(number, shot, &told)?;
             }
             if ended || offers >= OFFERS || number + 1 == SCREENS || started.elapsed() > LIST_TIME {
                 break;
@@ -244,17 +262,22 @@ impl Visit<'_> {
         }
     }
 
-    /// The first screen is told before its pictures come; they follow.
+    /// The pictures of the offers already told. The ones that have not come
+    /// to the screen yet get a second look.
     async fn late_pictures(
         &self,
         list: &mut List,
-        late: Vec<ReadOffer>,
+        offers: Vec<ReadOffer>,
         pictures: &mut HashMap<u32, String>,
-    ) -> Outcome<()> {
-        self.android.pause(Duration::from_millis(900)).await;
-        let shot = self.android.shot().await?;
+    ) -> Outcome<image::DynamicImage> {
+        let mut shot = self.android.shot().await?;
         self.cut_pictures(list, &shot, pictures);
-        let offers: Vec<ReadOffer> = late
+        if !list.pictures(self.app).is_empty() {
+            self.android.pause(Duration::from_millis(900)).await;
+            shot = self.android.shot().await?;
+            self.cut_pictures(list, &shot, pictures);
+        }
+        let offers: Vec<ReadOffer> = offers
             .into_iter()
             .filter_map(|mut offer| {
                 offer.picture = Some(pictures.remove(&offer.key)?);
@@ -268,7 +291,7 @@ impl Visit<'_> {
             })
             .await?;
         }
-        Ok(())
+        Ok(shot)
     }
 
     /// Scrolls less than one screen, so that the two have something in common.
@@ -277,7 +300,7 @@ impl Visit<'_> {
             return Ok(None);
         };
         let from = area.bottom - area.height() / 8;
-        let to = (from - area.height() * 65 / 100).max(area.top + 20);
+        let to = (from - area.height() * 60 / 100).max(area.top + 20);
         self.android
             .swipe_up((area.left + area.right) / 2, from, to)
             .await?;

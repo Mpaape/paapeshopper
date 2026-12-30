@@ -167,3 +167,173 @@ fn a_list_below_other_words_is_not_of_this_search() {
     );
     assert_eq!(app.is_about(&screen("lista-2"), "luminária"), None);
 }
+
+/// A list as the application lays it out: rows of two cards with the same
+/// labels, seen through a window as `uiautomator` writes it, clipped.
+struct Generated {
+    /// Top and height of each row.
+    rows: Vec<(i32, i32)>,
+}
+
+const TOP: i32 = 71;
+const BOTTOM: i32 = 2187;
+
+impl Generated {
+    fn new(heights: &[i32]) -> Self {
+        let mut top = 0;
+        let rows = heights
+            .iter()
+            .map(|height| {
+                let row = (top, *height);
+                top += height + 3;
+                row
+            })
+            .collect();
+        Self { rows }
+    }
+
+    fn end(&self) -> i32 {
+        let (top, height) = self.rows[self.rows.len() - 1];
+        top + height + 8
+    }
+
+    fn price(number: usize) -> i64 {
+        // Neighbours differ, and some repeat further down, as in life.
+        100 + (number as i64 * 37) % 11
+    }
+
+    fn at(&self, scrolled: i32) -> Screen {
+        let mut xml = format!(
+            "<hierarchy><node class=\"V\" package=\"com.mercadolibre\" bounds=\"[0,0][1080,2400]\">\
+             <node class=\"V\" resource-id=\"search_content\" bounds=\"[0,{TOP}][1080,{BOTTOM}]\">"
+        );
+        let node = |xml: &mut String,
+                    id: &str,
+                    text: &str,
+                    said: &str,
+                    (l, r): (i32, i32),
+                    (t, b): (i32, i32),
+                    open: bool| {
+            let (t, b) = (t - scrolled + TOP, b - scrolled + TOP);
+            let (t, b) = (t.max(TOP), b.min(BOTTOM));
+            if t < b {
+                xml.push_str(&format!(
+                    "<node class=\"android.widget.TextView\" resource-id=\"{id}\" text=\"{text}\" content-desc=\"{said}\" bounds=\"[{l},{t}][{r},{b}]\"{}>",
+                    if open { "" } else { "/" }
+                ));
+            }
+            t < b
+        };
+        for (at, (top, height)) in self.rows.iter().enumerate() {
+            for column in 0..2 {
+                let number = at * 2 + column;
+                let left = if column == 0 { 0 } else { 541 };
+                let inner = (left + 32, left + 507);
+                let line = |from: i32, tall: i32| (top + from, top + from + tall);
+                if !node(
+                    &mut xml,
+                    "polycard_component",
+                    "",
+                    "",
+                    (left, left + 539),
+                    line(0, *height),
+                    true,
+                ) {
+                    continue;
+                }
+                let price = Self::price(number);
+                node(
+                    &mut xml,
+                    "picture",
+                    "",
+                    "",
+                    (left + 11, left + 529),
+                    line(11, 518),
+                    false,
+                );
+                node(
+                    &mut xml,
+                    "",
+                    &format!("Produto inventado número {number}"),
+                    "",
+                    inner,
+                    line(550, 84),
+                    false,
+                );
+                node(
+                    &mut xml,
+                    "current amount",
+                    "",
+                    &format!("{price} Reais"),
+                    (left + 32, left + 230),
+                    line(690, 66),
+                    false,
+                );
+                node(
+                    &mut xml,
+                    "",
+                    "20%",
+                    "20% OFF com Saldo",
+                    (left + 43, left + 103),
+                    line(790, 40),
+                    false,
+                );
+                node(
+                    &mut xml,
+                    "",
+                    "Grátis",
+                    "Grátis",
+                    (left + 88, left + 170),
+                    line(height - 60, 40),
+                    false,
+                );
+                xml.push_str("</node>");
+            }
+        }
+        xml.push_str("</node></node></hierarchy>");
+        Screen::parse(&xml).unwrap()
+    }
+}
+
+#[test]
+fn no_length_of_scroll_gives_an_offer_the_price_of_another() {
+    let app = app();
+    let equal = vec![900; 12];
+    let uneven: Vec<i32> = (0..12).map(|n| 900 + (n * 83) % 340).collect();
+    for heights in [equal, uneven] {
+        let list = Generated::new(&heights);
+        let last = list.end() - (BOTTOM - TOP);
+        for step in (150..2100).step_by(50) {
+            let mut read = List::default();
+            let mut told = Vec::new();
+            let mut scrolled = 0;
+            loop {
+                let followed = read.add(&app, &list.at(scrolled));
+                let ended = followed == Followed::Still;
+                told.extend(read.whole(&app, ended).into_iter().map(|one| one.offer));
+                if ended {
+                    break;
+                }
+                scrolled = (scrolled + step).min(last);
+            }
+            let mut numbers: Vec<usize> = Vec::new();
+            for offer in &told {
+                let number: usize = offer.title.rsplit(' ').next().unwrap().parse().unwrap();
+                assert_eq!(
+                    cents(offer.price.as_ref()),
+                    Some(Generated::price(number) * 100),
+                    "step {step}, product {number}"
+                );
+                numbers.push(number);
+            }
+            let many = numbers.len();
+            numbers.sort_unstable();
+            numbers.dedup();
+            assert_eq!(numbers.len(), many, "step {step}: told twice");
+            // The program scrolls some 1270: nothing is left out up to there.
+            if step <= 1300 {
+                assert_eq!(numbers.len(), 24, "step {step}");
+            }
+        }
+    }
+}
