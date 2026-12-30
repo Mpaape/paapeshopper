@@ -7,6 +7,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use shopper_domain::accounts::{AccountState, EncryptedAccountSecret, SourceAccount};
 use shopper_domain::auth::{Scope, TokenRecord};
 use shopper_domain::ports::{
@@ -113,7 +114,7 @@ SELECT l.id AS listing_id, l.source_id AS source_id, l.native_id AS native_id,
        f.installments_minor_units AS installments_minor_units,
        o.attributes_json AS attributes_json, o.provenance_json AS provenance_json,
        o.extractor_version AS extractor_version, o.description AS description,
-       o.variant_key AS obs_variant_key, o.last_success_at AS last_success_at,
+       o.gtin AS gtin, o.variant_key AS obs_variant_key, o.last_success_at AS last_success_at,
        o.last_attempt_at AS last_attempt_at
 ";
 
@@ -195,6 +196,17 @@ impl SqliteStore {
     }
 }
 
+/// What a store said about a listing, in one short text. How each field was
+/// found is part of it only by the reader's version.
+fn content_digest(draft: &ListingDraft, extractor_version: &str) -> Result<String, DomainError> {
+    let said = ListingDraft {
+        provenance: Vec::new(),
+        ..draft.clone()
+    };
+    let text = format!("{extractor_version}|{}", to_json(&said)?);
+    Ok(format!("{:x}", Sha256::digest(text.as_bytes())))
+}
+
 fn row_to_card(row: &SqliteRow) -> Result<ListingCard, DomainError> {
     let get_opt = |name: &str| -> Result<Option<String>, DomainError> {
         row.try_get::<Option<String>, _>(name).map_err(db)
@@ -272,6 +284,7 @@ fn row_to_card(row: &SqliteRow) -> Result<ListingCard, DomainError> {
         category: get_opt("category")?,
         location,
         seller,
+        gtin: get_opt("gtin")?,
         published_at: from_rfc_opt(get_opt("published_at")?)?,
         observed_at: from_rfc(&row.try_get::<String, _>("observed_at").map_err(db)?)?,
         first_seen_at: from_rfc(&row.try_get::<String, _>("first_seen_at").map_err(db)?)?,
@@ -623,6 +636,58 @@ impl Repository for SqliteStore {
             .await
             .map_err(db)?;
 
+        // The first and the last time of a stretch in which nothing changed
+        // tell all of it: a third equal answer moves the last one forward.
+        let digest = content_digest(draft, extractor_version)?;
+        let last_two = sqlx::query(
+            "SELECT id, content_digest, stale FROM listing_observations WHERE listing_id = ?
+             ORDER BY observed_at DESC, rowid DESC LIMIT 2",
+        )
+        .bind(listing_id.as_str())
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db)?;
+        let mut same = Vec::with_capacity(2);
+        for row in &last_two {
+            let equal = row
+                .try_get::<Option<String>, _>("content_digest")
+                .map_err(db)?
+                .is_some_and(|known| known == digest);
+            let stale: bool = row.try_get("stale").map_err(db)?;
+            if equal && !stale {
+                same.push(row.try_get::<String, _>("id").map_err(db)?);
+            }
+        }
+        if same.len() == 2 {
+            let observation_id = ObservationId::parse(same.swap_remove(0))?;
+            sqlx::query(
+                "UPDATE listing_observations
+                 SET observed_at = ?1, last_success_at = ?1, last_attempt_at = ?1 WHERE id = ?2",
+            )
+            .bind(&observed)
+            .bind(observation_id.as_str())
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
+            sqlx::query("UPDATE offers SET observed_at = ? WHERE observation_id = ?")
+                .bind(&observed)
+                .bind(observation_id.as_str())
+                .execute(&mut *tx)
+                .await
+                .map_err(db)?;
+            tx.commit().await.map_err(db)?;
+            let card = self
+                .get_listing_card(&listing_id)
+                .await?
+                .ok_or_else(|| storage("listing vanished after recording"))?;
+            return Ok(RecordedListing {
+                listing_id,
+                observation_id,
+                created,
+                card,
+            });
+        }
+
         let observation_id = ObservationId::parse(new_id(ObservationId::PREFIX))?;
         let attributes_json = to_json(&draft.attributes)?;
         let provenance_json = to_json(&draft.provenance)?;
@@ -645,8 +710,8 @@ impl Repository for SqliteStore {
             "INSERT INTO listing_observations (id, listing_id, observed_at, title, url, image_url, shipping_label, gallery_json, description,
                 condition, condition_raw, availability, availability_raw, seller_name, seller_public_id,
                 city, state, country, postal_code, category, published_at, variant_key, attributes_json,
-                extractor_version, provenance_json, stale, last_success_at, last_attempt_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
+                extractor_version, provenance_json, gtin, content_digest, stale, last_success_at, last_attempt_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
         )
         .bind(observation_id.as_str())
         .bind(listing_id.as_str())
@@ -673,6 +738,8 @@ impl Repository for SqliteStore {
         .bind(&attributes_json)
         .bind(extractor_version)
         .bind(&provenance_json)
+        .bind(&draft.gtin)
+        .bind(&digest)
         .bind(&observed)
         .bind(&observed)
         .execute(&mut *tx)
@@ -998,6 +1065,50 @@ impl Repository for SqliteStore {
         .await
         .map_err(db)?;
         rows.iter().map(run_from_row).collect()
+    }
+
+    async fn watch_sources(&self, id: &WatchId) -> Result<Vec<SourceId>, DomainError> {
+        sqlx::query("SELECT source_id FROM watch_sources WHERE watch_id = ? ORDER BY source_id")
+            .bind(id.as_str())
+            .fetch_all(&self.pool)
+            .await
+            .map_err(db)?
+            .iter()
+            .map(|row| SourceId::parse(row.try_get::<String, _>("source_id").map_err(db)?))
+            .collect()
+    }
+
+    async fn forget_old_listings(
+        &self,
+        before: OffsetDateTime,
+        limit: u32,
+    ) -> Result<u64, DomainError> {
+        let before = to_rfc(before);
+        sqlx::query(
+            "DELETE FROM search_runs WHERE id IN
+                (SELECT id FROM search_runs WHERE created_at < ? ORDER BY created_at LIMIT ?)",
+        )
+        .bind(&before)
+        .bind(limit)
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        let gone = sqlx::query(
+            "DELETE FROM listings WHERE id IN (
+                SELECT l.id FROM listings l WHERE l.last_seen_at < ? AND l.scope_id = 'public'
+                AND NOT EXISTS (SELECT 1 FROM favorites f WHERE f.listing_id = l.id)
+                AND NOT EXISTS (SELECT 1 FROM collection_items c WHERE c.listing_id = l.id)
+                AND NOT EXISTS (SELECT 1 FROM watches w WHERE w.listing_id = l.id)
+                AND NOT EXISTS (SELECT 1 FROM watch_seen s WHERE s.listing_id = l.id)
+                AND NOT EXISTS (SELECT 1 FROM watch_occurrences o WHERE o.listing_id = l.id)
+                LIMIT ?)",
+        )
+        .bind(&before)
+        .bind(limit)
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(gone.rows_affected())
     }
 
     async fn price_drops(
@@ -1893,6 +2004,7 @@ impl Repository for SqliteStore {
                 .iter()
                 .map(|row| row.try_get::<String, _>("listing_id").map_err(db))
                 .collect::<Result<_, _>>()?;
+        let already_there = |id: &ListingId| commit.baseline || commit.first_answers.contains(id);
         let mut inserted = Vec::new();
         for listing_id in &commit.listing_ids {
             let is_new = !seen.contains(listing_id.as_str());
@@ -1903,12 +2015,12 @@ impl Repository for SqliteStore {
                 .bind(commit.watch_id.as_str())
                 .bind(listing_id.as_str())
                 .bind(&now)
-                .bind(i64::from(commit.baseline))
+                .bind(i64::from(already_there(listing_id)))
                 .execute(&mut *tx)
                 .await
                 .map_err(db)?;
             }
-            let emit = if commit.baseline {
+            let emit = if already_there(listing_id) {
                 commit.notify_existing
             } else {
                 is_new
@@ -1962,6 +2074,17 @@ impl Repository for SqliteStore {
                     read_at: None,
                 });
             }
+        }
+        for source_id in &commit.answered {
+            sqlx::query(
+                "INSERT OR IGNORE INTO watch_sources (watch_id, source_id, first_answer_at) VALUES (?, ?, ?)",
+            )
+            .bind(commit.watch_id.as_str())
+            .bind(source_id.as_str())
+            .bind(&now)
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
         }
         sqlx::query(
             "UPDATE watches SET next_run_at = ?, last_run_at = ?, last_success_at = ?, updated_at = ?,
