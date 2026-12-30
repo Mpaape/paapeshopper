@@ -62,5 +62,6 @@ robots.txt, the address that was being read.
 - A price in Pix and a price by card are both shown as the store states them;
   a store whose product page states another price than its search is searched
   but not watched.
-- Measured on 2026-12-30 with a debug build on a desktop: 58 stores, the first
-  13 answers after 2.4 seconds, 57 after about 8, about 48 MB of memory.
+- Measured on 2026-12-30 with a debug build on a desktop: 57 stores, the first
+  answers after 2.4 seconds, all of them after 10, at most 55 MB of memory. It
+  was not measured on a machine of two weak cores.
