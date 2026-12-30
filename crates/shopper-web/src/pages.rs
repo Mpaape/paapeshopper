@@ -16,7 +16,7 @@ use crate::ask::Ask;
 use crate::offer::interval_select;
 use crate::shell::{
     ago, bare, condition_name, count, icon, layout, moment as short_time, money, offer, offer_card,
-    Frame, Shell,
+    until, Frame, Shell,
 };
 
 fn frame<'a>(title: &'a str, active: &'a str) -> Frame<'a> {
@@ -283,7 +283,7 @@ fn watch_row(shell: &Shell, watch: &Watch, titles: &BTreeMap<ListingId, String>)
                 }
                 p { (rule_text(&watch.rule)) " · a cada " (every(watch.interval_seconds)) }
                 p.muted {
-                    @if on { "Próxima conferência " (short_time(Some(watch.next_run_at))) } @else { "Pausado" }
+                    @if on { span title=(short_time(Some(watch.next_run_at))) { "Próxima conferência " (until(shell.now, watch.next_run_at)) } } @else { "Pausado" }
                     @match watch.last_success_at {
                         Some(at) => { " · última resposta " (ago(shell.now, at)) }
                         None => { " · ainda sem resposta" }

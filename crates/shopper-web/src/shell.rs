@@ -353,6 +353,19 @@ pub fn ago(now: OffsetDateTime, at: OffsetDateTime) -> String {
     }
 }
 
+/// `em 40 min`: how long until something is due. The server does not know
+/// the clock of who reads, so a wait says more than an hour in UTC.
+pub fn until(now: OffsetDateTime, at: OffsetDateTime) -> String {
+    let minutes = (at - now).whole_minutes();
+    match minutes {
+        ..=0 => "em instantes".to_owned(),
+        1..=59 => format!("em {minutes} min"),
+        60..=1439 => format!("em {} h", minutes / 60),
+        1440..=2879 => "em 1 dia".to_owned(),
+        _ => format!("em {} dias", minutes / 1440),
+    }
+}
+
 pub fn date(at: OffsetDateTime) -> String {
     format!("{:02}/{:02}/{}", at.day(), u8::from(at.month()), at.year())
 }
@@ -495,5 +508,27 @@ pub fn icon(name: &str) -> Html {
     html! {
         svg.i viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" { path d=(path) {} }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use time::macros::datetime;
+
+    #[test]
+    fn a_wait_is_said_in_the_largest_whole_unit() {
+        let now = datetime!(2026-12-27 15:00 UTC);
+        for (at, text) in [
+            (datetime!(2026-12-27 14:00 UTC), "em instantes"),
+            (datetime!(2026-12-27 15:00:40 UTC), "em instantes"),
+            (datetime!(2026-12-27 15:40 UTC), "em 40 min"),
+            (datetime!(2026-12-27 16:00 UTC), "em 1 h"),
+            (datetime!(2026-12-28 14:59 UTC), "em 23 h"),
+            (datetime!(2026-12-28 15:00 UTC), "em 1 dia"),
+            (datetime!(2026-12-30 16:00 UTC), "em 3 dias"),
+        ] {
+            assert_eq!(until(now, at), text);
+        }
     }
 }

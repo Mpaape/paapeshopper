@@ -636,6 +636,8 @@ async fn forms_write_favorites_watches_and_alerts_with_csrf() {
     let (_, _, monitors_html) = send(&h.router, Method::GET, "/monitors", Some(&token), None).await;
     assert!(monitors_html.contains("Preço abaixo de"));
     assert!(monitors_html.contains("SNES usado com dois controles"));
+    // The wait is said, not an hour of a clock the reader does not live by.
+    assert!(monitors_html.contains("Próxima conferência em instantes"));
     let watches = h.engine.list_watches(&ana).await.unwrap();
     assert_eq!(watches.len(), 1);
     let watch_id = watches[0].id.to_string();
