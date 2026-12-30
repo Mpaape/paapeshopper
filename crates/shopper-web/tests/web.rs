@@ -859,6 +859,61 @@ async fn a_name_from_anywhere_but_the_proxy_is_ignored() {
 }
 
 #[tokio::test]
+async fn only_the_exact_headers_of_the_connection_itself_are_read() {
+    let b = behind_a_proxy().await;
+    // Another spelling of the header is not a name, and an address somebody
+    // wrote in a header is not the address of the connection.
+    for (peer, headers) in [
+        (
+            PROXY,
+            vec![("remote_user", "ana"), ("x-shopper-proxy-proof", PROOF)],
+        ),
+        (
+            PROXY,
+            vec![("x-remote-user", "ana"), ("x-shopper-proxy-proof", PROOF)],
+        ),
+        (
+            "192.0.2.11:40000",
+            vec![
+                ("remote-user", "ana"),
+                ("x-shopper-proxy-proof", PROOF),
+                ("x-forwarded-for", "192.0.2.10"),
+                ("x-real-ip", "192.0.2.10"),
+                ("forwarded", "for=192.0.2.10"),
+            ],
+        ),
+    ] {
+        let (status, answer, _) =
+            from(&b.router, peer, &headers, Method::GET, "/favorites", None).await;
+        assert_eq!(status, StatusCode::SEE_OTHER, "{headers:?}");
+        assert_eq!(location(&answer), "/login?next=%2Ffavorites");
+    }
+    // A name that is empty or longer than any name is refused, not guessed.
+    let long = "a".repeat(257);
+    for name in ["", "   ", long.as_str()] {
+        let headers = [("remote-user", name), ("x-shopper-proxy-proof", PROOF)];
+        let (status, _, _) = from(&b.router, PROXY, &headers, Method::GET, "/", None).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{name:?}");
+    }
+    // Managing the stores takes the role said once and whole.
+    for (groups, manages) in [
+        (vec!["operator"], true),
+        (vec!["viewer, operator"], true),
+        (vec!["operators"], false),
+        (vec!["member"], false),
+        (vec!["operator", "viewer"], false),
+        (vec![], false),
+    ] {
+        let mut headers = vec![("remote-user", "caio"), ("x-shopper-proxy-proof", PROOF)];
+        headers.extend(groups.iter().map(|group| ("remote-groups", *group)));
+        let (status, _, html) =
+            from(&b.router, PROXY, &headers, Method::GET, "/sources", None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(html.contains("desabilitar"), manages, "{groups:?}");
+    }
+}
+
+#[tokio::test]
 async fn a_forged_or_missing_proof_is_refused_even_with_a_good_cookie() {
     let b = behind_a_proxy().await;
     let cookie = format!("shopper_session={ADMIN}");
