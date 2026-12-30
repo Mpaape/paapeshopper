@@ -44,6 +44,8 @@ operations:
           - type: money
             locale: en-US
             currency: BRL
+      # What the store asks by card; `priceWithDiscount` is for Pix.
+      card_price: { json: "offer.price|price", transform: { type: money, locale: en-US, currency: BRL } }
       installments:
         json: "maxInstallment"
         transform:
@@ -87,6 +89,7 @@ operations:
           - type: money
             locale: en-US
             currency: BRL
+      card_price: { json: "props.pageProps.product.prices.price", transform: { type: money, locale: en-US, currency: BRL } }
       image:
         json: "props.pageProps.product.thumbnail"
         transform: absolute_url

@@ -9,7 +9,8 @@
   "installments": "12x47339",
   "picture": "https://acerstore.vtexassets.com/arquivos/ids/169264/9156dbcd-5944-4437-bdff-883dad40c462.jpg?v=639329354737900000",
   "code": "04711721186039",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "aliexpress": {
   "listings": 2,
@@ -21,7 +22,8 @@
   "installments": null,
   "picture": "https://ae-pic-a1.aliexpress-media.com/kf/Sace152b40c19442ca025528ebaf568dd0.jpg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "fixed"
  },
  "amazon-brasil": {
   "listings": 2,
@@ -33,7 +35,8 @@
   "installments": "6x4824",
   "picture": "https://m.media-amazon.com/images/I/814fPBhbIEL._AC_UL320_.jpg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "pix"
  },
  "americanas": {
   "listings": 2,
@@ -45,7 +48,8 @@
   "installments": "8x8574",
   "picture": "https://americanas.vteximg.com.br/arquivos/ids/7511032/13180493_1_xlarge.jpg?v=638751760286670000",
   "code": "07895155018542",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "angeloni-eletro": {
   "listings": 2,
@@ -57,7 +61,8 @@
   "installments": "8x37487",
   "picture": "https://eletroangeloni.vteximg.com.br/arquivos/ids/4823066/1.png?v=639281936479170000",
   "code": "07908737301380",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "arno": {
   "listings": 2,
@@ -69,7 +74,8 @@
   "installments": "10x5049",
   "picture": "https://lojaarno.vtexassets.com/arquivos/ids/178499/7895500765091_1.jpg?v=639077221642770000",
   "code": "07895500765091",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "asics": {
   "listings": 2,
@@ -81,7 +87,8 @@
   "installments": "5x5999",
   "picture": "https://asicsbr.vtexassets.com/arquivos/ids/4056412/1011C197_020_SR_RT_ALA.jpg?v=639236868220330000",
   "code": "07908744933604",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "atacadao": {
   "listings": 2,
@@ -93,7 +100,8 @@
   "installments": null,
   "picture": "https://atacadaobr.vteximg.com.br/arquivos/ids/2312998/g.jpg.jpg?v=639325919888970000",
   "code": "08711000712580",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "brastemp": {
   "listings": 2,
@@ -105,7 +113,8 @@
   "installments": "10x48390",
   "picture": "https://brastemp.vteximg.com.br/arquivos/ids/286712/01_Brastemp_Geladeira_BRE66AK_Imagem_Frontal.jpg?v=639227601233630000",
   "code": "07891129594487",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "bringit": {
   "listings": 2,
@@ -117,7 +126,8 @@
   "installments": null,
   "picture": "https://www.bringit.com.br/_ipx/f_webp&q_80&fit_inside&s_300x300/media/catalog/product/f/t/ft126-fonte-notebook-65-w-capa.jpg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "pix"
  },
  "buscape": {
   "listings": 2,
@@ -129,7 +139,8 @@
   "installments": null,
   "picture": "https://image.zst.com.br/DFB712CC54382FF7A3ED241F845D9625_375_375.jpg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "fixed"
  },
  "c-e-a": {
   "listings": 2,
@@ -141,7 +152,8 @@
   "installments": "3x5333",
   "picture": "https://cea.vtexassets.com/arquivos/ids/59386988/Foto-0.jpg?v=639208630491530000",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "cadence": {
   "listings": 2,
@@ -153,7 +165,8 @@
   "installments": "5x3398",
   "picture": "https://jcsbrasil.vteximg.com.br/arquivos/ids/169816/CAF810-02.jpg?v=638894102971130000",
   "code": "07898615985651",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "clima-rio": {
   "listings": 2,
@@ -165,7 +178,8 @@
   "installments": "10x92271",
   "picture": "https://climario.vteximg.com.br/arquivos/ids/204643/ar-condicionado-split-teto-inverter-lg-f-220v-r32-08.jpg?v=639046035457230000",
   "code": "07893299966552",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "cobasi": {
   "listings": 2,
@@ -177,7 +191,8 @@
   "installments": null,
   "picture": "https://cobasi.vtexassets.com/arquivos/ids/1110493/Racao-GranPlus-Performance-Caes-Filhotes-Mini-e-Pequeno-Frango-e-Arroz-2.5kg-frente.webp?v=639179879674070000",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "compra-certa": {
   "listings": 2,
@@ -189,7 +204,8 @@
   "installments": "8x28737",
   "picture": "https://compracerta.vteximg.com.br/arquivos/ids/1211463/image-4cd7715a81394735bc43e2ab0e79c9af.jpg?v=639340705355000000",
   "code": "07891129589056",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "consul": {
   "listings": 2,
@@ -201,7 +217,8 @@
   "installments": "10x36590",
   "picture": "https://consul.vteximg.com.br/arquivos/ids/274163/Consul_Geladeira_CRE45MB_Imagem_Frontal_1.jpg?v=639014244898670000",
   "code": "07891129588936",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "covabra": {
   "listings": 2,
@@ -213,7 +230,8 @@
   "installments": null,
   "picture": "https://covabra.vteximg.com.br/arquivos/ids/584024/7896045109616_01.jpg?v=639331275459800000",
   "code": "07896045109616",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "dafiti": {
   "listings": 2,
@@ -225,7 +243,8 @@
   "installments": null,
   "picture": "https://static.dafiti.com.br/p/fila-tenis-fila-arcade-vlc-infantil---preto---fila-0829-06495251-1-product.jpg?ims=fit-in/333x483",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "fixed"
  },
  "dpaschoal": {
   "listings": 2,
@@ -237,7 +256,8 @@
   "installments": "12x127139",
   "picture": "https://dpaschoal.vteximg.com.br/arquivos/ids/157561/Pneu-Aro-25-Goodyear-17.5R25-Rl-2--SKU-890090-Hires-01.jpg?v=637481366952200000",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "drogaria-sao-paulo": {
   "listings": 2,
@@ -249,7 +269,8 @@
   "installments": null,
   "picture": "https://drogariasp.vteximg.com.br/arquivos/ids/2305691/17978688207392.jpg?v=639335588580500000",
   "code": "07899095203136",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "drogarias-pacheco": {
   "listings": 2,
@@ -261,7 +282,8 @@
   "installments": null,
   "picture": "https://drogariaspacheco.vteximg.com.br/arquivos/ids/2605831/900702---Analgesico-Aspdip-500mg-20ml-Gotas-1.jpg?v=639275326720930000",
   "code": "07891106916684",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "dutra-maquinas": {
   "listings": 2,
@@ -273,7 +295,8 @@
   "installments": null,
   "picture": "https://www.dutramaquinas.com.br/shared/img/produto/grande/387775_adaptador_motosserra_para_furadeira_6_afl_6cp.jpg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "fixed"
  },
  "electrolux": {
   "listings": 2,
@@ -285,7 +308,8 @@
   "installments": "2x5495",
   "picture": "https://electrolux.vteximg.com.br/arquivos/ids/221370/41040831-1-1500.jpg?v=637974006624370000",
   "code": "07909569304297",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "epoca-cosmeticos": {
   "listings": 2,
@@ -297,7 +321,8 @@
   "installments": "5x5599",
   "picture": "https://epocacosmeticos.vteximg.com.br/arquivos/ids/2658017/17829220500257.jpg?v=639191190900370000",
   "code": "00878813000094",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "ferramentas-kennedy": {
   "listings": 2,
@@ -309,7 +334,8 @@
   "installments": null,
   "picture": "https://cdn.ferramentaskennedy.com.br/storage/kennedy/300/parafusadeira-furadeira-gsr7-14e-220v-com-21-bits-bosch17806633148153150.avif",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "pix"
  },
  "frigelar": {
   "listings": 2,
@@ -321,7 +347,8 @@
   "installments": null,
   "picture": "https://www.frigelar.com.br/ccstore/v1/images/?source=/file/v191078112508342828/products/Ar-Condicionado_Split_Inverter_12000_BTUs_Midea_Lite_High_Wall_So_Frio_42EBVCB12M5_38TBVCB12M5_220V_kit13124_1.jpg",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "friopecas": {
   "listings": 2,
@@ -333,7 +360,8 @@
   "installments": "8x8052",
   "picture": "https://friopecas.vteximg.com.br/arquivos/ids/230321/Placa-Eletronica-para-Split.jpg?v=638385043797500000",
   "code": "07891129271005",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "hardstore": {
   "listings": 2,
@@ -345,7 +373,8 @@
   "installments": "12x4559",
   "picture": "https://fotos.hardstore.com.br/31687/350x263/1.webp",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "pix"
  },
  "hering": {
   "listings": 2,
@@ -357,7 +386,8 @@
   "installments": "2x6499",
   "picture": "https://hering.vteximg.com.br/arquivos/ids/7321054/4HDF-Y0REN-C1.jpg?v=639316738837930000",
   "code": "07900290872567",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "ibyte": {
   "listings": 2,
@@ -369,7 +399,8 @@
   "installments": "10x12099",
   "picture": "https://lojaibyte.vteximg.com.br/arquivos/ids/454883/pc-intel-core-i3-4-geracao-ram-8gb-tcn-monitor-20-tcn-oneview-hd-led-60hz-5ms-teclado-tcn-950-mouse-tcn-01%20-1-.jpg?v=639191317578530000",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "intelbras": {
   "listings": 2,
@@ -381,7 +412,8 @@
   "installments": "4x5747",
   "picture": "https://intelbras.vteximg.com.br/arquivos/ids/177984/iM1_frontal-2.png?v=639280998892900000",
   "code": "07899298695783",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "iplace": {
   "listings": 2,
@@ -393,7 +425,8 @@
   "installments": null,
   "picture": "https://www.iplace.com.br/ccstore/v1/images/?source=/file/v2882254726062931999/products/100072470.00.638931088051031206-iphone-17-pro-512gb-azul-intenso-mg8n4be-a.jpg&height=475&width=475",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "kabum": {
   "listings": 2,
@@ -405,7 +438,8 @@
   "installments": "10x2777",
   "picture": "https://images.kabum.com.br/produtos/fotos/1067429/ssd-husky-sata-iii-240gb-hssd004240s_1795712927_m.jpg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "pix"
  },
  "kalunga": {
   "listings": 2,
@@ -417,7 +451,8 @@
   "installments": null,
   "picture": "https://img.kalunga.com.br/fotosdeprodutos/350015.jpg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "fixed"
  },
  "kwara": {
   "listings": 2,
@@ -429,7 +464,8 @@
   "installments": null,
   "picture": "https://cdn.kwara.com.br/lot-images/0bbe3790-6dba-493b-864f-5a6c65220a25.thumbnail.jpg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "bid"
  },
  "le-postiche": {
   "listings": 2,
@@ -441,7 +477,8 @@
   "installments": "2x6995",
   "picture": "https://lepostiche.vteximg.com.br/arquivos/ids/1698943/d5b734bf-a397-450c-b4c4-4bba51a66548.webp?v=639325227382030000",
   "code": "07899650173638",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "lego": {
   "listings": 2,
@@ -453,7 +490,8 @@
   "installments": "10x79999",
   "picture": "https://legobrasil.vtexassets.com/arquivos/ids/195623/75457-lego-starwars-executor-super-star-destroyer%20-12-.jpg?v=639253771108400000",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "leveros": {
   "listings": 2,
@@ -465,7 +503,8 @@
   "installments": "8x8113",
   "picture": "https://www.leveros.com.br/upload/produto/imagem/s_avl-5000007586-painel-ms-k7-1v-9k-a-12k-springer-midea-avulso-1.webp",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "pix"
  },
  "livraria-da-vila": {
   "listings": 2,
@@ -477,7 +516,8 @@
   "installments": "2x11495",
   "picture": "https://livrariadavila.vteximg.com.br/arquivos/ids/9960501/9786555323238.jpg?v=639319226955830000",
   "code": "09786555323238",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "lojas-mm": {
   "listings": 2,
@@ -489,7 +529,8 @@
   "installments": "12x27776",
   "picture": "https://lojamm.vteximg.com.br/arquivos/ids/1323487/Notebook-Asus-VivoBook-Go-15-E1504FA-BQ5312WS--Preto--Bivolt-.jpg?v=639330427622170000",
   "code": "07908737301380",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "madeiramadeira": {
   "listings": 2,
@@ -501,7 +542,8 @@
   "installments": null,
   "picture": "https://product-hub-prd.madeiramadeira.com.br/286699526/images/a3a54e3d-5652-411c-8085-b9b7935775a2af6c49dcf848d3e5modelo082.jpeg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "fixed"
  },
  "makerhero": {
   "listings": 2,
@@ -513,7 +555,8 @@
   "installments": null,
   "picture": "https://www.makerhero.com/wp-content/uploads/2026/02/Arduino-Leonardo-com-Headers-USB-1AC60-prod-foto-2.png",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "mambo": {
   "listings": 2,
@@ -525,7 +568,8 @@
   "installments": null,
   "picture": "https://mambodelivery.vteximg.com.br/arquivos/ids/226458/267208.jpg.jpg?v=638745287353230000",
   "code": "00751320460882",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "midea": {
   "listings": 2,
@@ -537,7 +581,8 @@
   "installments": "12x19158",
   "picture": "https://mideabr.vteximg.com.br/arquivos/ids/191473/10-ar-condicionado-12k-frio-split-inverter-midea-capa.jpg?v=639264837690730000",
   "code": "07898943240095",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "mizuno": {
   "listings": 2,
@@ -549,7 +594,8 @@
   "installments": "12x2083",
   "picture": "https://mizunobr.vteximg.com.br/arquivos/ids/241270/101099099_3-014-01.jpg?v=639026404303500000",
   "code": "07894756714853",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "mobly": {
   "listings": 2,
@@ -561,7 +607,8 @@
   "installments": null,
   "picture": "https://static.mobly.com.br/p/Mobly-Cadeira-de-EscritC3B3rio-Diretor-GiratC3B3ria-Mundi-NR17-Preta-8287-951077-1-product.jpg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "fixed"
  },
  "motorola": {
   "listings": 2,
@@ -573,7 +620,8 @@
   "installments": "12x12491",
   "picture": "https://brmotorolanew.vteximg.com.br/arquivos/ids/179025/PRETO.png?v=639090242629400000",
   "code": "07892597452002",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "multi": {
   "listings": 2,
@@ -585,7 +633,8 @@
   "installments": "10x5190",
   "picture": "https://lojamultilaser.vteximg.com.br/arquivos/ids/1501334/15652_00.jpg?v=638907085406470000",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "nagem": {
   "listings": 2,
@@ -597,7 +646,8 @@
   "installments": "6x6317",
   "picture": "https://static.nagem.com.br/util/artefatos/produtos/n/160x160/908941772038921/639397.jpg?s=s",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "pix"
  },
  "olympikus": {
   "listings": 2,
@@ -609,7 +659,8 @@
   "installments": "12x1249",
   "picture": "https://vulcabras.vteximg.com.br/arquivos/ids/239947/TA%C2%AAnis-Olympikus-Delta-Masculino.jpg?v=637853059022300000",
   "code": "07893659614161",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "oster": {
   "listings": 2,
@@ -621,7 +672,8 @@
   "installments": "10x3549",
   "picture": "https://jcsbrasil.vteximg.com.br/arquivos/ids/157084/BVSTDC4401RD_01.jpg?v=639039985046830000",
   "code": "00034264477513",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "patoloco": {
   "listings": 2,
@@ -633,7 +685,8 @@
   "installments": "12x3863",
   "picture": "https://patoloco.com.br/resize/imagecache/9a67d48fe98ecca049d596578aeaee93.jpeg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "pix"
  },
  "poloar": {
   "listings": 2,
@@ -645,7 +698,8 @@
   "installments": "10x46179",
   "picture": "https://poloar.vtexassets.com/arquivos/ids/177184/ar-condicionado-split-hw-inverter-fujitsu-airstage-18k.jpg?v=639041691986970000",
   "code": "04974437072632",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "positivo": {
   "listings": 2,
@@ -657,7 +711,8 @@
   "installments": "10x39988",
   "picture": "https://lojapositivo.vteximg.com.br/arquivos/ids/173126/08ddc800-e066-47b5-a97f-dced00bec168.jpg?v=639287049164570000",
   "code": "07908068828761",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "quero-quero": {
   "listings": 2,
@@ -669,7 +724,8 @@
   "installments": "5x5558",
   "picture": "https://lojaqueroquero.vteximg.com.br/arquivos/ids/5342100/image-31d6907c09ec4ae29d09edf9731ed8bd.jpg?v=638925859235430000",
   "code": "07893946553142",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "reserva": {
   "listings": 2,
@@ -681,7 +737,8 @@
   "installments": "2x14950",
   "picture": "https://lojausereserva.vtexassets.com/arquivos/ids/12960189/0067587312_01.jpg?v=639205133896930000",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "ri-happy": {
   "listings": 2,
@@ -693,7 +750,8 @@
   "installments": "3x3833",
   "picture": "https://rihappy.vteximg.com.br/arquivos/ids/8346704/LEGO---Minecraft---O-Encontro-com-o-Guarda---21274-0.jpg?v=638846683679570000",
   "code": "00673419404747",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "sams-club": {
   "listings": 2,
@@ -705,7 +763,8 @@
   "installments": null,
   "picture": "https://samsclub.vteximg.com.br/arquivos/ids/231109/789665680377_1.jpg?v=639318266445430000",
   "code": "07896656803774",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "steam": {
   "listings": 2,
@@ -717,7 +776,8 @@
   "installments": null,
   "picture": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/bd23943dcd0280aa2cdc066e2f86d2185cfd4cce/capsule_231x87.jpg?t=1790187113",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "fixed"
  },
  "telhanorte": {
   "listings": 2,
@@ -729,7 +789,8 @@
   "installments": null,
   "picture": "https://telhanorte.vteximg.com.br/arquivos/ids/1358181/2599252-Image-1.jpg?v=639154003972100000",
   "code": "06931679602209",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "tok-e-stok": {
   "listings": 2,
@@ -741,7 +802,8 @@
   "installments": null,
   "picture": "https://imagensra.tokstok.com.br/catalog-images/7b9a59a75458d47274ad8cca1e8c6d96-401554_OK_V01.png",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "track-e-field": {
   "listings": 2,
@@ -753,7 +815,8 @@
   "installments": "2x11495",
   "picture": "https://trackfield.vteximg.com.br/arquivos/ids/311518/vestido_camiseta_feminino_preto_para_praia_001_TF860243_0003.jpg?v=638605563948900000",
   "code": "07909563148286",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "trocafone": {
   "listings": 2,
@@ -765,7 +828,8 @@
   "installments": "10x25790",
   "picture": "https://trocafone.vtexassets.com/arquivos/ids/440986/smpapl0033meno-p.jpg?v=639094496053600000",
   "code": "00194253488071",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "under-armour": {
   "listings": 2,
@@ -777,7 +841,8 @@
   "installments": "12x2916",
   "picture": "https://underarmourbr.vteximg.com.br/arquivos/ids/397331/6009909-002-01.jpg?v=638882032698900000",
   "code": "00198633763758",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "vivara": {
   "listings": 2,
@@ -789,7 +854,8 @@
   "installments": "2x8750",
   "picture": "https://lojavivara.vteximg.com.br/arquivos/ids/833580/Anel-Life-Patuas-15617_1_set.jpg?v=638470134800770000",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "waz": {
   "listings": 2,
@@ -801,7 +867,8 @@
   "installments": "10x9411",
   "picture": "https://waz.vteximg.com.br/arquivos/ids/243212/133469-1-SSD-M-2-2280-PCIe-Gen3-x-4-NVMe-1-3-512GB-PATRIOT-P300P512GM28-17001100MBS-133469.jpg?v=639197110500370000",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "webcontinental": {
   "listings": 2,
@@ -813,7 +880,8 @@
   "installments": "8x162498",
   "picture": "https://lojawebcontinental.vteximg.com.br/arquivos/ids/69606225/MKP002648006145-1.jpg?v=638943348303700000",
   "code": "07899963915888",
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "zema": {
   "listings": 2,
@@ -825,7 +893,8 @@
   "installments": null,
   "picture": "https://www.zema.com/ccstore/v1/images/?source=/file/v5802035898462388295/products/P211198S35Zema17255853060750.jpg&height=475&width=475",
   "code": null,
-  "availability": "available"
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "zoom": {
   "listings": 2,
@@ -837,6 +906,7 @@
   "installments": null,
   "picture": "https://image.zst.com.br/DFB712CC54382FF7A3ED241F845D9625_375_375.jpg",
   "code": null,
-  "availability": "unknown"
+  "availability": "unknown",
+  "price_kind": "fixed"
  }
 }

@@ -407,6 +407,11 @@ pub enum FieldKind {
     Gallery,
     Price,
     PreviousPrice,
+    /// The price by card. When it is above `price`, that one is what is paid
+    /// at once, by Pix.
+    CardPrice,
+    /// Words that say the price of this listing is only for Pix.
+    Pix,
     Shipping,
     Installments,
     Condition,
@@ -432,6 +437,8 @@ impl FieldKind {
             Self::Gallery => "gallery".into(),
             Self::Price => "price".into(),
             Self::PreviousPrice => "previous_price".into(),
+            Self::CardPrice => "card_price".into(),
+            Self::Pix => "pix".into(),
             Self::Shipping => "shipping".into(),
             Self::Installments => "installments".into(),
             Self::Condition => "condition".into(),
@@ -1147,6 +1154,13 @@ fn compile_operation(
             "price_kind requires a price field",
         ));
     }
+    let per_listing = has(&FieldKind::CardPrice) || has(&FieldKind::Pix);
+    if transport != Transport::Vtex && per_listing && price_kind != PriceKind::Fixed {
+        return Err(ManifestError::new(
+            path.named("price_kind"),
+            "card_price and pix tell the kind of each price: leave price_kind out",
+        ));
+    }
 
     let max_items = usize::from(raw.max_items.unwrap_or(MAX_ITEMS_PER_PAGE as u16));
     if !(1..=MAX_ITEMS_PER_PAGE).contains(&max_items) {
@@ -1406,6 +1420,8 @@ fn parse_field_kind(name: &str) -> Result<FieldKind, String> {
         "image" => FieldKind::Image,
         "gallery" => FieldKind::Gallery,
         "previous_price" => FieldKind::PreviousPrice,
+        "card_price" => FieldKind::CardPrice,
+        "pix" => FieldKind::Pix,
         "shipping" => FieldKind::Shipping,
         "price" => FieldKind::Price,
         "installments" => FieldKind::Installments,
@@ -1430,7 +1446,7 @@ fn validate_field_pipeline(
     let terminal = transforms.last().filter(|t| t.is_terminal());
     let err = |msg: String| Err(ManifestError::new(path.clone(), msg));
     match kind {
-        FieldKind::Price | FieldKind::PreviousPrice => {
+        FieldKind::Price | FieldKind::PreviousPrice | FieldKind::CardPrice => {
             let name = kind.label();
             if !matches!(
                 terminal,

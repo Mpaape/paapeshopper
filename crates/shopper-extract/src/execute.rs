@@ -685,6 +685,8 @@ fn build_draft(
     let mut image_url: Option<ValidatedUrl> = None;
     let mut gallery: Vec<ValidatedUrl> = Vec::new();
     let mut previous_price: Option<Money> = None;
+    let mut card_price: Option<Money> = None;
+    let mut only_pix = false;
     let mut shipping: Option<Shipping> = None;
     let mut price: Option<Money> = None;
     let mut price_kind = PriceKind::Unknown;
@@ -802,6 +804,14 @@ fn build_draft(
                     }
                 }
             }
+            FieldKind::CardPrice => {
+                if let ExtractedValue::Money(money) = value {
+                    card_price = Some(money);
+                }
+            }
+            FieldKind::Pix => {
+                only_pix = matches!(value, ExtractedValue::Text(text) if !text.trim().is_empty());
+            }
             FieldKind::PreviousPrice => {
                 if let ExtractedValue::Money(money) = value {
                     previous_price = Some(money);
@@ -894,6 +904,15 @@ fn build_draft(
         };
         (!loc.is_empty()).then_some(loc)
     };
+    // A price for Pix is never told as the price of every payment.
+    if let Some(now) = &price {
+        let by_card_is_more = card_price.is_some_and(|by_card| {
+            by_card.currency() == now.currency() && by_card.minor_units() > now.minor_units()
+        });
+        if only_pix || by_card_is_more {
+            price_kind = PriceKind::Pix;
+        }
+    }
     // A price "before" that is not above the current one is not a reduction.
     let previous_price = previous_price.filter(|before| {
         price

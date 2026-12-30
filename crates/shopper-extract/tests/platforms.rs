@@ -272,3 +272,38 @@ fn a_product_page_is_read_from_what_it_says_of_itself() {
     let nothing = listing(&source, "mesa", "<h1>Mesa</h1>").unwrap_err();
     assert_eq!(nothing.code, ErrorCode::SelectorDrift);
 }
+
+#[test]
+fn a_price_only_for_pix_is_never_told_as_the_price_of_every_payment() {
+    let json = store(
+        "operations: { search: { transport: http_json, supports: { filters: [text] }, request: { path: /s }, items: { json: items }, item_url: '/{native_id}', fields: {
+         native_id: { json: id, required: true }, title: { json: name, required: true },
+         price: { json: now, transform: { type: money, locale: en-US, currency: BRL } },
+         card_price: { json: card, transform: { type: money, locale: en-US, currency: BRL } } } } }",
+    );
+    let page = search(
+        &json,
+        "ssd",
+        r#"{"items":[{"id":"1","name":"SSD 1","now":249.99,"card":277.77},{"id":"2","name":"SSD 2","now":605,"card":605},{"id":"3","name":"SSD 3","now":100}]}"#,
+    )
+    .unwrap();
+    let kinds: Vec<_> = page.listings.iter().map(|item| item.price_kind).collect();
+    use shopper_domain::PriceKind::{Fixed, Pix};
+    assert_eq!(kinds, [Pix, Fixed, Fixed]);
+
+    let html = "operations: { search: { transport: http_html, supports: { filters: [text] }, request: { path: /s }, items: { css: li }, item_url: '/{native_id}', fields: {
+         native_id: { css: a, attr: id, required: true }, title: { css: a, required: true },
+         price: { css: b, transform: { type: money, locale: pt-BR, currency: BRL } },
+         pix: { css: i, transform: { type: regex_extract, pattern: '(no Pix)' } } } } }";
+    let page = search(
+        &store(html),
+        "ssd",
+        "<li><a id=1>SSD 1</a><b>R$ 10,00</b><i>à vista no Pix</i></li><li><a id=2>SSD 2</a><b>R$ 10,00</b><i>em até 2x</i></li>",
+    )
+    .unwrap();
+    let kinds: Vec<_> = page.listings.iter().map(|item| item.price_kind).collect();
+    assert_eq!(kinds, [Pix, Fixed]);
+    // One way to tell the kind, not two that may disagree.
+    let both = manifest(&html.replace("fields: {", "price_kind: pix, fields: {"));
+    assert!(load_manifest_str(&both).is_err());
+}

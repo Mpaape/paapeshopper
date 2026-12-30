@@ -28,13 +28,17 @@ operations:
     item_url: "/dp/{native_id}"
     fields:
       native_id: { css: "div[data-asin]", attr: data-asin, required: true }
-      title: { css: "h2", required: true, transform: [decode_html, collapse_whitespace] }
+      # Clothes and shoes have the brand in a title of its own before this one.
+      title: { css: "a h2", required: true, transform: [decode_html, collapse_whitespace] }
       price:
         css: 'span.a-price:not(.a-text-price) > span.a-offscreen'
         transform: { type: money, locale: pt-BR, currency: BRL }
       previous_price:
         css: 'span.a-text-price[data-a-strike="true"] > span.a-offscreen'
         transform: { type: money, locale: pt-BR, currency: BRL }
+      pix:
+        css: '[data-cy="price-recipe"]'
+        transform: { type: regex_extract, pattern: '(à vista no Pix)' }
       installments:
         css: '[data-cy="price-recipe"]'
         transform:

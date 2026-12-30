@@ -456,6 +456,7 @@ mod tests {
                 "title": first.title,
                 "url": first.url.as_str(),
                 "price": first.price.as_ref().map(|m| m.minor_units()),
+                "price_kind": first.price_kind,
                 "previous_price": first.previous_price.as_ref().map(|m| m.minor_units()),
                 "installments": first
                     .installments

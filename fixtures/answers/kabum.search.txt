@@ -7,6 +7,7 @@
      "data": [
       {
        "code": 1067429,
+       "price": 277.77,
        "name": "SSD Husky, 240GB, SATA III, Leitura: 500MB/s, Gravação: 400MB/s, para PC e Notebook - HSSD004240S",
        "offer": {},
        "priceWithDiscount": 249.99,
@@ -17,6 +18,7 @@
       },
       {
        "code": 1068020,
+       "price": 477.77,
        "name": "SSD Husky, 480GB, SATA III, Leitura: 550 MB/s, Gravação: 450 MB/s, Para PC e Notebook - HSSD004480S",
        "offer": {},
        "priceWithDiscount": 429.99,
