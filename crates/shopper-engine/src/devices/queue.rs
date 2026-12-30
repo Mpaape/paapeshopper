@@ -587,7 +587,8 @@ impl Devices {
                 device.saved_seen = Some(now);
                 save = Some(device.record.clone());
             }
-            if report.stage != job.stage() {
+            // A report late on the way does not take the work back.
+            if report.stage > job.stage() {
                 job.view.send_modify(|view| view.stage = report.stage);
             }
         }

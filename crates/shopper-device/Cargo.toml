@@ -1,0 +1,33 @@
+[package]
+name = "shopper-device"
+description = "paapeshopper-aparelho: reads the offers of an Android device and calls the shop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "paapeshopper-aparelho"
+path = "src/main.rs"
+
+[dependencies]
+shopper-domain = { path = "../shopper-domain" }
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+serde_yaml_ng = "0.10"
+regex = "1"
+roxmltree = "0.21"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+base64 = "0.22"
+percent-encoding = "2"
+directories = "6"
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+# The certificates the system trusts: a shop at home often has its own.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json"] }

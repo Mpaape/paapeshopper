@@ -1,0 +1,375 @@
+//! Joins the screens of a list into one long page. A card cut by the edge of
+//! one screen is completed by the next, and an offer is told only once it was
+//! seen from its first line to its last.
+
+use std::collections::HashMap;
+
+use shopper_domain::devices::ReadOffer;
+use shopper_domain::{Installments, Money, PriceKind};
+
+use crate::amount::amount;
+use crate::apps::{App, Where};
+use crate::screen::{Node, Rect, Screen};
+
+/// Two edges closer than this are the same edge.
+const SLACK: i32 = 4;
+
+/// How a screen follows the one before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Followed {
+    First,
+    Moved(i32),
+    /// Nothing moved: the list ended.
+    Still,
+    /// Nothing in common: what was cut stays unread.
+    Lost,
+}
+
+/// A card in the measure of the whole list, not of one screen.
+#[derive(Debug, Clone)]
+struct Card {
+    rect: Rect,
+    top_seen: bool,
+    bottom_seen: bool,
+    nodes: Vec<Node>,
+    told: bool,
+    pictured: bool,
+}
+
+/// An offer and where its price stands on the screen just read, so that it
+/// can be compared with a picture.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Told {
+    pub offer: ReadOffer,
+    pub price: Option<Rect>,
+}
+
+#[derive(Debug, Default)]
+pub struct List {
+    /// How far down the list the top of the present screen is.
+    down: i32,
+    /// What the screen before had, by content and column.
+    marks: HashMap<(String, i32, i32), i32>,
+    cards: Vec<Card>,
+    started: bool,
+    visible: (i32, i32),
+}
+
+/// Texts that occur once on a screen, by where they stand: they tell how far
+/// the list moved.
+fn marks(app: &App, screen: &Screen, area: Rect) -> HashMap<(String, i32, i32), i32> {
+    let mut seen: HashMap<_, (i32, usize)> = HashMap::new();
+    for card in app.cards(screen) {
+        for node in screen.inside(card) {
+            let whole = node.rect.top > area.top && node.rect.bottom < area.bottom;
+            let content = format!("{}|{}", node.text, node.described);
+            if whole && content.len() > 1 {
+                let mark = (content, node.rect.left, node.rect.right);
+                seen.entry(mark)
+                    .and_modify(|(_, times)| *times += 1)
+                    .or_insert((node.rect.top, 1));
+            }
+        }
+    }
+    seen.into_iter()
+        .filter(|(_, (_, times))| *times == 1)
+        .map(|(mark, (top, _))| (mark, top))
+        .collect()
+}
+
+fn first<'n>(ways: &[Where], nodes: &[&'n Node]) -> Option<(&'n Node, Vec<String>)> {
+    ways.iter().find_map(|way| {
+        nodes
+            .iter()
+            .find_map(|node| way.parts(node).map(|parts| (*node, parts)))
+    })
+}
+
+fn key(at: usize) -> u32 {
+    u32::try_from(at).unwrap_or(u32::MAX)
+}
+
+fn stated(ways: &[Where], nodes: &[&Node]) -> Option<String> {
+    first(ways, nodes)?.1.into_iter().next()
+}
+
+fn money(ways: &[Where], nodes: &[&Node]) -> Option<Money> {
+    amount(&stated(ways, nodes)?)
+}
+
+/// What a whole card says. `None` without a title: it is not an offer.
+fn read(app: &App, key: u32, nodes: &[Node]) -> Option<(ReadOffer, Option<Rect>)> {
+    let parts = &app.parts;
+    let mut all: Vec<&Node> = nodes.iter().collect();
+    all.sort_by_key(|node| (node.rect.top, node.rect.left));
+    let end = first(&parts.until, &all).map_or(i32::MAX, |(node, _)| node.rect.top);
+    // Below that line the card tells of another way to buy, with another price.
+    let mine: Vec<&Node> = all.into_iter().filter(|node| node.rect.top < end).collect();
+    let title = stated(&parts.title, &mine)?;
+    let price_node = first(&parts.price, &mine);
+    let price = price_node
+        .as_ref()
+        .and_then(|(_, found)| amount(found.first()?));
+    let price_rect = price_node.map(|(node, _)| node.rect);
+    let beside = |node: &&Node| {
+        price_rect.is_some_and(|p| node.rect.top < p.bottom && node.rect.bottom > p.top)
+    };
+    let pix = mine
+        .iter()
+        .filter(|node| beside(node))
+        .any(|node| parts.pix.iter().any(|way| way.matches(node)));
+    // The price before stands over the price or beside it, never under it.
+    let over: Vec<&Node> = mine
+        .iter()
+        .copied()
+        .filter(|node| price_rect.is_some_and(|p| node.rect.top < p.bottom))
+        .collect();
+    let before = money(&parts.before, &over).filter(|before| {
+        price.as_ref().is_some_and(|price| {
+            before.currency() == price.currency() && before.minor_units() > price.minor_units()
+        })
+    });
+    let plan = first(&parts.installments, &mine);
+    let installments = plan.as_ref().and_then(|(_, found)| {
+        Some(Installments {
+            count: found
+                .first()?
+                .parse()
+                .ok()
+                .filter(|n| (2..=120).contains(n))?,
+            amount: amount(found.get(1)?)?,
+        })
+    });
+    let mut delivery: Vec<String> = Vec::new();
+    for node in &mine {
+        if let Some(said) = parts.delivery.iter().find_map(|way| way.value(node)) {
+            if !delivery.contains(&said) {
+                delivery.push(said);
+            }
+        }
+    }
+    let any = |ways: &[Where]| first(ways, &mine).is_some();
+    let offer = ReadOffer {
+        key,
+        search_url: app.search_url(&short(&title)),
+        price_kind: match (&price, pix) {
+            (None, _) => PriceKind::Unknown,
+            (_, true) => PriceKind::Pix,
+            _ => PriceKind::Fixed,
+        },
+        before,
+        plan: plan
+            .filter(|_| installments.is_some())
+            .map(|(node, _)| node.text.clone())
+            .filter(|text| !text.is_empty()),
+        installments,
+        other_price: money(&parts.other_price, &mine),
+        rating: stated(&parts.rating, &mine),
+        sold: stated(&parts.sold, &mine),
+        official_store: stated(&parts.official_store, &mine),
+        free_delivery: any(&parts.free_delivery),
+        delivery: (!delivery.is_empty()).then(|| delivery.join(" · ")),
+        sponsored: any(&parts.sponsored),
+        picture: None,
+        price,
+        title,
+    };
+    Some((offer, price_rect))
+}
+
+/// The first words of a title: a whole one is longer than a search takes.
+pub fn short(title: &str) -> String {
+    let mut words = String::new();
+    for word in title.split_whitespace() {
+        if words.chars().count() + word.chars().count() > 80 {
+            break;
+        }
+        if !words.is_empty() {
+            words.push(' ');
+        }
+        words.push_str(word);
+    }
+    words
+}
+
+/// The part of the screen where the list can be seen and touched.
+pub fn visible_area(app: &App, screen: &Screen) -> Option<Rect> {
+    let mut area = app.list.find(screen)?.rect;
+    for node in &screen.nodes {
+        if app.covers.iter().any(|cover| cover.matches(node)) && node.rect.top > area.top {
+            area.bottom = area.bottom.min(node.rect.top);
+        }
+    }
+    Some(area)
+}
+
+impl List {
+    /// Takes in the next screen of the same list.
+    pub fn add(&mut self, app: &App, screen: &Screen) -> Followed {
+        let Some(area) = app.list.find(screen).map(|node| node.rect) else {
+            return Followed::Lost;
+        };
+        let now = marks(app, screen, area);
+        let followed = if self.started {
+            let mut votes: HashMap<i32, usize> = HashMap::new();
+            for (mark, top) in &now {
+                if let Some(before) = self.marks.get(mark) {
+                    *votes.entry(before - top).or_default() += 1;
+                }
+            }
+            match votes
+                .into_iter()
+                .max_by_key(|(moved, votes)| (*votes, -moved.abs()))
+            {
+                Some((0, _)) => Followed::Still,
+                Some((moved, votes)) if votes > 1 || now.len() == 1 => Followed::Moved(moved),
+                _ => Followed::Lost,
+            }
+        } else {
+            Followed::First
+        };
+        match followed {
+            Followed::Moved(moved) => self.down += moved,
+            Followed::Lost => {
+                // Never whole, never told: their place in the list is kept,
+                // because it is the name the shop knows the others by.
+                for card in &mut self.cards {
+                    card.told = true;
+                    card.pictured = true;
+                }
+                // Far from everything read so far.
+                self.down += 100_000;
+            }
+            Followed::First | Followed::Still => {}
+        }
+        self.started = true;
+        self.marks = now;
+        let seen = visible_area(app, screen).unwrap_or(area);
+        self.visible = (seen.top + self.down, seen.bottom + self.down);
+        for at in app.cards(screen) {
+            let rect = screen.nodes[at].rect;
+            let piece = Card {
+                // At the start of the list nothing is above the first card.
+                top_seen: rect.top > area.top || followed == Followed::First,
+                bottom_seen: rect.bottom < area.bottom,
+                rect: rect.moved(self.down),
+                nodes: screen
+                    .inside(at)
+                    .iter()
+                    .map(|node| {
+                        let mut node = node.clone();
+                        node.rect = node.rect.moved(self.down);
+                        node
+                    })
+                    .collect(),
+                told: false,
+                pictured: false,
+            };
+            self.join(piece);
+        }
+        followed
+    }
+
+    fn join(&mut self, piece: Card) {
+        let same = self.cards.iter_mut().find(|card| {
+            (card.rect.left - piece.rect.left).abs() <= SLACK
+                && (card.rect.right - piece.rect.right).abs() <= SLACK
+                && card.rect.top < piece.rect.bottom - SLACK
+                && piece.rect.top < card.rect.bottom - SLACK
+        });
+        let Some(card) = same else {
+            self.cards.push(piece);
+            return;
+        };
+        card.rect.top = card.rect.top.min(piece.rect.top);
+        card.rect.bottom = card.rect.bottom.max(piece.rect.bottom);
+        card.top_seen |= piece.top_seen;
+        card.bottom_seen |= piece.bottom_seen;
+        for node in piece.nodes {
+            let known = card.nodes.iter_mut().find(|held| {
+                held.text == node.text
+                    && held.described == node.described
+                    && held.id == node.id
+                    && (held.rect.left - node.rect.left).abs() <= SLACK
+                    && held.rect.top <= node.rect.bottom
+                    && node.rect.top <= held.rect.bottom
+            });
+            match known {
+                // The same line, cut on one of the two screens.
+                Some(held) => {
+                    held.rect.top = held.rect.top.min(node.rect.top);
+                    held.rect.bottom = held.rect.bottom.max(node.rect.bottom);
+                }
+                None => card.nodes.push(node),
+            }
+        }
+    }
+
+    /// The offers that became whole. At the end of the list there is nothing
+    /// below the last cards, so they are whole as they are.
+    pub fn whole(&mut self, app: &App, ended: bool) -> Vec<Told> {
+        let mut told = Vec::new();
+        for at in 0..self.cards.len() {
+            let card = &self.cards[at];
+            if card.told || !card.top_seen || !(card.bottom_seen || ended) {
+                continue;
+            }
+            let read = read(app, key(at), &card.nodes);
+            self.cards[at].told = true;
+            if let Some((offer, price)) = read {
+                told.push(Told {
+                    offer,
+                    price: price.map(|rect| rect.moved(-self.down)),
+                });
+            }
+        }
+        told
+    }
+
+    /// The pictures the present screen shows whole, of cards that have none
+    /// yet. A card may be whole only when its picture has already gone by, so
+    /// this does not wait for the card.
+    pub fn pictures(&self, app: &App) -> Vec<(u32, Rect)> {
+        let (top, bottom) = self.visible;
+        let whole = |rect: Rect| rect.top > top && rect.bottom < bottom && rect.height() > 40;
+        self.cards
+            .iter()
+            .enumerate()
+            .filter(|(_, card)| !card.pictured)
+            .filter_map(|(at, card)| {
+                let node = card
+                    .nodes
+                    .iter()
+                    .find(|node| app.parts.picture.iter().any(|way| way.matches(node)))?;
+                whole(node.rect).then(|| (key(at), node.rect.moved(-self.down)))
+            })
+            .collect()
+    }
+
+    /// The picture of this card was cut.
+    pub fn pictured(&mut self, key: u32) {
+        if let Some(card) = self.cards.get_mut(key as usize) {
+            card.pictured = true;
+        }
+    }
+}
+
+/// The offers a screen shows by title and price, with the place to touch to
+/// open each. Only those whose title can be touched.
+pub fn touchable(app: &App, screen: &Screen) -> Vec<(String, Option<Money>, (i32, i32))> {
+    let Some(area) = visible_area(app, screen) else {
+        return Vec::new();
+    };
+    app.cards(screen)
+        .into_iter()
+        .filter_map(|at| {
+            let nodes = screen.inside(at);
+            let (offer, _) = read(app, 0, nodes)?;
+            let title = nodes
+                .iter()
+                .find(|node| app.parts.title.iter().any(|way| way.matches(node)))?;
+            let inside = title.rect.top > area.top && title.rect.bottom < area.bottom;
+            inside.then(|| (offer.title, offer.price, title.rect.center()))
+        })
+        .collect()
+}
