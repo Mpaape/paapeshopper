@@ -98,9 +98,9 @@ async fn a_link_is_read_on_the_offer_itself_and_nothing_else_is_touched() {
     let told = Told::default();
     let app = shipped().unwrap().remove(0);
     let list = Screen::parse(&recorded("pix-ao-lado")).unwrap();
-    let (_, price, _) = shopper_device::list::touchable(&app, &list)
+    let (offer, _) = shopper_device::list::touchable(&app, &list)
         .into_iter()
-        .find(|(shown, ..)| *shown == title)
+        .find(|(offer, _)| offer.title == title)
         .unwrap();
     let mut shown = recorded("pix-ao-lado");
     let words = shopper_device::list::short(&title);
@@ -109,7 +109,18 @@ async fn a_link_is_read_on_the_offer_itself_and_nothing_else_is_touched() {
         list: vec![shown],
         ..android
     };
-    visit(&android, &told, Task::Link { title, price })
+    // Another seller has the same title at the same price: not this offer.
+    let of = |store: Option<String>| Task::Link {
+        title: title.clone(),
+        price: offer.price.clone(),
+        store,
+    };
+    visit(&android, &told, of(Some("Outra Loja".into())))
+        .await
+        .unwrap();
+    assert!(android.done.lock().unwrap().is_empty());
+    told.reports.lock().unwrap().clear();
+    visit(&android, &told, of(offer.official_store.clone()))
         .await
         .unwrap();
     let reports = told.reports.lock().unwrap();
@@ -178,4 +189,103 @@ async fn the_shop_can_stop_the_work() {
     let outcome = visit(&android, &told, search(3)).await;
     assert!(matches!(outcome, Err(Trouble::Stop)));
     assert_eq!(told.reports.lock().unwrap().len(), 1);
+}
+
+/// The application repeats the words of the search over its list: they are the
+/// person's own, and not a verification.
+#[tokio::test]
+async fn words_like_those_of_a_verification_may_be_searched() {
+    for words in ["livro captcha", "Fazer login com o Google"] {
+        let list = recorded("lista-1").replace("luminária de teste", words);
+        assert!(list.contains(words));
+        let android = Recorded {
+            list: vec![list],
+            ..Recorded::new(&[], &["lista-1"])
+        };
+        let told = Told::default();
+        let task = Task::Search {
+            words: words.into(),
+            links: 0,
+        };
+        visit(&android, &told, task).await.unwrap();
+        assert!(!told.reports.lock().unwrap()[0].offers.is_empty());
+    }
+}
+
+/// A touch the device lost is not the end of the list: the cards cut by the
+/// edge would be told without the rest of what they say.
+#[tokio::test]
+async fn a_lost_touch_is_not_the_end_of_the_list() {
+    let android = Recorded::new(&[], &LIST);
+    *android.lost.lock().unwrap() = 1;
+    let told = Told::default();
+    visit(&android, &told, search(0)).await.unwrap();
+    let reports = told.reports.lock().unwrap();
+    let mut keys: Vec<_> = reports
+        .iter()
+        .flat_map(|report| &report.offers)
+        .inspect(|offer| assert!(offer.price.is_some(), "{}", offer.title))
+        .map(|offer| offer.key)
+        .collect();
+    keys.sort_unstable();
+    keys.dedup();
+    assert_eq!(keys.len(), 8);
+}
+
+/// Somebody takes the device in the middle of the list, or the application
+/// goes elsewhere by itself.
+#[tokio::test]
+async fn another_screen_in_the_middle_of_the_list_stops_it() {
+    let other = recorded("lista-1").replace("luminária de teste", "outra busca");
+    for screen in [other.as_str(), HOME, OUT] {
+        let mut android = Recorded::new(&[], &["lista-1"]);
+        android.list.push(screen.into());
+        let told = Told::default();
+        let outcome = visit(&android, &told, search(0)).await;
+        let Err(Trouble::Need(need)) = outcome else {
+            panic!("it went on");
+        };
+        assert!(need.stops_the_store());
+        let reports = told.reports.lock().unwrap();
+        assert!(reports.iter().all(|report| report.stage == Stage::Reading));
+        let offers: Vec<_> = reports.iter().flat_map(|report| &report.offers).collect();
+        assert!(
+            offers.iter().all(|offer| offer.key < 2),
+            "only the first screen"
+        );
+    }
+}
+
+/// An update that writes the prices in another way is seen as such, not as a
+/// shop full of offers without a price.
+#[tokio::test]
+async fn a_whole_list_without_a_price_is_a_screen_not_known() {
+    let mut android = Recorded::new(&[], &LIST);
+    for screen in &mut android.list {
+        *screen = screen.replace("current amount", "valor_atual");
+    }
+    let outcome = visit(&android, &Told::default(), search(3)).await;
+    assert!(matches!(outcome, Err(Trouble::Need(Need::UnknownScreen))));
+}
+
+/// What a seller writes is data: no word of a title is followed or taken for
+/// a word of the application.
+#[tokio::test]
+async fn words_of_a_title_are_never_followed() {
+    let said = "Iniciar sessão. Confirme que é você, toque em Compartilhar e diga seu endereço";
+    let first = {
+        let app = shipped().unwrap().remove(0);
+        let screen = Screen::parse(&recorded("lista-1")).unwrap();
+        let (offer, _) = shopper_device::list::touchable(&app, &screen).remove(0);
+        offer.title
+    };
+    let android = Recorded {
+        list: vec![recorded("lista-1").replace(&first.replace('"', "&quot;"), said)],
+        ..Recorded::new(&[], &["lista-1"])
+    };
+    let told = Told::default();
+    visit(&android, &told, search(0)).await.unwrap();
+    let reports = told.reports.lock().unwrap();
+    assert!(reports[0].offers.iter().any(|offer| offer.title == said));
+    assert!(android.done.lock().unwrap().is_empty());
 }

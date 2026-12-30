@@ -163,6 +163,21 @@ impl DeviceRepository for SqliteStore {
         Ok(())
     }
 
+    async fn set_consent_stop(&self, consent: &StoreConsent) -> Result<bool, DomainError> {
+        let done = sqlx::query(
+            "UPDATE device_consents SET stop_json = ?
+             WHERE person_id = ? AND source_id = ? AND given_at = ?",
+        )
+        .bind(consent.stop.as_ref().map(to_json).transpose()?)
+        .bind(consent.person_id.as_str())
+        .bind(consent.app.as_str())
+        .bind(to_rfc(consent.given_at))
+        .execute(self.pool())
+        .await
+        .map_err(db)?;
+        Ok(done.rows_affected() > 0)
+    }
+
     async fn delete_consent(&self, person: &PersonId, app: &SourceId) -> Result<bool, DomainError> {
         let done = sqlx::query("DELETE FROM device_consents WHERE person_id = ? AND source_id = ?")
             .bind(person.as_str())

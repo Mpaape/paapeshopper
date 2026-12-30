@@ -183,6 +183,18 @@ impl Caller {
         self.headers.contains_key("x-part")
     }
 
+    /// A page that refreshes itself while the stores answer.
+    pub fn refreshes(&self) -> bool {
+        self.headers.contains_key("x-refresh")
+    }
+
+    /// A browser that prepares a page before anyone opened it.
+    pub fn is_ahead(&self) -> bool {
+        self.headers
+            .get("sec-purpose")
+            .is_some_and(|purpose| purpose.as_bytes().starts_with(b"prefetch"))
+    }
+
     /// Where paapeOS says who the person is, a session opened with a token may
     /// be of a program that holds it: no device works for it.
     pub fn asker(&self) -> Asker {

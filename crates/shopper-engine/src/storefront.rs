@@ -113,6 +113,23 @@ impl Engine {
         }
     }
 
+    /// The latest search for these words, whatever became of it. A page that
+    /// refreshes itself asks this: only a person starts a search.
+    pub async fn last_search(
+        &self,
+        principal: &Principal,
+        query: &str,
+    ) -> Result<Option<SearchRun>, EngineError> {
+        let key = Self::storefront_request(query)?.canonical_key();
+        Ok(self
+            .repo
+            .recent_search_runs(&principal.person_id, RUNS_LOOKED_AT)
+            .await
+            .map_err(EngineError::from)?
+            .into_iter()
+            .find(|run| run.request.canonical_key() == key))
+    }
+
     /// The search in memory is of before the yes to a store, or was asked by a
     /// program: a device can now add what is not in it.
     async fn a_device_was_left_out(

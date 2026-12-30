@@ -14,7 +14,7 @@ use shopper_domain::device_terms::{StoreConsent, StoreTerms};
 use shopper_domain::devices::{
     device_name, person_scope, AppState, DeviceRecord, LastSearch, Need, PairRequest, Paired,
     ReadOffer, Report, ReportReply, Stage, Task, Turn, TurnReply, MAX_OFFERS_PER_REPORT,
-    MAX_PICTURE_BYTES, PICTURE_PATH, PROTOCOL,
+    MAX_PICTURE_BYTES, PICTURE_PATH, PROTOCOL, STATED_OFFICIAL,
 };
 use shopper_domain::search::ListingCard;
 use shopper_domain::{
@@ -348,11 +348,14 @@ impl Engine {
             return Ok(false);
         };
         consent.stop = None;
-        self.repo
-            .put_consent(&consent)
+        let stands = self
+            .repo
+            .set_consent_stop(&consent)
             .await
             .map_err(EngineError::from)?;
-        self.devices.allow(consent);
+        if !stands || !self.devices.resume(&principal.person_id, app) {
+            return Ok(false);
+        }
         self.audit_account(principal, "device.resume", app.as_str(), "ok", self.now())
             .await;
         Ok(true)
@@ -445,7 +448,7 @@ impl Engine {
         } = self.devices.advance(job, &report, now);
         if let Some(consent) = consent {
             self.repo
-                .put_consent(&consent)
+                .set_consent_stop(&consent)
                 .await
                 .map_err(EngineError::from)?;
         }
@@ -618,6 +621,7 @@ impl Engine {
         let task = Task::Link {
             title: card.title.clone(),
             price: card.price.clone(),
+            store: card.stated.get(STATED_OFFICIAL).cloned(),
         };
         let mut view = self.devices.open(
             &principal.person_id,

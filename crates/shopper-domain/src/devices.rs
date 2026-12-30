@@ -94,7 +94,7 @@ impl Need {
             Self::Locked => "A tela está bloqueada. Desbloqueie o aparelho.".into(),
             Self::AppMissing => format!("O aplicativo {app} não está instalado neste aparelho."),
             Self::AppCloses => format!(
-                "O aplicativo {app} fecha sozinho neste aparelho ao abrir a busca. Use outro aparelho para ele."
+                "O aplicativo {app} fecha sozinho neste aparelho ao abrir a busca. Reinicie o programa do aparelho para tentar de novo, ou use outro aparelho."
             ),
             Self::SignedOut => format!("A conta saiu do {app}. Entre de novo no aparelho."),
             Self::Challenge => format!(
@@ -181,6 +181,9 @@ pub enum Task {
         title: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         price: Option<Money>,
+        /// The official store of the offer, when the application names one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        store: Option<String>,
     },
 }
 

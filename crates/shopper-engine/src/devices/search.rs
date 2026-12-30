@@ -31,6 +31,14 @@ pub(crate) async fn run_on_device(
     let mut eligible: Vec<ListingCard> = Vec::new();
     let mut excluded: BTreeMap<String, u32> = BTreeMap::new();
     let mut error = standing.error(name);
+    // Without a letter or a digit an application cannot tell which list it
+    // shows, and would be taken for one on an unknown screen.
+    if !run.request.query.chars().any(char::is_alphanumeric) {
+        error = Some(SourceError::new(
+            ErrorCode::InvalidRequest,
+            "O aparelho precisa de ao menos uma letra ou um número para buscar.",
+        ));
+    }
     let mut cancelled = false;
     if error.is_none() {
         let mut view = engine.devices.open(
@@ -66,10 +74,14 @@ pub(crate) async fn run_on_device(
                 break;
             }
             if engine.now() >= run.deadline_at {
-                error = Some(SourceError::new(
-                    ErrorCode::UpstreamTimeout,
-                    "O aparelho não terminou a tempo; pode estar ocupado com outra busca.",
-                ));
+                // What is wrong with the device now says more than the time.
+                let now = engine.device_standing(&run.person_id, source_id);
+                error = now.and_then(|now| now.error(name)).or_else(|| {
+                    Some(SourceError::new(
+                        ErrorCode::UpstreamTimeout,
+                        "O aparelho não terminou a tempo; pode estar ocupado com outra busca.",
+                    ))
+                });
                 break;
             }
             tokio::select! {

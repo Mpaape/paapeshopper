@@ -29,6 +29,8 @@ pub struct Recorded {
     /// The page of an offer and what opens over it.
     pub over: Mutex<usize>,
     pub locked: bool,
+    /// How many of the next swipes do nothing.
+    pub lost: Mutex<usize>,
 }
 
 impl Recorded {
@@ -41,6 +43,7 @@ impl Recorded {
             at: Mutex::new(0),
             over: Mutex::new(0),
             locked: false,
+            lost: Mutex::new(0),
         }
     }
 
@@ -99,6 +102,11 @@ impl Android for Recorded {
     }
     async fn swipe_up(&self, _: i32, from: i32, to: i32) -> anyhow::Result<()> {
         assert!(from > to && from < 2187, "inside the list");
+        let mut lost = self.lost.lock().unwrap();
+        if *lost > 0 {
+            *lost -= 1;
+            return Ok(());
+        }
         let mut at = self.at.lock().unwrap();
         *at = (*at + 1).min(self.list.len() - 1);
         Ok(())

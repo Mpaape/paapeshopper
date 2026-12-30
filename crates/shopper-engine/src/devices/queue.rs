@@ -262,6 +262,19 @@ impl Devices {
         self.changed.notify_waiters();
     }
 
+    /// The person solved what had stopped the store. False when the yes was
+    /// taken back in the meantime.
+    pub(super) fn resume(&self, person: &PersonId, app: &SourceId) -> bool {
+        let mut inner = self.lock();
+        let Some(consent) = inner.consents.get_mut(&(person.clone(), app.clone())) else {
+            return false;
+        };
+        consent.stop = None;
+        drop(inner);
+        self.changed.notify_waiters();
+        true
+    }
+
     pub(super) fn withdraw(&self, person: &PersonId, app: &SourceId, error: &SourceError) {
         let mut inner = self.lock();
         inner.consents.remove(&(person.clone(), app.clone()));

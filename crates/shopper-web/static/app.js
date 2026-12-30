@@ -6,7 +6,12 @@
 (function () {
   "use strict";
   var POLL_MS = 700;
-  var part = { headers: { "X-Part": "results" }, credentials: "same-origin" };
+  // Only a person starts a search: a refresh brings the one there is.
+  function part(refresh) {
+    var headers = { "X-Part": "results" };
+    if (refresh) { headers["X-Refresh"] = "1"; }
+    return { headers: headers, credentials: "same-origin" };
+  }
   var latest = 0;
   var timer = 0;
   // A filter was changed inside the sheet of a phone: on closing it, the
@@ -50,10 +55,10 @@
     });
   }
 
-  function load(url, then) {
+  function load(url, then, refresh) {
     var turn = ++latest;
     window.clearTimeout(timer);
-    return fetch(url, part).then(function (response) {
+    return fetch(url, part(refresh)).then(function (response) {
       if (response.status === 401) { window.location.assign(url); return null; }
       if (!response.ok) { throw new Error("status " + response.status); }
       return response.text();
@@ -89,7 +94,7 @@
     timer = window.setTimeout(function () {
       var active = document.activeElement;
       if (document.hidden || (active && active.tagName === "INPUT" && root.contains(active))) { watch(); return; }
-      load(window.location.href).catch(watch);
+      load(window.location.href, null, true).catch(watch);
     }, POLL_MS);
   }
 
@@ -248,7 +253,11 @@
           var holder = document.createElement("template");
           holder.innerHTML = html || "";
           var fresh = holder.content.getElementById(root.id);
-          if (fresh) { root.replaceWith(fresh); }
+          if (!fresh) { return; }
+          var was = root.querySelector("details");
+          var now = fresh.querySelector("details");
+          if (was && now) { now.open = was.open; }
+          root.replaceWith(fresh);
         })
         .catch(function () {})
         .finally(live);

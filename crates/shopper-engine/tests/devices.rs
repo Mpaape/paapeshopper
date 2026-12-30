@@ -725,3 +725,152 @@ async fn a_list_without_offers_is_empty_only_when_the_application_says_so() {
         assert_eq!(page.sources[0].status, expected, "{words}");
     }
 }
+
+/// Two people, two devices of one of them and ten searches at once: each goes
+/// once to a device, and what it brings goes to its own search and person.
+#[tokio::test]
+async fn ten_searches_in_two_devices_do_not_mix() {
+    let t = shop(false).await;
+    let (ana, bia) = (common::principal("ana"), common::principal("bia"));
+    let sala = ready(&t.engine, &ana, "Sala").await;
+    let mesa = ready(&t.engine, &ana, "Mesa").await;
+    let hers = ready(&t.engine, &bia, "Quarto").await;
+    let mut runs = Vec::new();
+    for n in 0..10 {
+        runs.push(search(&t.engine, &ana, &format!("busca {n}")).await);
+    }
+    let same_words = search(&t.engine, &bia, "busca 0").await;
+
+    let serve = |device: Paired, owner: &'static str| {
+        let engine = Arc::clone(&t.engine);
+        tokio::spawn(async move {
+            let mut done = Vec::new();
+            while let Some(job) = work(&engine, &device).await {
+                let Task::Search { words, .. } = &job.task else {
+                    panic!("only searches were asked");
+                };
+                let number: i64 = words.rsplit(' ').next().unwrap().parse().unwrap();
+                let title = format!("Produto de {owner} para {words}");
+                let report = read(vec![offer(0, &title, 1_000 + number)], Stage::Done);
+                engine
+                    .device_report(&device.token, &job.id, report)
+                    .await
+                    .unwrap();
+                done.push(words.clone());
+            }
+            done
+        })
+    };
+    let (sala, mesa, hers) = (serve(sala, "ana"), serve(mesa, "ana"), serve(hers, "bia"));
+    for (n, run) in runs.iter().enumerate() {
+        let page = ended(&t.engine, &ana, run).await;
+        assert_eq!(page.items.len(), 1);
+        assert_eq!(
+            page.items[0].title,
+            format!("Produto de ana para busca {n}")
+        );
+        let price = page.items[0].price.as_ref().unwrap().minor_units();
+        assert_eq!(price, 1_000 + n as i64);
+    }
+    let page = ended(&t.engine, &bia, &same_words).await;
+    assert_eq!(page.items[0].title, "Produto de bia para busca 0");
+    let (sala, mesa) = (sala.await.unwrap(), mesa.await.unwrap());
+    assert_eq!(hers.await.unwrap(), ["busca 0"]);
+    let mut all = [sala, mesa].concat();
+    all.sort();
+    let each: Vec<String> = (0..10).map(|n| format!("busca {n}")).collect();
+    assert_eq!(all, each, "each search went once to one device");
+}
+
+#[tokio::test]
+async fn one_code_asked_by_two_programs_at_once_pairs_one() {
+    let t = shop(false).await;
+    let ana = common::principal("ana");
+    let request = PairRequest {
+        protocol: PROTOCOL,
+        code: t.engine.new_pairing_code(&ana).unwrap().code,
+        name: "Sala".into(),
+    };
+    let (one, other) = tokio::join!(
+        t.engine.pair_device(&request),
+        t.engine.pair_device(&request)
+    );
+    assert!(one.is_ok() != other.is_ok());
+    assert_eq!(t.engine.devices_of(&ana).len(), 1);
+
+    // A code left on the screen is worth nothing after ten minutes.
+    let late = PairRequest {
+        code: t.engine.new_pairing_code(&ana).unwrap().code,
+        ..request
+    };
+    t.clock.advance(time::Duration::seconds(601));
+    assert!(t.engine.pair_device(&late).await.is_err());
+}
+
+/// The device meets a verification in the same moment the person takes the yes
+/// back: the yes does not return with the stop, not even after a restart.
+#[tokio::test]
+async fn a_yes_taken_back_does_not_return_with_a_stop() {
+    let t = shop(false).await;
+    let ana = common::principal("ana");
+    ready(&t.engine, &ana, "Sala").await;
+    let mut given = t.engine.device_stores(&ana)[0].consent.clone().unwrap();
+    assert!(t.engine.withdraw_store(&ana, &store()).await.unwrap());
+    given.stop = Some(shopper_domain::device_terms::Stop {
+        need: Need::Challenge,
+        device_id: t.engine.devices_of(&ana)[0].id.clone(),
+        at: t.engine.now(),
+    });
+    assert!(!t.repo.set_consent_stop(&given).await.unwrap());
+    assert!(t.repo.all_consents().await.unwrap().is_empty());
+    assert!(!t.engine.resume_store(&ana, &store()).await.unwrap());
+}
+
+/// An application cannot say which list it shows for words without a letter,
+/// and the store would stop for a screen that is only strange.
+#[tokio::test]
+async fn words_without_a_letter_do_not_reach_the_device() {
+    let t = shop(false).await;
+    let ana = common::principal("ana");
+    let device = ready(&t.engine, &ana, "Sala").await;
+    for words in ["!!!", "'; --"] {
+        let run = search(&t.engine, &ana, words).await;
+        let page = ended(&t.engine, &ana, &run).await;
+        assert!(state(&page).1.contains("letra"), "{:?}", state(&page));
+        assert_eq!(work_now(&t.engine, &device).await, None);
+    }
+}
+
+/// The Android restarts in the middle of a search: its program says so, and
+/// the same search goes on when it is back.
+#[tokio::test]
+async fn an_android_that_restarts_goes_on_with_its_search() {
+    let t = shop(false).await;
+    let ana = common::principal("ana");
+    let device = ready(&t.engine, &ana, "Sala").await;
+    let run = search(&t.engine, &ana, "café").await;
+    let first = work(&t.engine, &device).await.unwrap();
+    let begun = read(vec![offer(0, "Café um", 6_790)], Stage::Reading);
+    t.engine
+        .device_report(&device.token, &first.id, begun)
+        .await
+        .unwrap();
+    let down = Duration::from_millis(80);
+    let away = t
+        .engine
+        .device_turn(&device.token, turn(Some(Need::Unplugged), None));
+    assert!(tokio::time::timeout(down, away).await.is_err(), "no work");
+    assert_eq!(t.engine.devices_of(&ana)[0].need, Some(Need::Unplugged));
+
+    let again = work(&t.engine, &device).await.unwrap();
+    assert_eq!(again.id, first.id);
+    let whole = read(
+        vec![offer(4, "Café um", 6_790), offer(5, "Café dois", 7_404)],
+        Stage::Done,
+    );
+    t.engine
+        .device_report(&device.token, &again.id, whole)
+        .await
+        .unwrap();
+    assert_eq!(ended(&t.engine, &ana, &run).await.items.len(), 2);
+}

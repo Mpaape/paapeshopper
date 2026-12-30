@@ -525,6 +525,10 @@ async fn search_page(
     let Some((principal, token)) = session(&engine, &caller).await else {
         return to_login(&caller);
     };
+    if caller.is_ahead() {
+        // Refused, the browser asks again when the person opens the page.
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
     let ask = Ask::parse(raw.as_deref().unwrap_or(""));
     let shell = shell_for(&engine, &caller, &principal, &token).await;
     if ask.query.is_empty() {
@@ -538,10 +542,20 @@ async fn search_page(
             .collect::<Vec<_>>();
         return html_response(StatusCode::OK, results::start(&shell, &ask, &stores));
     }
-    let run = match engine
-        .open_search_as(&principal, &ask.query, caller.asker())
-        .await
-    {
+    let last = match caller.refreshes() {
+        true => engine.last_search(&principal, &ask.query).await,
+        false => Ok(None),
+    };
+    let run = match last {
+        Ok(None) => {
+            engine
+                .open_search_as(&principal, &ask.query, caller.asker())
+                .await
+        }
+        Ok(Some(run)) => Ok(run),
+        Err(error) => Err(error),
+    };
+    let run = match run {
         Ok(run) => run,
         Err(error) => return search_failed(&shell, &error),
     };

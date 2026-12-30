@@ -1,11 +1,11 @@
 //! `paapeshopper-aparelho`: the program beside the Android devices.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
-use shopper_device::adb::{Adb, Android};
+use shopper_device::adb::{android_to_pair, find_adb, Adb, Android};
 use shopper_device::apps::{shipped, App};
 use shopper_device::config::{default_path, Config, PairedDevice};
 use shopper_device::proof::{read_folder, sheet};
@@ -23,9 +23,12 @@ struct Cli {
     /// Arquivo com os aparelhos pareados
     #[arg(long, global = true, env = "PAAPESHOPPER_APARELHOS")]
     configuracao: Option<PathBuf>,
-    /// Programa adb
-    #[arg(long, global = true, env = "ADB", default_value = "adb")]
-    adb: String,
+    /// Programa adb; sem isto, é procurado onde costuma estar
+    #[arg(long, global = true, env = "ADB")]
+    adb: Option<String>,
+    /// Escreve o andamento neste arquivo, e não na tela
+    #[arg(long, global = true)]
+    registro: Option<PathBuf>,
     #[command(subcommand)]
     command: Command,
 }
@@ -39,9 +42,9 @@ enum Command {
         loja: String,
         #[arg(long)]
         codigo: String,
-        /// Nome do Android em `adb devices`
+        /// Nome do Android em `adb devices`, quando há mais de um
         #[arg(long)]
-        serial: String,
+        serial: Option<String>,
         /// Nome que aparece na loja
         #[arg(long)]
         nome: String,
@@ -79,14 +82,23 @@ enum Command {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "paapeshopper_aparelho=info,shopper_device=info".into()),
-        )
-        .with_writer(std::io::stderr)
-        .init();
     let cli = Cli::parse();
+    let log = tracing_subscriber::fmt().with_env_filter(
+        tracing_subscriber::EnvFilter::try_from_default_env()
+            .unwrap_or_else(|_| "paapeshopper_aparelho=info,shopper_device=info".into()),
+    );
+    match &cli.registro {
+        Some(file) => {
+            let file = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(file)
+                .with_context(|| format!("não pude escrever em {}", file.display()))?;
+            log.with_ansi(false).with_writer(Mutex::new(file)).init();
+        }
+        None => log.with_writer(std::io::stderr).init(),
+    }
+    let adb = cli.adb.clone().unwrap_or_else(find_adb);
     let path = match &cli.configuracao {
         Some(path) => path.clone(),
         None => default_path()?,
@@ -100,7 +112,9 @@ async fn main() -> Result<()> {
             certificado,
         } => {
             let mut config = Config::load(&path)?;
-            Adb::new(&cli.adb, &serial)?;
+            // Whatever is missing here is told before the code is spent.
+            let serial = android_to_pair(&adb, serial.as_deref()).await?;
+            Adb::new(&adb, &serial)?;
             let shop = Shop::new(&loja, "", certificate(certificado.as_ref())?.as_deref())?;
             let paired = shop.pair(&codigo, &nome).await?;
             config.put(PairedDevice {
@@ -112,10 +126,11 @@ async fn main() -> Result<()> {
                 certificate: certificado,
             });
             config.save(&path)?;
-            println!("{nome} está pareado. Inicie com: paapeshopper-aparelho rodar");
+            println!("{nome} está pareado. Agora inicie com: paapeshopper-aparelho rodar");
+            println!("Depois, na página da loja, em Lojas, Aparelhos, leia os termos de cada loja e decida.");
             Ok(())
         }
-        Command::Rodar => serve(&cli.adb, Config::load(&path)?).await,
+        Command::Rodar => serve(&adb, Config::load(&path)?).await,
         Command::Listar => {
             for device in Config::load(&path)?.devices {
                 println!("{}  {}  {}", device.name, device.serial, device.shop);
@@ -148,7 +163,7 @@ async fn main() -> Result<()> {
             Ok(())
         }
         Command::Tela { serial, pasta } => {
-            let android = Adb::new(&cli.adb, &serial)?;
+            let android = Adb::new(&adb, &serial)?;
             let tree = android
                 .tree()
                 .await?

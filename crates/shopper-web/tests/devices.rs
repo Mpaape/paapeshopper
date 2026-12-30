@@ -402,3 +402,98 @@ async fn behind_paapeos_a_token_alone_does_not_speak_for_the_person() {
     shop.page(&shop.ana, "/search?q=cafeteira").await;
     assert_eq!(shop.turn(&device, None, 300).await, None);
 }
+
+/// Only a person starts a search: neither a page that refreshes itself, hours
+/// later, nor a browser that prepares a page nobody opened.
+#[tokio::test]
+async fn a_page_that_refreshes_itself_does_not_start_a_search() {
+    let shop = shop().await;
+    let device = shop.pair().await;
+    shop.turn(&device, None, 60).await;
+    shop.allow().await;
+    let get = |header: &'static str, value: &'static str| {
+        let request = Request::builder()
+            .uri("/search?q=cafeteira")
+            .header("cookie", format!("shopper_session={}", shop.ana))
+            .header("x-part", "results")
+            .header(header, value)
+            .body(Body::empty())
+            .unwrap();
+        shop.router.clone().oneshot(request)
+    };
+    let ahead = get("sec-purpose", "prefetch;prerender").await.unwrap();
+    assert_eq!(ahead.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(shop.turn(&device, None, 200).await, None);
+
+    shop.page(&shop.ana, "/search?q=cafeteira").await;
+    let work = shop.turn(&device, None, 3_000).await.unwrap();
+    let failed = Report {
+        stage: Stage::Done,
+        problem: Some(Need::Locked),
+        ..Report::default()
+    };
+    shop.engine
+        .device_report(&device.token, &work.id, failed)
+        .await
+        .unwrap();
+    let count = || async {
+        let ana = shop.engine.authenticate(&shop.ana).await.unwrap().unwrap();
+        shop.engine
+            .last_search(&ana, "cafeteira")
+            .await
+            .unwrap()
+            .unwrap()
+            .id
+    };
+    let before = count().await;
+    let refreshed = get("x-refresh", "1").await.unwrap();
+    assert_eq!(refreshed.status(), StatusCode::OK);
+    assert_eq!(count().await, before);
+}
+
+/// From a telephone in a drawer to its first search, by the page alone.
+#[tokio::test]
+async fn the_page_says_each_step_until_the_first_search() {
+    let shop = shop().await;
+    let page = shop.page(&shop.ana, "/sources").await;
+    assert!(page.contains("Adicionar aparelho"));
+    shop.post(&shop.ana, "/ui/devices", "action=code").await;
+    let page = shop.page(&shop.ana, "/sources").await;
+    for step in [
+        "entre na sua conta",
+        "Depuração USB",
+        "tela de bloqueio",
+        "Sempre permitir",
+        "deploy/device-host/GUIA.md",
+        "parear --loja https://shopper.example.org --codigo ",
+        "paapeshopper-aparelho rodar",
+        "leia os termos da loja",
+    ] {
+        assert!(page.contains(step), "{step}");
+    }
+
+    // The telephone has no application of a store yet.
+    let device = shop.pair().await;
+    let turn = Turn {
+        protocol: PROTOCOL,
+        need: None,
+        apps: vec![AppState {
+            app: SourceId::parse("loja-exemplo").unwrap(),
+            name: "Loja Exemplo".into(),
+            proven: true,
+            need: Some(Need::AppMissing),
+        }],
+    };
+    let waited = shop.engine.device_turn(&device.token, turn);
+    let _ = tokio::time::timeout(Duration::from_millis(60), waited).await;
+    let page = shop.page(&shop.ana, "/sources").await;
+    assert!(page.contains("Instale neste aparelho: Loja Exemplo"));
+
+    shop.turn(&device, None, 60).await;
+    let page = shop.page(&shop.ana, "/sources").await;
+    assert!(!page.contains("Instale neste aparelho"));
+    assert!(page.contains("Falta você decidir"));
+    shop.allow().await;
+    let page = shop.page(&shop.ana, "/sources").await;
+    assert!(page.contains("Procura em Loja Exemplo") && !page.contains("Falta você decidir"));
+}

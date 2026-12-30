@@ -145,6 +145,9 @@ pub trait DeviceRepository: Send + Sync {
     /// The yes of everyone for each store, with what stopped it since.
     async fn all_consents(&self) -> Result<Vec<StoreConsent>, DomainError>;
     async fn put_consent(&self, consent: &StoreConsent) -> Result<(), DomainError>;
+    /// Writes only the stop of a yes that still stands: one taken back in the
+    /// meantime does not return. False when there is none.
+    async fn set_consent_stop(&self, consent: &StoreConsent) -> Result<bool, DomainError>;
     async fn delete_consent(&self, person: &PersonId, app: &SourceId) -> Result<bool, DomainError>;
     /// `public`, or the scope of whoever alone may see the listing.
     async fn listing_scope(&self, id: &ListingId) -> Result<Option<String>, DomainError>;

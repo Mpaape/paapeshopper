@@ -17,9 +17,17 @@ fn in_currency(code: &str, locale: &str, digits: &str) -> Option<Money> {
 
 /// The first amount in a text: `70 Reais e 36 Centavos`, `R$ 1.239,90` or
 /// `US $4.39`. A text without a currency has no amount: a number alone could
-/// be anything.
+/// be anything. An amount said in a way not known here is none at all, rather
+/// than a part of it.
 pub fn amount(text: &str) -> Option<Money> {
     if let Some(found) = SPOKEN.captures(text) {
+        let (before, after) = (&text[..found.get(0)?.start()], &text[found.get(0)?.end()..]);
+        let cents_lost = found.get(2).is_none() && after.to_lowercase().contains("centavo");
+        // "2 mil 500 Reais" is not 500.
+        let part = before.split_whitespace().next_back() == Some("mil");
+        if cents_lost || part {
+            return None;
+        }
         let cents = match found.get(2) {
             Some(cents) => format!("{:0>2}", cents.as_str()),
             None => "00".to_owned(),
@@ -59,7 +67,19 @@ mod tests {
                 "{text}"
             );
         }
-        for text in ["", "20% OFF", "10x", "4.9", "1.239", "€ 12,00", "R$ 12.34"] {
+        for text in [
+            "",
+            "20% OFF",
+            "10x",
+            "4.9",
+            "1.239",
+            "€ 12,00",
+            "R$ 12.34",
+            "2.5 Reais",
+            "70 Reais com 36 Centavos",
+            "2 mil 500 Reais",
+            "3 milhões de Reais",
+        ] {
             assert_eq!(amount(text), None, "{text}");
         }
     }

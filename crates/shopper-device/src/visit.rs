@@ -10,7 +10,7 @@ use shopper_domain::normalize::matching_key;
 use shopper_domain::Money;
 
 use crate::adb::Android;
-use crate::apps::{App, LinkWay};
+use crate::apps::{bare, App, LinkWay};
 use crate::list::{short, touchable, visible_area, Followed, List};
 use crate::picture::{cut, has_content, in_text};
 use crate::screen::{Screen, Trouble};
@@ -21,6 +21,9 @@ const OFFERS: usize = 40;
 const LIST_TIME: Duration = Duration::from_secs(80);
 /// How many times a screen is read while the results do not come.
 const WAITS: usize = 10;
+/// So many offers and no price in any: the application writes them in another
+/// way now.
+const NO_PRICE: usize = 4;
 
 /// Where what is read goes: the shop, or the terminal of who tries it.
 #[async_trait]
@@ -41,6 +44,14 @@ struct Wanted {
     key: u32,
     title: String,
     price: Option<Money>,
+    store: Option<String>,
+}
+
+impl Wanted {
+    /// Two sellers may use one title and one price.
+    fn is(&self, offer: &ReadOffer) -> bool {
+        self.title == offer.title && self.price == offer.price && self.store == offer.official_store
+    }
 }
 
 impl Visit<'_> {
@@ -50,11 +61,16 @@ impl Visit<'_> {
         }
         match task {
             Task::Search { words, links } => self.search(words, usize::from(*links)).await,
-            Task::Link { title, price } => {
+            Task::Link {
+                title,
+                price,
+                store,
+            } => {
                 let wanted = vec![Wanted {
                     key: 0,
                     title: title.clone(),
                     price: price.clone(),
+                    store: store.clone(),
                 }];
                 self.links(&short(title), wanted).await?;
                 self.tell(Report {
@@ -76,20 +92,22 @@ impl Visit<'_> {
         Ok(reply.known)
     }
 
-    /// What on this screen needs a person. The cards are left out: a title
-    /// may have any word.
-    fn need(&self, screen: &Screen) -> Option<Need> {
+    /// What on this screen needs a person. The cards are left out, and so is
+    /// what was `asked`, the words of the search or the title of the offer,
+    /// which the application repeats: both may have any word.
+    fn need(&self, screen: &Screen, asked: &str) -> Option<Need> {
         let signals = &self.app.signals;
         let mut in_cards = HashSet::new();
         for card in self.app.cards(screen) {
             in_cards.extend(card..=card + screen.inside(card).len());
         }
+        let asked = bare(asked);
         let said = |ways: &[crate::apps::Where]| {
             screen
                 .nodes
                 .iter()
                 .enumerate()
-                .filter(|(at, _)| !in_cards.contains(at))
+                .filter(|(at, node)| !in_cards.contains(at) && bare(&node.text) != asked)
                 .any(|(_, node)| ways.iter().any(|way| way.matches(node)))
         };
         if said(&signals.challenge) {
@@ -128,7 +146,7 @@ impl Visit<'_> {
                 self.android.pause(Duration::from_millis(1500)).await;
                 continue;
             };
-            if let Some(need) = self.need(&screen) {
+            if let Some(need) = self.need(&screen, words) {
                 return Err(Trouble::Need(need));
             }
             // A list below other words is of the search before.
@@ -173,9 +191,17 @@ impl Visit<'_> {
         let mut list = List::default();
         let mut pictures: HashMap<u32, String> = HashMap::new();
         let mut wanted: Vec<Wanted> = Vec::new();
-        let mut offers = 0;
+        let (mut offers, mut priced) = (0, 0);
         for number in 0..SCREENS {
-            let followed = list.add(app, &screen);
+            let mut followed = list.add(app, &screen);
+            if followed == Followed::Still {
+                // A touch may be lost, and then the cards cut by the edge are
+                // not whole: a list ends when it stands still twice.
+                if let Some(again) = self.next_screen(&screen, words).await? {
+                    screen = again;
+                    followed = list.add(app, &screen);
+                }
+            }
             let ended = followed == Followed::Still;
             tracing::debug!(number, ?followed, at = ?started.elapsed(), "screen read");
             // What the first screen has is told before its pictures are cut.
@@ -189,6 +215,7 @@ impl Visit<'_> {
                 one.offer.picture = pictures.remove(&one.offer.key);
             }
             offers += told.len();
+            priced += told.iter().filter(|one| one.offer.price.is_some()).count();
             if !told.is_empty() {
                 let known = self
                     .tell(Report {
@@ -203,6 +230,7 @@ impl Visit<'_> {
                             key: one.offer.key,
                             title: one.offer.title.clone(),
                             price: one.offer.price.clone(),
+                            store: one.offer.official_store.clone(),
                         }),
                 );
             }
@@ -213,10 +241,13 @@ impl Visit<'_> {
             if ended || offers >= OFFERS || number + 1 == SCREENS || started.elapsed() > LIST_TIME {
                 break;
             }
-            match self.next_screen(&screen).await? {
+            match self.next_screen(&screen, words).await? {
                 Some(next) => screen = next,
                 None => break,
             }
+        }
+        if offers >= NO_PRICE && priced == 0 {
+            return Err(Trouble::Need(Need::UnknownScreen));
         }
         self.tell(Report {
             stage: Stage::Listed,
@@ -286,7 +317,9 @@ impl Visit<'_> {
     }
 
     /// Scrolls less than one screen, so that the two have something in common.
-    async fn next_screen(&self, screen: &Screen) -> Outcome<Option<Screen>> {
+    /// Somebody may have taken the device meanwhile: a list below other words,
+    /// or no list at all, is not the rest of this one.
+    async fn next_screen(&self, screen: &Screen, words: &str) -> Outcome<Option<Screen>> {
         let Some(area) = visible_area(self.app, screen) else {
             return Ok(None);
         };
@@ -296,17 +329,25 @@ impl Visit<'_> {
             .swipe_up((area.left + area.right) / 2, from, to)
             .await?;
         self.android.pause(Duration::from_millis(900)).await;
+        let mut strange = false;
         for _ in 0..3 {
             if let Some(next) = self.android.screen().await? {
-                if let Some(need) = self.need(&next) {
+                if let Some(need) = self.need(&next, words) {
                     return Err(Trouble::Need(need));
                 }
-                if !self.app.cards(&next).is_empty() {
+                strange = self.app.list.find(&next).is_none()
+                    || self.app.is_about(&next, words) == Some(false);
+                if !strange && !self.app.cards(&next).is_empty() {
                     return Ok(Some(next));
                 }
             }
             self.android.pause(Duration::from_millis(1200)).await;
         }
+        if strange {
+            return Err(Trouble::Need(Need::UnknownScreen));
+        }
+        // An Android that went away is not the end of a list.
+        self.android.process(&self.app.package).await?;
         Ok(None)
     }
 
@@ -322,15 +363,12 @@ impl Visit<'_> {
         };
         for _ in 0..SCREENS {
             loop {
-                let found =
-                    touchable(self.app, &screen)
-                        .into_iter()
-                        .find_map(|(title, price, at)| {
-                            let one = wanted
-                                .iter()
-                                .position(|one| one.title == title && one.price == price)?;
-                            Some((one, at))
-                        });
+                let found = touchable(self.app, &screen)
+                    .into_iter()
+                    .find_map(|(offer, at)| {
+                        let one = wanted.iter().position(|one| one.is(&offer))?;
+                        Some((one, at))
+                    });
                 let Some((one, at)) = found else { break };
                 // Tried once, whatever comes of it.
                 let one = wanted.swap_remove(one);
@@ -352,7 +390,7 @@ impl Visit<'_> {
             if wanted.is_empty() {
                 break;
             }
-            match self.next_screen(&screen).await? {
+            match self.next_screen(&screen, words).await? {
                 Some(next) => screen = next,
                 None => break,
             }
@@ -371,7 +409,7 @@ impl Visit<'_> {
             let Some(page) = self.android.screen().await? else {
                 continue;
             };
-            if let Some(need) = self.need(&page) {
+            if let Some(need) = self.need(&page, title) {
                 return Err(Trouble::Need(need));
             }
             if let Some(node) = way.page.find(&page) {

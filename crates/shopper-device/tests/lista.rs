@@ -149,8 +149,8 @@ fn an_offer_is_touched_on_its_title_and_only_when_it_can_be_seen() {
     let app = app();
     let places = touchable(&app, &screen("lista-2"));
     assert_eq!(places.len(), 4);
-    for (title, price, (x, y)) in places {
-        assert!(price.is_some(), "{title}");
+    for (offer, (x, y)) in places {
+        assert!(offer.price.is_some(), "{}", offer.title);
         assert!((32..=1048).contains(&x) && (72..2187).contains(&y));
     }
 }

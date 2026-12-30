@@ -80,17 +80,25 @@ impl Shop {
         }
         let answer = request.send().await.context("a loja não respondeu")?;
         let status = answer.status();
-        if status == StatusCode::UNAUTHORIZED && !self.token.is_empty() {
+        if status == StatusCode::UNAUTHORIZED {
             // A proxy in front may refuse as well: only the shop's own words
             // mean that the device was taken away.
             let ours = answer
                 .json::<serde_json::Value>()
                 .await
                 .is_ok_and(|body| body["code"] == "unauthorized");
+            if ours && self.token.is_empty() {
+                bail!(
+                    "o código está errado, já foi usado ou venceu; gere outro em Lojas, Aparelhos"
+                );
+            }
             if ours {
                 return Err(Removed.into());
             }
             bail!("algo na frente da loja pediu identificação; o caminho /api/v1/devices precisa passar direto");
+        }
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            bail!("muitos códigos errados em pouco tempo; espere um minuto");
         }
         if status.is_redirection() {
             bail!("a loja respondeu com um desvio; o caminho /api/v1/devices precisa passar direto pelo proxy");

@@ -11,7 +11,7 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use maud::{html, Html};
 use shopper_domain::auth::{Principal, Scope};
-use shopper_domain::devices::{Need, PICTURE_PATH};
+use shopper_domain::devices::{AppState, Need, PICTURE_PATH};
 use shopper_domain::{DeviceId, ListingId, PictureId, SourceId, ValidatedUrl};
 use shopper_engine::devices::{Asker, DeviceStore, DeviceView, LinkOutcome, PairingCode};
 use shopper_engine::Engine;
@@ -69,7 +69,7 @@ pub fn section(shell: &Shell, engine: &Arc<Engine>, principal: &Principal) -> Ht
                 h3 { "Lojas lidas por aparelho" }
                 ul.watches { @for store in &stores { (store_row(shell, store, may)) } }
             }
-            @if let Some(code) = &code { (steps(shell, engine, code)) }
+            @if let Some(code) = &code { (steps(shell, engine, code, devices.is_empty())) }
             @if may {
                 form method="post" action="/ui/devices" {
                     input type="hidden" name="_csrf" value=(shell.csrf);
@@ -81,7 +81,11 @@ pub fn section(shell: &Shell, engine: &Arc<Engine>, principal: &Principal) -> Ht
     }
 }
 
-fn steps(shell: &Shell, engine: &Engine, code: &PairingCode) -> Html {
+/// Where the program and the whole guide are.
+const GUIDE: &str = "https://github.com/Mpaape/paapeshopper/blob/main/deploy/device-host/GUIA.md";
+
+/// From a telephone in a drawer to its first search.
+fn steps(shell: &Shell, engine: &Engine, code: &PairingCode, first: bool) -> Html {
     let shop = engine
         .config()
         .public_url
@@ -93,9 +97,20 @@ fn steps(shell: &Shell, engine: &Engine, code: &PairingCode) -> Html {
         div.pairing {
             p { "Código para o aparelho novo" }
             p.code { (shown) }
-            p.muted { "Vale uma vez e vence " (until(shell.now, code.expires_at)) "." }
-            p { "No computador em que o Android está ligado, com o nome que ele tem em " code { "adb devices" } ":" }
-            pre { "paapeshopper-aparelho parear --loja " (shop) " --codigo " (shown) " --serial NOME --nome \"Sala\"\npaapeshopper-aparelho rodar" }
+            p.muted { "Vale uma vez e vence " (until(shell.now, code.expires_at)) ". Se vencer, gere outro: o resto do que você fez continua valendo." }
+            details open[first] {
+                summary { "Preparar o aparelho e o computador" }
+                ol {
+                    li { "No aparelho, instale o aplicativo da loja e entre na sua conta. A senha fica só nele." }
+                    li { "Ligue a depuração USB: em Configurações, Sobre o telefone, toque sete vezes em Número da versão (ou Número de compilação). Depois, em Opções do desenvolvedor, ligue Depuração USB e Permanecer ativo." }
+                    li { "Tire a senha da tela de bloqueio, ou deixe a tela sempre desbloqueada. Bloqueado, o aparelho não busca." }
+                    li { "Ligue o aparelho, pelo USB, a um computador que fique ligado. Na tela dele, toque em Permitir e marque Sempre permitir." }
+                    li { "Nesse computador, instale o " code { "adb" } " e o programa " code { "paapeshopper-aparelho" } ". O " a href=(GUIDE) target="_blank" rel="noopener noreferrer" { "guia de instalação" } " diz onde pegar os dois, no Windows e no Linux." }
+                }
+            }
+            p { "No computador, com o aparelho ligado a ele:" }
+            pre { "paapeshopper-aparelho parear --loja " (shop) " --codigo " (shown) " --nome \"Sala\"\npaapeshopper-aparelho rodar" }
+            p.muted { "O aparelho aparece aqui em alguns segundos. Depois, leia os termos da loja e decida se quer ligá-la." }
         }
     }
 }
@@ -257,6 +272,20 @@ fn row(shell: &Shell, device: &DeviceView, stores: &[DeviceStore], may: bool) ->
         .filter(|app| app.searchable() && is_on(&app.app))
         .map(|app| app.name.as_str())
         .collect();
+    let missing: Vec<&str> = device
+        .apps
+        .iter()
+        .filter(|app| app.proven && app.need == Some(Need::AppMissing))
+        .map(|app| app.name.as_str())
+        .collect();
+    // With an application of one store the others are not missed.
+    let has_none = !device.apps.iter().any(AppState::searchable);
+    let undecided = device.apps.iter().any(|app| {
+        app.searchable()
+            && stores
+                .iter()
+                .any(|store| store.app == app.app && store.consent.is_none())
+    });
     html! {
         li.watch.glass {
             i.dot data-tone=(tone) {}
@@ -266,6 +295,10 @@ fn row(shell: &Shell, device: &DeviceView, stores: &[DeviceStore], may: bool) ->
                 p {
                     @if ready.is_empty() { "Não procura em nenhuma loja" }
                     @else { "Procura em " (ready.join(", ")) }
+                    @if ready.is_empty() && undecided { ". Falta você decidir, em Lojas lidas por aparelho." }
+                }
+                @if device.online && has_none && !missing.is_empty() {
+                    p.problem { "Instale neste aparelho: " (missing.join(", ")) ". Depois entre na sua conta nele." }
                 }
                 @for app in &device.apps {
                     @match app.need {

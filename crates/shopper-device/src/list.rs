@@ -443,9 +443,8 @@ impl List {
     }
 }
 
-/// The offers a screen shows by title and price, with the place to touch to
-/// open each. Only those whose title can be touched.
-pub fn touchable(app: &App, screen: &Screen) -> Vec<(String, Option<Money>, (i32, i32))> {
+/// The offers a screen shows, with the place to touch to open each. Only those whose title can be touched.
+pub fn touchable(app: &App, screen: &Screen) -> Vec<(ReadOffer, (i32, i32))> {
     let Some(area) = visible_area(app, screen) else {
         return Vec::new();
     };
@@ -458,7 +457,7 @@ pub fn touchable(app: &App, screen: &Screen) -> Vec<(String, Option<Money>, (i32
                 .iter()
                 .find(|node| app.parts.title.iter().any(|way| way.matches(node)))?;
             let inside = title.rect.top > area.top && title.rect.bottom < area.bottom;
-            inside.then(|| (offer.title, offer.price, title.rect.center()))
+            inside.then(|| (offer, title.rect.center()))
         })
         .collect()
 }

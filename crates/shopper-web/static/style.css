@@ -387,6 +387,8 @@ select option { background: var(--solid); color: var(--ink); }
 .pairing { display: grid; gap: 8px; padding: 16px 20px; border-radius: var(--radius-s); background: var(--field); }
 .pairing .code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 32px; font-weight: 640; letter-spacing: .06em; }
 .pairing pre { overflow-x: auto; }
+.pairing summary { cursor: pointer; }
+.pairing ol { display: grid; gap: 8px; padding: 8px 0 8px 22px; list-style: decimal; }
 .panel.terms { max-width: 640px; }
 .terms ul { display: grid; gap: 8px; padding-left: 20px; list-style: disc; }
 .terms .fields { padding-top: 8px; }

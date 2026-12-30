@@ -1,5 +1,6 @@
 //! The Android at the other end of `adb`, by a cable or an emulator.
 
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -44,9 +45,89 @@ fn plain<'a>(text: &'a str, also: &[u8]) -> Result<&'a str> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || also.contains(&b))
     {
-        bail!("refused a value with unexpected characters");
+        bail!("valor recusado: tem caracteres inesperados");
     }
     Ok(text)
+}
+
+/// Where `adb` is: on the path of the system, or where the tools of Android
+/// are usually installed.
+pub fn find_adb() -> String {
+    let name = format!("adb{}", std::env::consts::EXE_SUFFIX);
+    let folder =
+        |variable: &str, rest: &str| Some(PathBuf::from(std::env::var_os(variable)?).join(rest));
+    let mut places: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|path| std::env::split_paths(&path).collect())
+        .unwrap_or_default();
+    places.extend(
+        [
+            folder("ANDROID_HOME", "platform-tools"),
+            folder("LOCALAPPDATA", "Android/Sdk/platform-tools"),
+            folder("HOME", "Android/Sdk/platform-tools"),
+        ]
+        .into_iter()
+        .flatten(),
+    );
+    places
+        .into_iter()
+        .map(|place| place.join(&name))
+        .find(|place| place.is_file())
+        .map_or(name, |place| place.to_string_lossy().into_owned())
+}
+
+/// Name and state of each Android, as `adb devices` lists them.
+fn joined(list: &str) -> Vec<(&str, &str)> {
+    list.lines()
+        .skip_while(|line| !line.starts_with("List of devices"))
+        .skip(1)
+        .filter_map(|line| line.split_once('\t'))
+        .map(|(name, state)| (name.trim(), state.trim()))
+        .collect()
+}
+
+/// The Android to pair, before a code is spent on it: the one asked for, or
+/// the only one there is.
+fn choose(list: &str, asked: Option<&str>) -> Result<String> {
+    let all = joined(list);
+    let names = || {
+        all.iter()
+            .map(|(name, _)| *name)
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let (name, state) = match asked {
+        Some(asked) => *all
+            .iter()
+            .find(|(name, _)| *name == asked)
+            .with_context(|| match all.is_empty() {
+                true => format!("o adb não vê {asked}, nem outro Android; confira o cabo e a depuração USB"),
+                false => format!("o adb não vê {asked}; ele vê: {}", names()),
+            })?,
+        None => match all.as_slice() {
+            [] => bail!("o adb não vê nenhum Android; ligue o cabo e a depuração USB, ou inicie o Android virtual"),
+            [only] => *only,
+            _ => bail!("há mais de um Android; escolha um com --serial: {}", names()),
+        },
+    };
+    match state {
+        "device" => Ok(name.to_owned()),
+        "unauthorized" => bail!("{name} ainda não aceita este computador; toque em Permitir na tela dele e marque Sempre permitir"),
+        state if state.starts_with("no permissions") => {
+            bail!("este usuário não tem acesso ao USB de {name}; veja a parte do Linux no guia")
+        }
+        other => bail!("{name} não está pronto ({other}); espere ele ligar e tente de novo"),
+    }
+}
+
+/// Asks `adb` which Android to pair.
+pub async fn android_to_pair(program: &str, asked: Option<&str>) -> Result<String> {
+    let mut command = Command::new(program);
+    command.arg("devices").stdin(Stdio::null());
+    let done = tokio::time::timeout(Duration::from_secs(30), command.output())
+        .await
+        .context("o adb não respondeu a tempo")?
+        .context("não encontrei o adb; instale-o ou diga onde está com --adb")?;
+    choose(&String::from_utf8_lossy(&done.stdout), asked)
 }
 
 impl Adb {
@@ -69,8 +150,8 @@ impl Adb {
         command.creation_flags(0x0800_0000); // no window of its own
         let done = tokio::time::timeout(Duration::from_secs(limit), command.output())
             .await
-            .context("the Android did not answer in time")?
-            .context("could not start adb; tell where it is with --adb")?;
+            .context("o Android não respondeu a tempo")?
+            .context("não encontrei o adb; instale-o ou diga onde está com --adb")?;
         if !done.status.success() {
             bail!(
                 "adb: {}",
@@ -163,7 +244,7 @@ impl Android for Adb {
     async fn shot(&self) -> Result<DynamicImage> {
         let png = self.run(&["exec-out", "screencap -p"], 30).await?;
         image::load_from_memory_with_format(&png, image::ImageFormat::Png)
-            .context("the Android did not give a picture")
+            .context("o Android não entregou a foto da tela")
     }
 
     async fn tap(&self, (x, y): (i32, i32)) -> Result<()> {
@@ -200,5 +281,33 @@ mod tests {
         }
         assert!(plain("https://store.example.org/a?b=%20c", b":/.%-_?=&").is_ok());
         assert!(plain("https://store.example.org/a'; reboot", b":/.%-_?=&").is_err());
+    }
+
+    #[test]
+    fn the_android_is_chosen_before_a_code_is_spent() {
+        let list = |lines: &str| {
+            format!("* daemon started successfully\r\nList of devices attached\r\n{lines}\r\n")
+        };
+        let one = list("R5CT0000000\tdevice\r\n");
+        assert_eq!(choose(&one, None).unwrap(), "R5CT0000000");
+        assert_eq!(choose(&one, Some("R5CT0000000")).unwrap(), "R5CT0000000");
+        let two = list("R5CT0000000\tdevice\r\nemulator-5554\toffline\r\n");
+        assert_eq!(choose(&two, Some("R5CT0000000")).unwrap(), "R5CT0000000");
+        for (list, asked, says) in [
+            (list(""), None, "nenhum Android"),
+            (list(""), Some("x"), "cabo"),
+            (one, Some("R5CT"), "ele vê: R5CT0000000"),
+            (two.clone(), None, "mais de um"),
+            (two, Some("emulator-5554"), "não está pronto"),
+            (list("R5\tunauthorized"), None, "Sempre permitir"),
+            (
+                list("R5\tno permissions (missing udev rules?); see [http://x]"),
+                None,
+                "Linux",
+            ),
+        ] {
+            let error = choose(&list, asked).unwrap_err().to_string();
+            assert!(error.contains(says), "{error}");
+        }
     }
 }
