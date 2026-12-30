@@ -274,6 +274,8 @@ async fn a_server_cut_off_from_the_network_does_not_leave_the_stores_alone_after
     *town.stores[0].answer.lock().unwrap() = Ok(vec!["SNES nove"]);
     let shown = look(&town, &ana, "snes nove", false).await;
     assert_eq!(shown.status.status, SearchState::Partial);
+    let paused = |s: &&shopper_domain::search::SourceStatus| s.was_left_alone();
+    assert_eq!(shown.status.sources.iter().filter(paused).count(), 1);
 }
 
 #[tokio::test]

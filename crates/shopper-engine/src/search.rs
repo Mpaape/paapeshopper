@@ -875,7 +875,8 @@ async fn run_one_source(
             let error = shopper_domain::SourceError::new(
                 ErrorCode::UpstreamUnavailable,
                 format!(
-                    "circuit open after {} consecutive failures; next probe after {}",
+                    "{} after {} consecutive failures; next probe after {}",
+                    SourceStatus::LEFT_ALONE,
                     health.consecutive_failures,
                     health
                         .circuit_open_until

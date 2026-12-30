@@ -447,6 +447,14 @@ pub fn store_state(state: SourceRunState) -> (&'static str, &'static str) {
     }
 }
 
+fn state_of(source: &SourceStatus) -> &'static str {
+    if source.was_left_alone() {
+        "Em pausa por até 15 minutos, depois de falhar três vezes"
+    } else {
+        store_state(source.status).1
+    }
+}
+
 fn answered(source: &SourceStatus) -> bool {
     !matches!(
         source.status,
@@ -503,7 +511,7 @@ fn progress(shell: &Shell, ask: &Ask, results: &Results) -> Html {
                 div.stores-pop.glass {
                     ul {
                         @for source in listed {
-                            @let (tone, text) = store_state(source.status);
+                            @let (tone, text) = (store_state(source.status).0, state_of(source));
                             li {
                                 i.dot data-tone=(tone) {}
                                 b { (shell.store(&source.source_id)) }
@@ -584,7 +592,7 @@ fn who_answered(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     let good: Vec<String> = good.iter().map(|s| shell.store(&s.source_id)).collect();
     let failed: Vec<String> = bad
         .iter()
-        .map(|s| because(&shell.store(&s.source_id), store_state(s.status).1))
+        .map(|s| because(&shell.store(&s.source_id), state_of(s)))
         .collect();
     // The ones a person turned off are a number, not news.
     let (off, missing): (Vec<_>, Vec<_>) = results

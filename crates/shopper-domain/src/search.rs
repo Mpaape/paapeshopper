@@ -311,6 +311,17 @@ pub struct SourceStatus {
 }
 
 impl SourceStatus {
+    /// How the message begins when a store that failed several times was not
+    /// asked in this search.
+    pub const LEFT_ALONE: &str = "circuit open";
+
+    /// It was not asked: nothing is known of how it is now.
+    pub fn was_left_alone(&self) -> bool {
+        self.message
+            .as_deref()
+            .is_some_and(|message| message.starts_with(Self::LEFT_ALONE))
+    }
+
     pub fn pending(source_id: SourceId) -> Self {
         Self {
             source_id,
