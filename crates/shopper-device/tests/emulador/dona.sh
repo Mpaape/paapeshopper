@@ -28,6 +28,15 @@ says() {
   cat "$folder"/*.log
   exit 1
 }
+# A picture of the part about devices, wide and as on a telephone, for a person.
+photo() {
+  mkdir -p target/conferir
+  page | sed "s#<head>#<head><base href=\"$loja/\">#" >"$folder/$1.html"
+  for wide in 1280 500; do
+    google-chrome --headless --no-sandbox --disable-gpu --hide-scrollbars --window-size="$wide,1500" \
+      --screenshot="target/conferir/$1-$wide.png" "file://$folder/$1.html" 2>/dev/null || true
+  done
+}
 command_of_page() {
   csrf=$(page | sed -n 's/.*name="_csrf" value="\([^"]*\)".*/\1/p' | sed -n 1p)
   curl -sf -b "shopper_session=$token" --data-urlencode "_csrf=$csrf" -d action=code "$loja/ui/devices"
@@ -36,6 +45,7 @@ command_of_page() {
 
 says "Adicionar aparelho"
 pair=$(command_of_page)
+photo codigo
 echo "$pair" | sed 's/--codigo [^ ]*/--codigo .../'
 eval "$pair"
 again=$(eval "$pair" 2>&1 || true)
@@ -46,6 +56,7 @@ paapeshopper-aparelho --registro "$folder/aparelho.log" rodar &
 says "Ligado e livre"
 # A clean Android has no application of a store.
 says "Instale neste aparelho: Mercado Livre"
+photo pareado
 
 # The Android stops answering: the page says so, and it comes back by itself.
 adb emu avd pause
