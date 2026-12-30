@@ -1,0 +1,35 @@
+# The store search of Oracle Commerce Cloud. One record is one variant.
+search:
+  transport: http_json
+  supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+  request:
+    path: "{root}/ccstore/v1/search"
+    query:
+      Ntt: { from: query.text }
+      Nrpp: { value: "{page_size}" }
+  items: { json: "resultsList.records" }
+  fields:
+    native_id: { json: "records.0.attributes.[sku.repositoryId].0", required: true }
+    title:
+      json: "records.0.attributes.[{title_from}.displayName].0|records.0.attributes.[product.displayName].0"
+      required: true
+      transform: [decode_html, collapse_whitespace]
+    url: { json: "records.0.attributes.[product.route].0", required: true, transform: absolute_url }
+    price:
+      json: "records.0.attributes.[sku.activePrice].0"
+      transform:
+        # Six decimals, as the platform writes them.
+        - { type: regex_replace, pattern: '(\.\d{2})\d*$', replacement: '$1' }
+        - { type: money, locale: en-US, currency: BRL }
+    previous_price:
+      json: "records.0.attributes.[sku.listPrice].0"
+      transform:
+        # Six decimals, as the platform writes them.
+        - { type: regex_replace, pattern: '(\.\d{2})\d*$', replacement: '$1' }
+        - { type: money, locale: en-US, currency: BRL }
+    image:
+      json: "records.0.attributes.[sku.listingMediumImageURL].0|records.0.attributes.[product.primaryFullImageURL].0"
+      transform: absolute_url
+    availability: { json: "records.0.attributes.[sku.availabilityStatus].0", transform: availability }
+    category: { json: "records.0.attributes.[parentCategory.displayName].0", transform: trim }
+    attr.marca: { json: "records.0.attributes.[product.brand].0", transform: trim }

@@ -14,7 +14,7 @@ const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'~');
 use scraper::{ElementRef, Html};
 use serde_json::Value as Json;
-use shopper_domain::normalize::sanitize_text;
+use shopper_domain::normalize::{matching_key, sanitize_text, terms};
 use shopper_domain::source::{ResolvedNativeKey, SourcePage, SourceQuery};
 use shopper_domain::{
     Availability, Condition, ErrorCode, FieldProvenance, Installments, ListingDraft, Location,
@@ -96,13 +96,22 @@ pub fn build_search_request(
         .map_err(|_| source_err(ErrorCode::InvalidRequest, "search path cannot be resolved"))?;
     let mut parsed = url::Url::parse(joined.as_str())
         .map_err(|_| source_err(ErrorCode::InternalError, "invalid compiled request URL"))?;
-    {
-        let mut pairs = parsed.query_pairs_mut();
-        for (name, binding) in &op.query {
-            if let Some(value) = binding_value(binding, query) {
-                pairs.append_pair(name, &value);
-            }
-        }
+    // A space is %20, which every server reads; some refuse the `+` of forms.
+    // Without a value there is no `?` either: robots.txt tells `/busca/ssd`
+    // from `/busca/ssd?`.
+    let pairs: Vec<String> = op
+        .query
+        .iter()
+        .filter_map(|(name, binding)| {
+            let value = binding_value(binding, query)?;
+            Some(format!(
+                "{name}={}",
+                utf8_percent_encode(&value, PATH_SEGMENT)
+            ))
+        })
+        .collect();
+    if !pairs.is_empty() {
+        parsed.set_query(Some(&pairs.join("&")));
     }
     allowed_request_url(
         source,
@@ -201,6 +210,60 @@ fn json_after(text: &str, marker: &str) -> Result<Json, SourceError> {
         })
 }
 
+/// The product a page describes to search engines in its JSON-LD.
+fn product_of_page(body: &str) -> Result<Json, SourceError> {
+    let mut rest = body;
+    while let Some(at) = rest.find("<script") {
+        let tag = &rest[at + "<script".len()..];
+        let Some((head, content)) = tag.split_once('>') else {
+            break;
+        };
+        let Some(close) = content.find("</script") else {
+            break;
+        };
+        if head.contains("application/ld+json") {
+            let text = &content[..close];
+            // Some shops leave the line breaks of a description as they are.
+            let data = serde_json::from_str::<Json>(text.trim()).or_else(|_| {
+                let clean: String = text
+                    .chars()
+                    .map(|c| if c.is_control() { ' ' } else { c })
+                    .collect();
+                serde_json::from_str(clean.trim())
+            });
+            if let Some(product) = data.ok().and_then(find_product) {
+                return Ok(product);
+            }
+        }
+        rest = &content[close..];
+    }
+    Err(source_err(
+        ErrorCode::SelectorDrift,
+        "the page does not describe a product",
+    ))
+}
+
+fn find_product(data: Json) -> Option<Json> {
+    let is = |fields: &serde_json::Map<String, Json>, wanted: &str| match fields.get("@type") {
+        Some(Json::String(kind)) => kind == wanted,
+        Some(Json::Array(kinds)) => kinds.iter().any(|kind| kind == wanted),
+        _ => false,
+    };
+    match data {
+        Json::Array(items) => items.into_iter().find_map(find_product),
+        Json::Object(mut fields) => {
+            if is(&fields, "Product") {
+                return Some(Json::Object(fields));
+            }
+            ["@graph", "hasVariant", "mainEntity"]
+                .iter()
+                .filter_map(|inside| fields.remove(*inside))
+                .find_map(find_product)
+        }
+        _ => None,
+    }
+}
+
 /// The text of `<script id="...">`. A script ends at its closing tag whatever
 /// is inside, so the page around it does not have to be built.
 fn script_by_id<'a>(body: &'a str, id: &str) -> Option<&'a str> {
@@ -256,6 +319,7 @@ fn read_document(op: &CompiledOperation, body: &str) -> Result<Json, SourceError
         Transport::Json => serde_json::from_str(body)
             .map_err(|_| source_err(ErrorCode::InvalidPayload, "response is not valid JSON")),
         Transport::NextFlight | Transport::EmbeddedJson => extract_embedded_json(op, body),
+        Transport::ProductPage => product_of_page(body),
         Transport::Html | Transport::Vtex => Err(source_err(
             ErrorCode::InternalError,
             "this transport does not read a JSON document",
@@ -332,13 +396,12 @@ pub fn extract_search_page(
                 "compiled plan has no items locator",
             ));
         };
+        if marked(&op.no_results, &Page::Html(&document)) {
+            return Ok(empty_page(op));
+        }
         let elements: Vec<ElementRef<'_>> = document.select(items_selector).collect();
         if elements.is_empty() {
-            let confirmed = match &op.empty_marker {
-                Some(Locator::Css(marker)) => document.select(marker).next().is_some(),
-                _ => false,
-            };
-            if confirmed {
+            if marked(&op.empty_marker, &Page::Html(&document)) {
                 return Ok(empty_page(op));
             }
             return Err(source_err(
@@ -364,13 +427,13 @@ pub fn extract_search_page(
             "compiled plan has no items locator",
         ));
     };
-    let Some(path) = paths.first() else {
-        return Err(source_err(
-            ErrorCode::InternalError,
-            "compiled plan has no items locator",
-        ));
-    };
-    let items = match json_path(&document, path) {
+    if marked(&op.no_results, &Page::Json(&document)) {
+        return Ok(empty_page(op));
+    }
+    // A word can lead to a page of another kind, which keeps its products in
+    // another place.
+    let found = paths.iter().find_map(|path| json_path(&document, path));
+    let items = match found {
         Some(Json::Array(items)) => items,
         Some(_) => {
             return Err(source_err(
@@ -379,13 +442,7 @@ pub fn extract_search_page(
             ))
         }
         None => {
-            let confirmed = match &op.empty_marker {
-                Some(Locator::Json(markers)) => {
-                    markers.iter().any(|marker| json_truthy(&document, marker))
-                }
-                _ => false,
-            };
-            if confirmed {
+            if marked(&op.empty_marker, &Page::Json(&document)) {
                 return Ok(empty_page(op));
             }
             return Err(source_err(
@@ -411,7 +468,7 @@ pub fn extract_search_page(
 }
 
 /// The store said it has nothing for these words.
-fn empty_page(op: &CompiledOperation) -> SourcePage {
+pub fn empty_page(op: &CompiledOperation) -> SourcePage {
     SourcePage {
         listings: Vec::new(),
         next_page: None,
@@ -422,12 +479,57 @@ fn empty_page(op: &CompiledOperation) -> SourcePage {
     }
 }
 
+enum Page<'a> {
+    Html(&'a Html),
+    Json(&'a Json),
+}
+
+/// Whether the page carries the sign the manifest describes.
+fn marked(sign: &Option<Locator>, page: &Page<'_>) -> bool {
+    match (sign, page) {
+        (Some(Locator::Css(selector)), Page::Html(document)) => {
+            document.select(selector).next().is_some()
+        }
+        (Some(Locator::Says(selector, pattern)), Page::Html(document)) => {
+            document.select(selector).any(|element| {
+                let words: Vec<&str> = element.text().flat_map(str::split_whitespace).collect();
+                pattern.is_match(&words.join(" "))
+            })
+        }
+        (Some(Locator::Json(paths)), Page::Json(document)) => {
+            paths.iter().any(|path| json_truthy(document, path))
+        }
+        (Some(Locator::JsonSays(paths, pattern)), Page::Json(document)) => paths
+            .iter()
+            .filter_map(|path| json_path(document, path)?.as_str())
+            .any(|text| pattern.is_match(text)),
+        _ => false,
+    }
+}
+
+/// Whether a title has one of the words asked, in the singular or not.
+fn shares_a_word(title: &str, asked: &[String]) -> bool {
+    let title = matching_key(title);
+    asked.is_empty() || asked.iter().any(|word| title.contains(word.as_str()))
+}
+
 fn finish_search_page(
     op: &CompiledOperation,
     query: &SourceQuery,
-    listings: Vec<ListingDraft>,
+    mut listings: Vec<ListingDraft>,
     rejected: u32,
 ) -> Result<SourcePage, SourceError> {
+    if op.require_words && !listings.is_empty() {
+        let asked: Vec<String> = terms(&query.text)
+            .into_iter()
+            .filter(|word| word.chars().count() > 2)
+            .map(|word| word.strip_suffix('s').map(str::to_owned).unwrap_or(word))
+            .collect();
+        listings.retain(|draft| shares_a_word(&draft.title, &asked));
+        if listings.is_empty() {
+            return Ok(empty_page(op));
+        }
+    }
     if listings.is_empty() && rejected > 0 {
         return Err(source_err(
             ErrorCode::InvalidListing,
@@ -538,7 +640,8 @@ fn extract_json_field(value: &Json, field: &CompiledField) -> Option<String> {
                 let photos: Vec<&str> = items.iter().filter_map(Json::as_str).collect();
                 return (!photos.is_empty()).then(|| photos.join("\n"));
             }
-            _ => return None,
+            // The next path may be the one that leads to the value itself.
+            _ => continue,
         }
     }
     None
@@ -761,12 +864,8 @@ fn build_draft(
     let title = title.ok_or("listing has no title")?;
 
     // URL: extracted, otherwise built from the manifest template.
-    if url.is_none() {
-        if op.item_url.is_some() {
-            url = Some(
-                item_url(source, op, &native_id).ok_or("item URL template cannot be resolved")?,
-            );
-        }
+    if url.is_none() && op.item_url.is_some() {
+        url = Some(item_url(source, op, &native_id).ok_or("item URL template cannot be resolved")?);
     }
     let url = url.ok_or("listing has no URL")?;
     if !url
@@ -1037,7 +1136,7 @@ operations:
         let url = build_search_request(&source, op, &query("snes original", 2)).unwrap();
         assert_eq!(
             url.as_str(),
-            "https://example.invalid/busca?page=2&q=snes+original"
+            "https://example.invalid/busca?page=2&q=snes%20original"
         );
         let detail = source.operation(OperationName::GetListing).unwrap();
         let listing = build_listing_request(&source, detail, "snes 1/2").unwrap();

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::manifest::RawOperation;
+use crate::manifest::{RawField, RawOperation};
 
 const DEFAULT_PAGE_SIZE: u16 = 12;
 
@@ -15,6 +15,7 @@ pub enum PlatformKind {
     VtexCatalog,
     VtexSearch,
     Woocommerce,
+    OracleCommerce,
 }
 
 impl PlatformKind {
@@ -23,6 +24,7 @@ impl PlatformKind {
             Self::VtexCatalog => include_str!("../platforms/vtex_catalog.yaml"),
             Self::VtexSearch => include_str!("../platforms/vtex_search.yaml"),
             Self::Woocommerce => include_str!("../platforms/woocommerce.yaml"),
+            Self::OracleCommerce => include_str!("../platforms/oracle_commerce.yaml"),
         }
     }
 
@@ -30,7 +32,7 @@ impl PlatformKind {
     pub fn image_domains(self) -> &'static [&'static str] {
         match self {
             Self::VtexCatalog | Self::VtexSearch => &["vtexassets.com", "vteximg.com.br"],
-            Self::Woocommerce => &[],
+            Self::Woocommerce | Self::OracleCommerce => &[],
         }
     }
 }
@@ -49,6 +51,31 @@ pub struct RawPlatform {
     /// product is asked for fewer.
     #[serde(default)]
     pub page_size: Option<u16>,
+    /// Whether one listing can be read by itself; some stores answer only
+    /// searches.
+    #[serde(default = "yes")]
+    pub detail: bool,
+    /// Which name says what is sold, where the platform has two.
+    #[serde(default)]
+    pub title_from: NamedBy,
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NamedBy {
+    #[default]
+    Product,
+    Sku,
+}
+
+/// The fields of a product page read from what it says of itself.
+pub(crate) fn product_page_fields() -> Result<BTreeMap<String, RawField>, String> {
+    serde_yaml_ng::from_str(include_str!("../platforms/product_page.yaml"))
+        .map_err(|e| format!("product page template: {e}"))
 }
 
 /// Writes the operations of a store from the ones of its platform.
@@ -77,6 +104,13 @@ pub fn operations(shared: &RawPlatform) -> Result<BTreeMap<String, RawOperation>
         .template()
         .replace("{root}", root)
         .replace("{product_path}", &product_path)
+        .replace(
+            "{title_from}",
+            match shared.title_from {
+                NamedBy::Product => "product",
+                NamedBy::Sku => "sku",
+            },
+        )
         .replace("{page_size}", &page_size.to_string())
         .replace("{last}", &(page_size - 1).to_string());
     let mut value: serde_yaml_ng::Value =
@@ -84,5 +118,10 @@ pub fn operations(shared: &RawPlatform) -> Result<BTreeMap<String, RawOperation>
     value
         .apply_merge()
         .map_err(|e| format!("platform template: {e}"))?;
-    serde_yaml_ng::from_value(value).map_err(|e| format!("platform template: {e}"))
+    let mut operations: BTreeMap<String, RawOperation> =
+        serde_yaml_ng::from_value(value).map_err(|e| format!("platform template: {e}"))?;
+    if !shared.detail {
+        operations.remove("get_listing");
+    }
+    Ok(operations)
 }

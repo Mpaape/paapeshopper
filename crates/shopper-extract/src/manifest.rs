@@ -178,6 +178,8 @@ pub enum RawTransport {
     /// The stream of a Next.js page (`self.__next_f.push`), joined and read
     /// from `script.after`.
     HttpNextFlight,
+    /// What a product page says of itself to search engines (schema.org).
+    HttpProductPage,
     /// Products as VTEX answers them, in the catalogue and in the search API.
     VtexProducts,
 }
@@ -200,6 +202,17 @@ pub struct RawOperation {
     pub items: Option<RawLocator>,
     #[serde(default)]
     pub empty_marker: Option<RawLocator>,
+    /// The store says it found nothing although the page shows other things
+    /// to buy: those are not an answer.
+    #[serde(default)]
+    pub no_results: Option<RawLocator>,
+    /// The store answers 404 when it has nothing for a word.
+    #[serde(default)]
+    pub missing_is_empty: bool,
+    /// The store answers any word with something. Listings that share no word
+    /// with the question are left out.
+    #[serde(default)]
+    pub require_words: bool,
     #[serde(default)]
     pub fields: BTreeMap<String, RawField>,
     #[serde(default)]
@@ -280,6 +293,9 @@ pub struct RawLocator {
     /// Only for `script`: the JSON value that follows this text.
     #[serde(default)]
     pub after: Option<String>,
+    /// Only for a marker: what its text says, as a pattern.
+    #[serde(default)]
+    pub pattern: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -326,13 +342,17 @@ pub enum Transport {
     Json,
     EmbeddedJson,
     NextFlight,
+    ProductPage,
     Vtex,
 }
 
 impl Transport {
     /// Fields and locators are JSON paths.
     fn reads_json(self) -> bool {
-        matches!(self, Self::Json | Self::EmbeddedJson | Self::NextFlight)
+        matches!(
+            self,
+            Self::Json | Self::EmbeddedJson | Self::NextFlight | Self::ProductPage
+        )
     }
 
     /// How a field was read, as its provenance says it.
@@ -340,7 +360,7 @@ impl Transport {
         match self {
             Self::Html => "css",
             Self::Json | Self::Vtex => "json",
-            Self::EmbeddedJson | Self::NextFlight => "json_script",
+            Self::EmbeddedJson | Self::NextFlight | Self::ProductPage => "json_script",
         }
     }
 }
@@ -357,6 +377,10 @@ pub enum Script {
 #[derive(Debug, Clone)]
 pub enum Locator {
     Css(scraper::Selector),
+    /// An element whose text says something.
+    Says(scraper::Selector, regex::Regex),
+    /// A JSON text that says something.
+    JsonSays(Vec<Vec<String>>, regex::Regex),
     Json(Vec<Vec<String>>),
 }
 
@@ -455,6 +479,9 @@ pub struct CompiledOperation {
     pub script: Option<Script>,
     pub items: Option<Locator>,
     pub empty_marker: Option<Locator>,
+    pub no_results: Option<Locator>,
+    pub require_words: bool,
+    pub missing_is_empty: bool,
     pub fields: Vec<CompiledField>,
     pub item_url: Option<String>,
     pub price_kind: PriceKind,
@@ -729,7 +756,7 @@ fn compile_policy(raw: &RawPolicy) -> Result<SourcePolicy, String> {
 #[allow(clippy::too_many_arguments)]
 fn compile_operation(
     operation: OperationName,
-    raw: RawOperation,
+    mut raw: RawOperation,
     source_id: &SourceId,
     version: &str,
     base_url: &ValidatedUrl,
@@ -742,8 +769,21 @@ fn compile_operation(
         RawTransport::HttpJson => Transport::Json,
         RawTransport::HttpEmbeddedJson => Transport::EmbeddedJson,
         RawTransport::HttpNextFlight => Transport::NextFlight,
+        RawTransport::HttpProductPage => Transport::ProductPage,
         RawTransport::VtexProducts => Transport::Vtex,
     };
+    if transport == Transport::ProductPage {
+        if operation != OperationName::GetListing {
+            return Err(ManifestError::new(
+                path.named("transport"),
+                "http_product_page reads one listing, not a search",
+            ));
+        }
+        if raw.fields.is_empty() {
+            raw.fields = platform::product_page_fields()
+                .map_err(|m| ManifestError::new(path.named("fields"), m))?;
+        }
+    }
     let api_key_header = match (raw.auth, raw.api_key_header.as_deref()) {
         (AuthKind::ApiKey, Some(header)) => {
             let valid = (1..=64).contains(&header.len())
@@ -946,6 +986,25 @@ fn compile_operation(
             "vtex_products knows its own fields",
         ));
     }
+    let no_results = raw
+        .no_results
+        .as_ref()
+        .map(|loc| compile_locator(loc, transport, &path.named("no_results")))
+        .transpose()?;
+    if operation != OperationName::Search
+        && (no_results.is_some() || raw.require_words || raw.missing_is_empty)
+    {
+        return Err(ManifestError::new(
+            path.named("no_results"),
+            "no_results, require_words and missing_is_empty are only valid for search",
+        ));
+    }
+    if matches!(items, Some(Locator::Says(..) | Locator::JsonSays(..))) {
+        return Err(ManifestError::new(
+            path.named("items"),
+            "items take no pattern",
+        ));
+    }
     match operation {
         OperationName::Search => {
             if items.is_none() && transport != Transport::Vtex {
@@ -1101,6 +1160,9 @@ fn compile_operation(
         script,
         items,
         empty_marker,
+        no_results,
+        require_words: raw.require_words,
+        missing_is_empty: raw.missing_is_empty,
         fields,
         item_url,
         price_kind,
@@ -1146,20 +1208,32 @@ fn compile_locator(
     transport: Transport,
     path: &Path,
 ) -> Result<Locator, ManifestError> {
+    let pattern = match &raw.pattern {
+        None => None,
+        Some(text) if text.is_empty() || text.len() > crate::transforms::MAX_REGEX_LEN => {
+            return Err(ManifestError::new(path.clone(), "invalid pattern length"))
+        }
+        Some(text) => Some(
+            regex::RegexBuilder::new(text)
+                .size_limit(1 << 20)
+                .build()
+                .map_err(|e| ManifestError::new(path.clone(), format!("invalid regex: {e}")))?,
+        ),
+    };
     match (transport, raw.css.as_deref(), raw.json.as_deref()) {
         (Transport::Html, Some(css), None) => {
             let selector = compile_selector(css, path)?;
-            Ok(Locator::Css(selector))
+            Ok(match pattern {
+                Some(pattern) => Locator::Says(selector, pattern),
+                None => Locator::Css(selector),
+            })
         }
         (kind, None, Some(json)) if kind.reads_json() => {
             let paths = parse_json_paths(json, path)?;
-            if paths.len() != 1 {
-                return Err(ManifestError::new(
-                    path.clone(),
-                    "locator takes a single json path",
-                ));
-            }
-            Ok(Locator::Json(paths))
+            Ok(match pattern {
+                Some(pattern) => Locator::JsonSays(paths, pattern),
+                None => Locator::Json(paths),
+            })
         }
         (_, None, Some(_)) => Err(ManifestError::new(
             path.clone(),

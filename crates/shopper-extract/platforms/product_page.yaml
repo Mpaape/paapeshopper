@@ -1,0 +1,14 @@
+# What a product page says of itself to search engines (schema.org Product),
+# read by the http_product_page transport when the manifest names no field.
+title: { json: "name", required: true, transform: [decode_html, collapse_whitespace] }
+price:
+  json: "offers.price|offers.0.price|offers.lowPrice|offers.offers.0.price|offers.0.lowPrice|offers.offers.price"
+  transform: { type: money, locale: en-US, currency: BRL }
+image: { json: "image|image.0|image.url|image.0.url|image.contentUrl", transform: absolute_url }
+availability:
+  json: "offers.availability|offers.0.availability|offers.offers.0.availability|offers.offers.availability"
+  transform: availability
+description: { json: "description", transform: html_text }
+seller: { json: "offers.seller.name|offers.0.seller.name", transform: [decode_html, trim] }
+gtin: { json: "gtin13|gtin|gtin14|gtin12|gtin8|offers.gtin13|offers.0.gtin13" }
+attr.marca: { json: "brand.name|brand|brand.0.name", transform: [decode_html, trim] }
