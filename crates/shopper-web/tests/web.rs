@@ -682,6 +682,46 @@ async fn listing_content_with_scripts_and_markup_stays_inert() {
     assert!(detail_html.contains("rel=\"noopener noreferrer nofollow\""));
 }
 
+#[tokio::test]
+async fn a_search_with_no_offer_shows_no_control_that_would_do_nothing() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("fixtures");
+    copy_dir(&repo_fixtures(), &root);
+    // Both stores answer that they have nothing for this word.
+    let routes = root.join("routes.json");
+    let json = std::fs::read_to_string(&routes).unwrap();
+    let nothing = r#"[
+    { "host": "loja-exemplo.example.invalid", "path": "/busca", "q_contains": "tapete", "file": "loja-exemplo/busca-vazia.html" },
+    { "host": "classificados-exemplo.example.invalid", "path": "/api/search", "q_contains": "tapete", "file": "classificados-exemplo/busca-p2.json" },"#;
+    std::fs::write(&routes, json.replacen('[', nothing, 1)).unwrap();
+    let h = harness_with(root).await;
+
+    let html = finished_results(&h.router, "/search?q=tapete", ADMIN).await;
+    assert!(html.contains("Nenhum anúncio encontrado"), "{html}");
+    assert!(html.contains("<b>0</b> anúncios"));
+    for control in [
+        "id=\"filters\"",
+        "id=\"sort\"",
+        "class=\"phone-bar",
+        "aria-label=\"Ordem dos resultados\"",
+        "aria-label=\"Apresentação\"",
+        "name=\"min\"",
+    ] {
+        assert!(!html.contains(control), "{control}");
+    }
+    // What still means something stays: being told when an offer appears, and
+    // what each store answered.
+    assert!(html.contains("Avisar novidades"));
+    assert!(html.contains("Buscar de novo nas lojas"));
+
+    // A search that found offers which the filters hide keeps every control:
+    // there the way out is to take a filter off.
+    let hidden = finished_results(&h.router, "/search?q=snes&max=1,00", ADMIN).await;
+    assert!(hidden.contains("Nenhum anúncio com estes filtros"));
+    assert!(hidden.contains("id=\"filters\"") && hidden.contains("class=\"phone-bar"));
+    assert!(hidden.contains("Limpar filtros"));
+}
+
 /// The address of the offer page of a title, in a page of results.
 fn listing_of(html: &str, title: &str) -> String {
     let at = html

@@ -135,12 +135,14 @@ select option { background: var(--solid); color: var(--ink); }
 
 /* ---------- results ---------- */
 .shop-in { display: grid; grid-template-columns: 272px minmax(0, 1fr); align-items: start; gap: 24px; }
+.shop-in.alone { grid-template-columns: minmax(0, 1fr); }
 /* The filters stand beside the closing note too: the end of a list does not
    push them up under the header. */
 @media (min-width: 821px) {
   main:has(> .shop) { padding-bottom: 0; }
   main:has(> .shop) .found { padding-bottom: 100px; }
   main:has(> .shop) + footer.site { margin-top: -100px; padding: 40px 24px 40px 320px; }
+  main:has(.shop-in.alone) + footer.site { padding-left: 24px; }
 }
 .stores { position: relative; z-index: 5; min-height: 34px; margin: -8px 0 10px; }
 .stores progress { position: absolute; left: 0; right: 0; top: -4px; width: 100%; height: 2px; border: 0; appearance: none; background: var(--edge-lo); border-radius: 1px; overflow: hidden; }

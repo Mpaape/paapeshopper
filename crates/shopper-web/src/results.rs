@@ -31,25 +31,36 @@ pub fn page(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     )
 }
 
+/// A search that ended with no offer at all has nothing to filter, to order
+/// or to lay out: the page then shows no control that would do nothing.
+fn bare(results: &Results) -> bool {
+    results.status.status.is_terminal() && results.collected == 0
+}
+
 pub fn part(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     let running = !results.status.status.is_terminal();
+    let bare = bare(results);
     html! {
         div.shop #results data-running=(running) data-url=(ask.href()) {
             (progress(shell, ask, results))
-            div.shop-in {
-                aside.filters.sheet.glass #filters aria-label="Filtros" { (filters(shell, ask, results)) }
+            div.shop-in.alone[bare] {
+                @if !bare {
+                    aside.filters.sheet.glass #filters aria-label="Filtros" { (filters(shell, ask, results)) }
+                }
                 section.found aria-label="Resultados" {
                     (head(shell, ask, results))
                     (chips(shell, ask))
                     (body(shell, ask, results))
                 }
             }
-            (phone_bar(ask))
-            div.sheet.sort-sheet.glass #sort {
-                div.sheet-head { h2 { "Ordenar" } a.icon-button href="#main" data-close aria-label="Fechar" { (icon("close")) } }
-                nav.sort-list aria-label="Ordem dos resultados" { (order_links(ask)) }
+            @if !bare {
+                (phone_bar(ask))
+                div.sheet.sort-sheet.glass #sort {
+                    div.sheet-head { h2 { "Ordenar" } a.icon-button href="#main" data-close aria-label="Fechar" { (icon("close")) } }
+                    nav.sort-list aria-label="Ordem dos resultados" { (order_links(ask)) }
+                }
+                a.scrim href="#main" data-close tabindex="-1" aria-hidden="true" {}
             }
-            a.scrim href="#main" data-close tabindex="-1" aria-hidden="true" {}
         }
     }
 }
@@ -72,10 +83,12 @@ fn head(shell: &Shell, ask: &Ask, results: &Results) -> Html {
                 }
             }
             div.found-tools {
-                nav.segmented.wide aria-label="Ordem dos resultados" { (order_links(ask)) }
-                nav.segmented aria-label="Apresentação" {
-                    a href=(ask.laid_out(false).href()) data-swap aria-current=[(!ask.list).then_some("true")] aria-label="Em grade" { (icon("grid")) }
-                    a href=(ask.laid_out(true).href()) data-swap aria-current=[ask.list.then_some("true")] aria-label="Em lista" { (icon("rows")) }
+                @if !bare(results) {
+                    nav.segmented.wide aria-label="Ordem dos resultados" { (order_links(ask)) }
+                    nav.segmented aria-label="Apresentação" {
+                        a href=(ask.laid_out(false).href()) data-swap aria-current=[(!ask.list).then_some("true")] aria-label="Em grade" { (icon("grid")) }
+                        a href=(ask.laid_out(true).href()) data-swap aria-current=[ask.list.then_some("true")] aria-label="Em lista" { (icon("rows")) }
+                    }
                 }
                 (keep(shell, ask))
             }

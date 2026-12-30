@@ -14,7 +14,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
   or list. Filters live in the address, apply at once without moving the page,
   and work without a script. One search answers them all: the stores are not
   asked again. A group of filters whose every choice would leave the same
-  offers is not offered. On a phone, closing the sheet after a change shows the
+  offers is not offered, and a search that found no offer at all shows no
+  filter, order or layout control. On a phone, closing the sheet after a change shows the
   new list from its start.
 - Home shelves from what the app knows: past searches, what the monitors
   found, price drops, favorites, stores by category. Empty ones are not drawn.
