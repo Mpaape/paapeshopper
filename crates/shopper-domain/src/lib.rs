@@ -12,6 +12,7 @@ pub mod ids;
 pub mod listing;
 pub mod money;
 pub mod normalize;
+pub mod official;
 pub mod ordering;
 pub mod ports;
 pub mod search;

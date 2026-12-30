@@ -114,19 +114,28 @@ impl AccountVault {
         account: &SourceAccount,
         plaintext: &[u8],
     ) -> Result<EncryptedAccountSecret, EngineError> {
+        self.seal(&Self::aad(account), plaintext)
+    }
+
+    /// Encrypts under a text that says what the secret is for; it opens only
+    /// under the same text.
+    pub(crate) fn seal(
+        &self,
+        aad: &[u8],
+        plaintext: &[u8],
+    ) -> Result<EncryptedAccountSecret, EngineError> {
         let version = self.version()?.to_owned();
         let key = self.key.as_ref().expect("version checked the key");
         let cipher = XChaCha20Poly1305::new(Key::from_slice(&key.bytes));
         let mut nonce = [0u8; NONCE_BYTES];
         getrandom::fill(&mut nonce)
             .map_err(|_| EngineError::coded(ErrorCode::InternalError, "nonce generation failed"))?;
-        let aad = Self::aad(account);
         let ciphertext = cipher
             .encrypt(
                 XNonce::from_slice(&nonce),
                 Payload {
                     msg: plaintext,
-                    aad: &aad,
+                    aad,
                 },
             )
             .map_err(|_| EngineError::coded(ErrorCode::InternalError, "encryption failed"))?;
@@ -140,6 +149,14 @@ impl AccountVault {
     pub fn decrypt(
         &self,
         account: &SourceAccount,
+        secret: &EncryptedAccountSecret,
+    ) -> Result<Vec<u8>, EngineError> {
+        self.open(&Self::aad(account), secret)
+    }
+
+    pub(crate) fn open(
+        &self,
+        aad: &[u8],
         secret: &EncryptedAccountSecret,
     ) -> Result<Vec<u8>, EngineError> {
         let version = self.version()?;
@@ -157,13 +174,12 @@ impl AccountVault {
                 "account credential nonce is invalid",
             )
         })?;
-        let aad = Self::aad(account);
         cipher
             .decrypt(
                 XNonce::from_slice(&nonce),
                 Payload {
                     msg: &secret.ciphertext,
-                    aad: &aad,
+                    aad,
                 },
             )
             .map_err(|_| {

@@ -103,6 +103,9 @@ impl Engine {
         descriptor: &SourceDescriptor,
         person: &shopper_domain::PersonId,
     ) -> Result<bool, EngineError> {
+        if self.official_ready(person, &descriptor.id).await {
+            return Ok(true);
+        }
         if self
             .device
             .as_ref()
@@ -132,10 +135,14 @@ impl Engine {
     pub async fn sources_for(&self, principal: &Principal) -> Result<Vec<SourceView>, EngineError> {
         let mut views = self.list_sources().await?;
         for view in &mut views {
-            if self
-                .device
-                .as_ref()
-                .is_some_and(|d| d.permits(&principal.person_id, view.descriptor.id.as_str()))
+            let official = self
+                .official_ready(&principal.person_id, &view.descriptor.id)
+                .await;
+            if official
+                || self
+                    .device
+                    .as_ref()
+                    .is_some_and(|d| d.permits(&principal.person_id, view.descriptor.id.as_str()))
             {
                 view.enabled = self
                     .effective_search_enabled(&view.descriptor, &principal.person_id)

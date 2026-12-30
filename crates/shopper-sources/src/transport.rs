@@ -16,6 +16,8 @@ use shopper_domain::{ErrorCode, SourceError, ValidatedUrl};
 use tokio::net::lookup_host;
 
 pub const MAX_REDIRECTS: usize = 5;
+/// What the reader calls itself, the same everywhere.
+pub(crate) const USER_AGENT: &str = "PaapeShopper/0.1 (self-hosted marketplace reader)";
 
 #[derive(Clone)]
 pub struct FetchRequest {
@@ -210,7 +212,7 @@ pub async fn ensure_target_allowed(url: &ValidatedUrl) -> Result<(), SourceError
 
 /// Resolver used by the HTTP client itself, so a second DNS answer at connect
 /// time cannot point to a forbidden address (DNS rebinding).
-struct GuardedResolver;
+pub(crate) struct GuardedResolver;
 
 impl Resolve for GuardedResolver {
     fn resolve(&self, name: Name) -> Resolving {
@@ -244,7 +246,7 @@ impl HttpFetcher {
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .dns_resolver(Arc::new(GuardedResolver))
-            .user_agent("PaapeShopper/0.1 (self-hosted marketplace reader)")
+            .user_agent(USER_AGENT)
             .build()
             .map_err(|_| {
                 SourceError::new(ErrorCode::InternalError, "HTTP client could not be built")

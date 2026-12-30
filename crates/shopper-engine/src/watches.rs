@@ -247,6 +247,7 @@ impl Engine {
                 "source is not registered",
             ));
         };
+        let official = self.official_ready(&watch.person_id, &source_id).await;
         let enabled = self.effective_enabled(&descriptor).await?;
         let Some(adapter) = self.registry.adapter(&source_id) else {
             self.reschedule_failed(watch, now).await?;
@@ -255,7 +256,8 @@ impl Engine {
                 "source is not registered",
             ));
         };
-        if !enabled || !descriptor.operation_is_executable(OperationName::GetListing) {
+        let executable = enabled && descriptor.operation_is_executable(OperationName::GetListing);
+        if !official && !executable {
             self.reschedule_failed(watch, now).await?;
             return Err(EngineError::coded(
                 ErrorCode::PolicyBlocked,
@@ -264,7 +266,13 @@ impl Engine {
         }
         let ctx = self.read_context(watch, now);
         let started = std::time::Instant::now();
-        match adapter.get_listing(&ctx, &card.native_id).await {
+        let read = if official {
+            self.official_listing(&watch.person_id, &source_id, &card.native_id)
+                .await
+        } else {
+            adapter.get_listing(&ctx, &card.native_id).await
+        };
+        match read {
             Ok(draft) => {
                 let version = format!("{}@{}", descriptor.id, descriptor.version);
                 let recorded = self
@@ -384,7 +392,8 @@ impl Engine {
             let mut ids = Vec::new();
             for descriptor in self.registry.descriptors() {
                 if descriptor.supports(OperationName::Search)
-                    && self.effective_enabled(&descriptor).await?
+                    && (self.effective_enabled(&descriptor).await?
+                        || self.official_ready(&watch.person_id, &descriptor.id).await)
                 {
                     ids.push(descriptor.id);
                 }
@@ -413,6 +422,7 @@ impl Engine {
                 });
                 continue;
             };
+            let official = self.official_ready(&watch.person_id, source_id).await;
             let enabled = self.effective_enabled(&descriptor).await?;
             let Some(adapter) = self.registry.adapter(source_id) else {
                 all_ok = false;
@@ -421,7 +431,8 @@ impl Engine {
                 });
                 continue;
             };
-            if !enabled || !descriptor.operation_is_executable(OperationName::Search) {
+            let executable = enabled && descriptor.operation_is_executable(OperationName::Search);
+            if !official && !executable {
                 all_ok = false;
                 first_error.get_or_insert_with(|| {
                     SourceError::new(
@@ -455,7 +466,13 @@ impl Engine {
             loop {
                 let mut query = base_query.clone();
                 query.page = page_no;
-                match adapter.search(&ctx, &query).await {
+                let read = if official {
+                    self.official_search(&watch.person_id, source_id, &query)
+                        .await
+                } else {
+                    adapter.search(&ctx, &query).await
+                };
+                match read {
                     Ok(page) => {
                         for draft in page.listings {
                             if let Ok(recorded) = self

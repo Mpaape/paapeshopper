@@ -12,6 +12,7 @@ pub mod error;
 pub mod favorites;
 pub mod idempotency;
 pub mod listings;
+pub mod official;
 pub mod portal;
 pub mod search;
 pub mod secrets;
@@ -22,6 +23,7 @@ pub mod watches;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use shopper_domain::official::OfficialApi;
 use shopper_domain::ports::Repository;
 use shopper_domain::source::SourceRegistry;
 use shopper_domain::{Currency, SourceId};
@@ -54,6 +56,10 @@ pub struct EngineConfig {
     pub admin_token: Option<String>,
     /// Internal URL of the supervised browser worker (no Ingress).
     pub browser_url: Option<String>,
+    /// The store read through its own API, when this build has one.
+    pub official_api: Option<Arc<dyn OfficialApi>>,
+    /// Address people open this server at; a store sends them back to it.
+    pub public_url: Option<String>,
 }
 
 impl Default for EngineConfig {
@@ -68,6 +74,8 @@ impl Default for EngineConfig {
             circuit_cooldown_seconds: 900,
             admin_token: None,
             browser_url: None,
+            official_api: None,
+            public_url: None,
         }
     }
 }
@@ -95,6 +103,7 @@ pub struct Engine {
     pub(crate) vault: Arc<AccountVault>,
     pub(crate) portal: Mutex<portal::PortalState>,
     pub(crate) browser_logins: Mutex<browser::BrowserState>,
+    pub(crate) official: official::OfficialState,
 }
 
 impl Engine {
@@ -135,6 +144,7 @@ impl Engine {
             vault,
             portal: Mutex::new(portal::PortalState::default()),
             browser_logins: Mutex::new(browser::BrowserState::default()),
+            official: official::OfficialState::default(),
         }))
     }
 

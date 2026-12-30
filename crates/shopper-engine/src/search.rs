@@ -138,11 +138,14 @@ impl Engine {
         let source_ids = self
             .prepare_search(&principal.person_id, request.clone())
             .await?;
-        let has_device = source_ids.iter().any(|id| {
-            self.device
+        let mut has_device = false;
+        for id in &source_ids {
+            has_device |= self
+                .device
                 .as_ref()
                 .is_some_and(|d| d.permits(&principal.person_id, id.as_str()))
-        });
+                && !self.official_ready(&principal.person_id, id).await;
+        }
         let now = self.now();
         let run = SearchRun {
             id: SearchId::parse(new_id(SearchId::PREFIX)).map_err(EngineError::from)?,
@@ -719,10 +722,12 @@ async fn run_one_source(
         return empty(running);
     };
 
+    // The store's own API comes before the assigned Android telephone.
+    let official = engine.official_ready(&run.person_id, &source_id).await;
     let device = engine
         .device
         .as_ref()
-        .filter(|d| d.permits(&run.person_id, source_id.as_str()));
+        .filter(|d| !official && d.permits(&run.person_id, source_id.as_str()));
     let enabled = engine
         .effective_search_enabled(&descriptor, &run.person_id)
         .await
@@ -911,7 +916,11 @@ async fn run_one_source(
         };
         let response = {
             let call = async {
-                if let Some(device) = device {
+                if official {
+                    engine
+                        .official_search(&run.person_id, &source_id, &query)
+                        .await
+                } else if let Some(device) = device {
                     device.search(&query.text).await
                 } else {
                     adapter.search(&ctx, &query).await
@@ -963,17 +972,22 @@ async fn run_one_source(
 
     let outcome_at = engine.now();
     if let Some(error) = source_error {
-        let outcome = SourceOutcome {
-            at: outcome_at,
-            ok: false,
-            error: Some(error.clone()),
-            latency_ms: Some(started_clock.elapsed().as_millis() as u64),
-            circuit_cooldown_seconds: engine.config.circuit_cooldown_seconds,
-        };
-        let _ = engine
-            .repo
-            .record_source_outcome(&source_id, OperationName::Search, &outcome)
-            .await;
+        // One person's ended connection says nothing of the store to others.
+        let personal =
+            official && matches!(error.code, ErrorCode::AuthRequired | ErrorCode::AuthExpired);
+        if !personal {
+            let outcome = SourceOutcome {
+                at: outcome_at,
+                ok: false,
+                error: Some(error.clone()),
+                latency_ms: Some(started_clock.elapsed().as_millis() as u64),
+                circuit_cooldown_seconds: engine.config.circuit_cooldown_seconds,
+            };
+            let _ = engine
+                .repo
+                .record_source_outcome(&source_id, OperationName::Search, &outcome)
+                .await;
+        }
         running.status = SourceRunState::from_error_code(error.code);
         let status = finish_error(running, &error);
         let _ = engine.repo.update_source_status(&run.id, &status).await;
