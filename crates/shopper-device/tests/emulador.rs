@@ -76,6 +76,23 @@ async fn a_whole_list_is_read_on_an_android_without_an_account() {
     let android = Adb::new("adb", &serial).unwrap();
     assert!(android.applications().await.unwrap().is_ok());
 
+    // An Android just started takes a while to have a network.
+    let mut ready = false;
+    for _ in 0..30 {
+        let (address, browser) = (
+            "http://10.0.2.2:8099/?q=espera",
+            "org.chromium.webview_shell",
+        );
+        android.open(address, browser).await.unwrap();
+        android.pause(std::time::Duration::from_secs(4)).await;
+        let tree = android.tree().await.unwrap().unwrap_or_default();
+        ready = tree.contains("Produto inventado");
+        if ready {
+            break;
+        }
+    }
+    assert!(ready, "the page never opened");
+
     let (outcome, reports) = search(&android, "café em grãos").await;
     println!("{}", android.tree().await.unwrap().unwrap_or_default());
     outcome.unwrap();
