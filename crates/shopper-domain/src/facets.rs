@@ -21,7 +21,11 @@ pub const SHIPPING_STATED: &str = "stated";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Facet {
     Store,
+    /// The category each listing is in, as its store writes it.
+    Kind,
     Tag,
+    /// Which payment the price is for, and which listings have none.
+    Payment,
     Condition,
     Shipping,
     Place,
@@ -30,9 +34,11 @@ pub enum Facet {
 }
 
 impl Facet {
-    pub const ALL: [Facet; 7] = [
+    pub const ALL: [Facet; 9] = [
         Facet::Store,
+        Facet::Kind,
         Facet::Tag,
+        Facet::Payment,
         Facet::Condition,
         Facet::Shipping,
         Facet::Place,
@@ -44,7 +50,9 @@ impl Facet {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Store => "store",
+            Self::Kind => "kind",
             Self::Tag => "tag",
+            Self::Payment => "payment",
             Self::Condition => "condition",
             Self::Shipping => "shipping",
             Self::Place => "place",
@@ -68,6 +76,9 @@ pub struct Refinement {
     pub chosen: BTreeMap<Facet, BTreeSet<String>>,
     pub min_price: Option<Money>,
     pub max_price: Option<Money>,
+    /// Show also the listings with only part of the words. It adds instead of
+    /// narrowing, so it is not counted as a choice.
+    pub part_of_words: bool,
 }
 
 impl Refinement {
@@ -144,7 +155,12 @@ pub fn values_of(facet: Facet, card: &ListingCard, tags: &StoreTags) -> Vec<Stri
     let known = |value: Option<&str>| vec![value.unwrap_or(UNKNOWN).to_owned()];
     match facet {
         Facet::Store => vec![card.source_id.to_string()],
+        Facet::Kind => vec![kind_of(card).unwrap_or_else(|| UNKNOWN.to_owned())],
         Facet::Tag => tags.get(&card.source_id).cloned().unwrap_or_default(),
+        Facet::Payment => vec![match &card.price {
+            Some(_) => card.price_kind.as_str().to_owned(),
+            None => UNKNOWN.to_owned(),
+        }],
         Facet::Condition => vec![card.condition.as_str().to_owned()],
         Facet::Availability => vec![card.availability.as_str().to_owned()],
         Facet::Shipping => vec![match &card.shipping {
@@ -160,6 +176,21 @@ pub fn values_of(facet: Facet, card: &ListingCard, tags: &StoreTags) -> Vec<Stri
         ),
         Facet::Seller => known(card.seller.as_ref().and_then(|s| s.name.as_deref())),
     }
+}
+
+/// The last and closest part of the category, in one way of capitals:
+/// `Hardware/SSD/SSD SATA` is `Ssd sata`.
+fn kind_of(card: &ListingCard) -> Option<String> {
+    let last = card
+        .category
+        .as_deref()?
+        .rsplit(['/', '>'])
+        .map(str::trim)
+        .find(|part| !part.is_empty())?
+        .to_lowercase();
+    let mut letters = last.chars();
+    let first = letters.next()?;
+    Some(first.to_uppercase().chain(letters).collect())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -333,6 +364,7 @@ mod tests {
             category: None,
             location: None,
             seller: None,
+            gtin: None,
             published_at: None,
             observed_at: datetime!(2026-12-27 12:00 UTC),
             first_seen_at: datetime!(2026-12-27 12:00 UTC),
@@ -428,5 +460,21 @@ mod tests {
         assert_eq!(item.discount_percent(), Some(25));
         item.previous_price = Some(brl(7_500));
         assert_eq!(item.discount_percent(), None);
+    }
+
+    #[test]
+    fn the_kind_is_the_closest_category_in_one_way_of_writing() {
+        let mut card = card(1, "loja-a", Some(100), Condition::New);
+        let tags = StoreTags::new();
+        for (category, kind) in [
+            (Some("Hardware/SSD/SSD SATA"), "Ssd sata"),
+            (Some("Casa > Geladeiras > "), "Geladeiras"),
+            (Some("ÓLEOS"), "Óleos"),
+            (Some(" / "), UNKNOWN),
+            (None, UNKNOWN),
+        ] {
+            card.category = category.map(str::to_owned);
+            assert_eq!(values_of(Facet::Kind, &card, &tags), [kind]);
+        }
     }
 }

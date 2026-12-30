@@ -1,0 +1,28 @@
+# The Store API every WooCommerce shop answers without a key.
+search:
+  transport: http_json
+  supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+  request:
+    path: "{root}/wp-json/wc/store/v1/products"
+    query:
+      search: { from: query.text }
+      per_page: { value: "{page_size}" }
+  items: { json: "." }
+  fields: &product
+    native_id: { json: "id", required: true }
+    title: { json: "name", required: true, transform: [decode_html, collapse_whitespace] }
+    url: { json: "permalink", required: true, transform: absolute_url }
+    price: { json: "prices.price", transform: { type: money_minor, currency: BRL } }
+    previous_price: { json: "prices.regular_price", transform: { type: money_minor, currency: BRL } }
+    image: { json: "images.0.src", transform: absolute_url }
+    availability: { json: "is_in_stock", transform: availability }
+    category: { json: "categories.0.name", transform: [decode_html, trim] }
+    attr.marca: { json: "brands.0.name", transform: [decode_html, trim] }
+get_listing:
+  transport: http_json
+  supports: { currencies: [BRL] }
+  request:
+    path: "{root}/wp-json/wc/store/v1/products/{native_id}"
+  fields:
+    <<: *product
+    description: { json: "short_description|description", transform: html_text }

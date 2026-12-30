@@ -1,0 +1,83 @@
+{
+ "resultsList": {
+  "totalNumRecs": 1737,
+  "records": [
+   {
+    "records": [
+     {
+      "attributes": {
+       "sku.repositoryId": [
+        "100072470"
+       ],
+       "sku.displayName": [
+        "Apple iPhone 17 Pro 512GB Azul-intenso"
+       ],
+       "product.displayName": [
+        "iPhone 17 Pro"
+       ],
+       "product.route": [
+        "/apple-iphone-17-pro/100411PR"
+       ],
+       "sku.activePrice": [
+        "9998.890000"
+       ],
+       "sku.listPrice": [
+        "12999.000000"
+       ],
+       "sku.listingMediumImageURL": [
+        "/ccstore/v1/images/?source=/file/v2882254726062931999/products/100072470.00.638931088051031206-iphone-17-pro-512gb-azul-intenso-mg8n4be-a.jpg&height=475&width=475"
+       ],
+       "product.primaryFullImageURL": [
+        "/ccstore/v1/images/?source=/file/v2882254726062931999/products/100072467.00.639227482071908703-apple-iphone-17-pro.jpg"
+       ],
+       "sku.availabilityStatus": [
+        "INSTOCK"
+       ],
+       "product.brand": [
+        "Apple"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "records": [
+     {
+      "attributes": {
+       "sku.repositoryId": [
+        "100072469"
+       ],
+       "sku.displayName": [
+        "Apple iPhone 17 Pro 512GB Laranja-cósmico"
+       ],
+       "product.displayName": [
+        "iPhone 17 Pro"
+       ],
+       "product.route": [
+        "/apple-iphone-17-pro/100411PR"
+       ],
+       "sku.activePrice": [
+        "9998.890000"
+       ],
+       "sku.listPrice": [
+        "12999.000000"
+       ],
+       "sku.listingMediumImageURL": [
+        "/ccstore/v1/images/?source=/file/v7937829984235343618/products/100072472.00.638931089710573216-iphone-17-pro-1Tb-laranja-cosmico-mg8q4be-a.jpg&height=475&width=475"
+       ],
+       "product.primaryFullImageURL": [
+        "/ccstore/v1/images/?source=/file/v2882254726062931999/products/100072467.00.639227482071908703-apple-iphone-17-pro.jpg"
+       ],
+       "sku.availabilityStatus": [
+        "INSTOCK"
+       ],
+       "product.brand": [
+        "Apple"
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,7 +1,10 @@
+# robots.txt closes /busca/ as read on 2026-12-30 and the catalogue answers
+# 403, so the store is not searched. Product pages are open: a listing already
+# known can still be read and watched.
 schema_version: 1
 id: carrefour
 name: Carrefour
-version: 0.1.0
+version: 0.2.0
 type: retail
 domains: ["www.carrefour.com.br", "carrefour.com.br"]
 image_domains: ["vtexassets.com", "carrefour.com.br"]
@@ -15,49 +18,6 @@ policy:
   request_timeout_ms: 15000
   max_body_bytes: 3000000
 operations:
-  search:
-    transport: http_html
-    auth: none
-    supports:
-      filters: [text]
-      orders: [relevance]
-      currencies: [BRL]
-      pagination: true
-      max_pages: 3
-    request:
-      method: GET
-      path: /busca/{query}
-      query:
-        page: { from: query.page }
-    items: { css: 'a[data-testid="search-product-card"]' }
-    empty_marker: { css: 'h2.text-text-light' }
-    fields:
-      native_id:
-        css: "a[href]"
-        attr: href
-        required: true
-        transform:
-          - type: strip_prefix
-            value: "/produto/"
-      title:
-        css: h2
-        required: true
-        transform: [trim, collapse_whitespace]
-      url:
-        css: "a[href]"
-        attr: href
-        required: true
-        transform: absolute_url
-      price:
-        css: "span.text-default.font-bold.whitespace-nowrap"
-        transform:
-          - type: money
-            locale: pt-BR
-            currency: BRL
-      image:
-        css: "img[src]"
-        attr: src
-        transform: absolute_url
   get_listing:
     transport: http_html
     auth: none

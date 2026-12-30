@@ -1,0 +1,39 @@
+schema_version: 1
+id: ferramentas-kennedy
+name: "Ferramentas Kennedy"
+version: 0.1.0
+type: specialized
+domains: ["www.ferramentaskennedy.com.br", "ferramentaskennedy.com.br"]
+image_domains: ["cdn.ferramentaskennedy.com.br"]
+ask: "furadeira"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /busca
+      query:
+        q: { from: query.text }
+    items: { css: "div.b4x-card-produto" }
+    empty_marker: { css: "span.text-gray-400", pattern: "^0 produtos$" }
+    price_kind: pix
+    max_items: 24
+    fields:
+      native_id:
+        css: "a.b4x-card-produto-link"
+        attr: href
+        required: true
+        transform: { type: regex_extract, pattern: '^/([^/]+)' }
+      title: { css: ".b4x-card-produto-titulo", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { css: "a.b4x-card-produto-link", attr: href, required: true, transform: absolute_url }
+      price: { css: ".b4x-card-produto-preco-avista span:nth-of-type(2)", transform: { type: money, locale: en-US, currency: BRL } }
+      previous_price: { css: ".b4x-card-produto-preco-de p", transform: { type: money, locale: en-US, currency: BRL } }
+      image: { css: "img.b4x-card-produto-imagem", attr: src, transform: absolute_url }

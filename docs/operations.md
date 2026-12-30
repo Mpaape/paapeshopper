@@ -124,6 +124,24 @@ the API-key test origin `loja-api-key` and the deliberately failing
 `fonte-expirada` on `example.invalid`. They are labelled
 as fixtures everywhere and never count as coverage.
 
+## Connect Mercado Livre
+
+The steps are on the page **Conectar Mercado Livre** (home, Lojas, results, or
+Fontes in paapeOS). Before opening it:
+
+1. Set `SHOPPER_MASTER_KEY`; without it no application or account is kept.
+2. Set `SHOPPER_WEB_BASE_URL` to the `https://` address people use. The return
+   address registered at the store is that address plus
+   `/connect/mercado-livre/callback`, exactly.
+3. Get the written permission of Mercado Livre for this use (ADR 0011). The
+   page has the text of the request. Record it only when it was received:
+   without it no call is made.
+
+"Retirar autorização" on the same page stops every call at once, and disabling
+the store under Lojas does the same without losing the record. After
+`SHOPPER_MASTER_KEY` changes, the application and the accounts are entered
+again.
+
 ## Backup and restore
 
 - **Online backup**: `paapeshopperd --db data/shopper.db backup --to backup-YYYYMMDD.db`
@@ -131,7 +149,7 @@ as fixtures everywhere and never count as coverage.
   runs. Existing destination files are refused. The backup contains
   favorites, collections, saved searches, history, watches, occurrences,
   outbox, accounts, tokens (hashes only) and the ciphertext rows of
-  `account_secrets`. The master key is never in the database or backup: keep
+  `account_secrets` and `source_apps`. The master key is never in the database or backup: keep
   `SHOPPER_MASTER_KEY` and `SHOPPER_MASTER_KEY_VERSION` in a separate
   Kubernetes Secret (and your password vault). Restoring without the matching
   key leaves account credentials unreadable and use fails closed.
@@ -154,6 +172,7 @@ as fixtures everywhere and never count as coverage.
 | Situation | What happens | What to do |
 |---|---|---|
 | Source blocked or challenged | Adapter returns `policy_blocked` / `challenge_required` / `auth_required`; search shows the state, health becomes degraded/blocked; CAPTCHA/MFA is never solved automatically | Check the origin's terms and the manifest `access_basis`; keep it disabled or blocked. Do not add bypasses |
+| Whether the stores still answer | `paapeshopperd source ask` puts one real search to each, slowly, and compares it with `catalog/answers.json`; it ends with status 1 when one changed | `--full` also asks an empty word, one listing, its link and its picture; `--only <id>` asks one; `--write` keeps what was seen as the new record; `--keep <dir>` keeps the answers. Not for a schedule: a person reads it |
 | Selector drift | `selector_drift` error, health degraded, never "zero results" | Update the manifest selectors against fresh fixtures, bump the source version, run `source check` and the contract tests. Real-origin certification needs new authorized evidence |
 | Three consecutive failures | Circuit opens for 15 minutes (`circuit_open_until` in source health); searches skip the source with an explanatory status | Fix the origin/manifest or wait for the cooldown; a probe (`POST /sources/{id}/probe`) after cooldown closes the circuit on success |
 | Rate limit (429) | Retry-After honoured; state `rate_limited` | Slow the source (`min_interval_ms`, `max_concurrent`) or pause dependent watches |

@@ -1,0 +1,7 @@
+{"id":"MLB90000001","status":"active","domain_id":"MLB-GAME_CONSOLES",
+ "permalink":"https://www.mercadolivre.com.br/console-super-nintendo-exemplo/p/MLB90000001",
+ "name":"Console Super Nintendo Exemplo SNES",
+ "buy_box_winner":{"item_id":"MLB3000000001","category_id":"MLB1144","seller_id":2000001,"price":1299.9,"currency_id":"BRL",
+  "shipping":{"mode":"me2","free_shipping":true,"logistic_type":"fulfillment"},"condition":"used","original_price":1499},
+ "pictures":[{"id":"a","url":"https://http2.mlstatic.com/D_NQ_NP_exemplo-a-F.jpg"},{"id":"b","url":"https://http2.mlstatic.com/D_NQ_NP_exemplo-b-F.jpg"},{"id":"c","url":"https://imagens.example.org/fora.jpg"}],
+ "attributes":[]}

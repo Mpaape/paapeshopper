@@ -1,0 +1,39 @@
+schema_version: 1
+id: nagem
+name: "Nagem"
+version: 0.1.0
+type: retail
+domains: ["www.nagem.com.br", "nagem.com.br"]
+image_domains: ["static.nagem.com.br"]
+ask: "ssd"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /navegacao
+      query:
+        busca: { from: query.text }
+    items: { css: "div.buscaProdutos div.col-md-4" }
+    empty_marker: { css: "h1.nao-encontrado" }
+    price_kind: pix
+    fields:
+      native_id:
+        css: 'a[href*="/produto/"]'
+        attr: href
+        required: true
+        transform: { type: regex_extract, pattern: '/produto/detalhes/(\d+)' }
+      title: { css: 'a[href*="/produto/"]', attr: title, required: true, transform: [decode_html, collapse_whitespace] }
+      url: { css: 'a[href*="/produto/"]', attr: href, required: true, transform: absolute_url }
+      price: { css: "span.precoPOR", transform: [{ type: regex_extract, pattern: '(R\$\s*[\d.]+,\d{2})' }, { type: money, locale: pt-BR, currency: BRL }] }
+      previous_price: { css: "span.precoDE", transform: { type: money, locale: pt-BR, currency: BRL } }
+      installments: { css: "span.precoPARC", transform: [{ type: regex_extract, pattern: '(\d+x de\s*R\$\s*[\d.]+,\d{2})' }, { type: installments, locale: pt-BR, currency: BRL }] }
+      image: { css: "img.img-search", attr: src, transform: absolute_url }

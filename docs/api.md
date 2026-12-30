@@ -77,7 +77,7 @@ run and expires after 7 days; tampering, expiry or use by another person is
 |---|---|---|---|
 | GET | `/api/v1/health/live` | none | `{"status":"ok","version":"..."}` |
 | GET | `/api/v1/health/ready` | none | checks the store; `503` when not ready |
-| GET | `/api/v1/catalog` | `sources:read` | 112 candidates plus honest `coverage` counters computed from certified operations |
+| GET | `/api/v1/catalog` | `sources:read` | every known origin with its status and the reason of the ones not searched, plus honest `coverage` counters computed from certified operations |
 
 ### Sources
 
@@ -159,7 +159,8 @@ failed or was blocked. `failed` means no source answered; it is never shown as
 `excluded_unconfirmed_location`, `excluded_location_mismatch`,
 `excluded_unconfirmed_category`, `excluded_category_mismatch`,
 `excluded_unconfirmed_seller`, `excluded_seller_mismatch`,
-`excluded_invalid_listing`). `applied_filters` lists requested filters that
+`excluded_invalid_listing`, and `excluded_other_words` for
+listings with none of the words of the search). `applied_filters` lists requested filters that
 at least one consulted source accepted server-side; anything else is in
 `unsupported_filters` and was applied locally only over known fields.
 

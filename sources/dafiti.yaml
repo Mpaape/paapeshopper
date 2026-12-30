@@ -1,0 +1,50 @@
+schema_version: 1
+id: dafiti
+name: "Dafiti"
+version: 0.1.0
+type: marketplace
+domains: ["www.dafiti.com.br", "dafiti.com.br"]
+image_domains: ["static.dafiti.com.br"]
+ask: "tenis"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /catalog/
+      query:
+        q: { from: query.text }
+    # It answers any word with what sells most and does not say so.
+    require_words: true
+    items: { css: "div.product-box" }
+    max_items: 24
+    fields:
+      native_id:
+        css: "a.product-box-link"
+        attr: href
+        required: true
+        transform: { type: regex_extract, pattern: '/([^/]+)\.html' }
+      title: { css: ".product-box-title", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { css: "a.product-box-link", attr: href, required: true, transform: absolute_url }
+      price: { css: ".product-box-price-to, .product-box-price-from:only-of-type", transform: { type: money, locale: pt-BR, currency: BRL } }
+      previous_price: { css: ".product-box-price-from", transform: { type: money, locale: pt-BR, currency: BRL } }
+      image: { css: "img.product-image", attr: data-original, transform: absolute_url }
+      seller: { css: ".product-box-seller span", transform: [collapse_whitespace] }
+      attr.marca: { css: ".product-box-brand span", transform: [collapse_whitespace] }
+  get_listing:
+    transport: http_html
+    supports: { currencies: [BRL] }
+    request: { path: "/{native_id}.html" }
+    item_url: "/{native_id}.html"
+    fields:
+      title: { css: "h1", required: true, transform: [decode_html, collapse_whitespace] }
+      price: { css: ".catalog-detail-price-value", attr: content, transform: { type: money, locale: en-US, currency: BRL } }
+      image: { css: ".gallery-items img", attr: src, transform: absolute_url }

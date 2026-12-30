@@ -1,0 +1,19 @@
+schema_version: 1
+id: le-postiche
+name: "Le Postiche"
+version: 0.1.0
+type: retail
+domains: ["www.lepostiche.com.br", "lepostiche.com.br"]
+platform:
+  kind: vtex_catalog
+  # It refuses a space in ft=.
+  words_in: path
+ask: "mala media"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 1500
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000

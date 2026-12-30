@@ -167,6 +167,7 @@ impl SourceRegistry for Registry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::transport::{FetchRequest, FetchResponse};
     use shopper_domain::source::{OperationName, ReadContext};
     use time::macros::datetime;
 
@@ -239,103 +240,16 @@ mod tests {
 
     #[tokio::test]
     async fn reviewed_real_manifests_extract_search_and_detail_from_fixtures() {
-        use shopper_domain::search::SortOrder;
-        use shopper_domain::source::SourceQuery;
-
         let sources_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sources");
         let fetcher = crate::fixture::shared(&fixtures_root()).unwrap();
         let mut registry = Registry::new();
-        let count = registry.load_dir(&sources_root, fetcher, false).unwrap();
-        assert!(count >= 2);
-        let now = datetime!(2026-12-27 15:00 UTC);
-        let ctx = ReadContext::public(now, "test");
+        registry.load_dir(&sources_root, fetcher, false).unwrap();
+        let ctx = ReadContext::public(datetime!(2026-12-27 15:00 UTC), "test");
 
-        let carrefour = SourceId::parse("carrefour").unwrap();
-        assert!(!registry.is_fixture(&carrefour));
-        let adapter = registry.adapter(&carrefour).unwrap();
-        let page = adapter
-            .search(
-                &ctx,
-                &SourceQuery {
-                    text: "notebook".into(),
-                    page: 1,
-                    min_price: None,
-                    max_price: None,
-                    condition: None,
-                    category: None,
-                    location: None,
-                    order: SortOrder::Relevance,
-                    limit: 25,
-                },
-            )
-            .await
+        let kabum = registry
+            .adapter(&SourceId::parse("kabum").unwrap())
             .unwrap();
-        assert_eq!(page.listings.len(), 2);
-        let first = &page.listings[0];
-        assert_eq!(first.native_id, "notebook-exemplo-123");
-        assert_eq!(first.title, "Notebook Exemplo 14 polegadas");
-        assert_eq!(first.price.as_ref().unwrap().minor_units(), 129_990);
-        assert_eq!(
-            first.url.as_str(),
-            "https://www.carrefour.com.br/produto/notebook-exemplo-123"
-        );
-        assert_eq!(
-            first.image_url.as_ref().unwrap().as_str(),
-            "https://carrefourbr.vtexassets.com/arquivos/ids/1/exemplo.jpg"
-        );
-        let detail = adapter.get_listing(&ctx, &first.native_id).await.unwrap();
-        assert_eq!(detail.title, "Notebook Exemplo 14 polegadas");
-        assert_eq!(detail.price.as_ref().unwrap().minor_units(), 129_990);
-        assert_eq!(
-            detail.description.as_deref(),
-            Some("Processador Exemplo 8GB de memória")
-        );
-        assert_eq!(
-            detail.image_url.as_ref().unwrap().as_str(),
-            "https://carrefourbr.vtexassets.com/arquivos/ids/1/exemplo.jpg"
-        );
-        let resolved = adapter.resolve_url(&ctx, &first.url).await.unwrap();
-        assert_eq!(resolved.native_id, first.native_id);
-
-        let empty = adapter
-            .search(
-                &ctx,
-                &SourceQuery {
-                    text: "zzzzzz".into(),
-                    page: 1,
-                    min_price: None,
-                    max_price: None,
-                    condition: None,
-                    category: None,
-                    location: None,
-                    order: SortOrder::Relevance,
-                    limit: 25,
-                },
-            )
-            .await
-            .unwrap();
-        assert!(empty.listings.is_empty());
-        assert!(empty.valid_empty);
-
-        let kabum = SourceId::parse("kabum").unwrap();
-        let adapter = registry.adapter(&kabum).unwrap();
-        let page = adapter
-            .search(
-                &ctx,
-                &SourceQuery {
-                    text: "notebook".into(),
-                    page: 1,
-                    min_price: None,
-                    max_price: None,
-                    condition: None,
-                    category: None,
-                    location: None,
-                    order: SortOrder::Relevance,
-                    limit: 25,
-                },
-            )
-            .await
-            .unwrap();
+        let page = kabum.search(&ctx, &ask("notebook")).await.unwrap();
         assert_eq!(page.listings.len(), 2);
         let first = &page.listings[0];
         assert_eq!(first.native_id, "999001");
@@ -344,100 +258,223 @@ mod tests {
         let installments = first.installments.as_ref().unwrap();
         assert_eq!(installments.count, 10);
         assert_eq!(installments.amount.minor_units(), 44_990);
-        assert_eq!(
-            first.url.as_str(),
-            "https://www.kabum.com.br/produto/999001"
-        );
-        let detail = adapter.get_listing(&ctx, &first.native_id).await.unwrap();
-        assert_eq!(detail.title, "Notebook Exemplo 14 polegadas");
-        assert_eq!(detail.price.as_ref().unwrap().minor_units(), 382_415);
-        assert_eq!(
-            detail.url.as_str(),
-            "https://www.kabum.com.br/produto/999001"
-        );
-        let resolved = adapter.resolve_url(&ctx, &first.url).await.unwrap();
-        assert_eq!(resolved.native_id, "999001");
+        let empty = kabum.search(&ctx, &ask("zzzzzz")).await.unwrap();
+        assert!(empty.listings.is_empty() && empty.valid_empty);
 
-        let empty = adapter
-            .search(
-                &ctx,
-                &SourceQuery {
-                    text: "zzzzzz".into(),
-                    page: 1,
-                    min_price: None,
-                    max_price: None,
-                    condition: None,
-                    category: None,
-                    location: None,
-                    order: SortOrder::Relevance,
-                    limit: 25,
-                },
-            )
-            .await
-            .unwrap();
-        assert!(empty.listings.is_empty());
-        assert!(empty.valid_empty);
+        for (id, native_id, title, cents, description, url) in [
+            (
+                "kabum",
+                "999001",
+                "Notebook Exemplo 14 polegadas",
+                382_415,
+                None,
+                "https://www.kabum.com.br/produto/999001",
+            ),
+            (
+                "carrefour",
+                "notebook-exemplo-123",
+                "Notebook Exemplo 14 polegadas",
+                129_990,
+                Some("Processador Exemplo 8GB de memória"),
+                "https://www.carrefour.com.br/produto/notebook-exemplo-123",
+            ),
+            (
+                "havan",
+                "notebook-exemplo-diversos",
+                "Notebook Exemplo 15 polegadas",
+                499_990,
+                Some("Notebook Exemplo com 8GB de RAM e 256GB de SSD."),
+                "https://www.havan.com.br/notebook-exemplo-diversos/p",
+            ),
+        ] {
+            let adapter = registry.adapter(&SourceId::parse(id).unwrap()).unwrap();
+            let detail = adapter.get_listing(&ctx, native_id).await.unwrap();
+            assert_eq!(detail.title, title, "{id}");
+            assert_eq!(detail.price.as_ref().unwrap().minor_units(), cents, "{id}");
+            if description.is_some() {
+                assert_eq!(detail.description.as_deref(), description, "{id}");
+            }
+            let url = shopper_domain::ValidatedUrl::parse(url).unwrap();
+            let resolved = adapter.resolve_url(&ctx, &url).await.unwrap();
+            assert_eq!(resolved.native_id, native_id, "{id}");
+        }
+    }
 
-        let havan = SourceId::parse("havan").unwrap();
-        let adapter = registry.adapter(&havan).unwrap();
-        let page = adapter
-            .search(
-                &ctx,
-                &SourceQuery {
-                    text: "notebook".into(),
-                    page: 1,
-                    min_price: None,
-                    max_price: None,
-                    condition: None,
-                    category: None,
-                    location: None,
-                    order: SortOrder::Relevance,
-                    limit: 25,
-                },
-            )
-            .await
-            .unwrap();
-        assert_eq!(page.listings.len(), 2);
-        let first = &page.listings[0];
-        assert_eq!(first.native_id, "notebook-exemplo-diversos");
-        assert_eq!(first.title, "Notebook Exemplo 15 polegadas");
-        assert_eq!(first.price.as_ref().unwrap().minor_units(), 499_990);
-        let installments = first.installments.as_ref().unwrap();
-        assert_eq!(installments.count, 10);
-        assert_eq!(installments.amount.minor_units(), 49_999);
-        assert_eq!(
-            first.url.as_str(),
-            "https://www.havan.com.br/notebook-exemplo-diversos/p"
-        );
-        let detail = adapter.get_listing(&ctx, &first.native_id).await.unwrap();
-        assert_eq!(detail.title, "Notebook Exemplo 15 polegadas");
-        assert_eq!(detail.price.as_ref().unwrap().minor_units(), 499_990);
-        assert_eq!(
-            detail.description.as_deref(),
-            Some("Notebook Exemplo com 8GB de RAM e 256GB de SSD.")
-        );
-        let resolved = adapter.resolve_url(&ctx, &first.url).await.unwrap();
-        assert_eq!(resolved.native_id, first.native_id);
+    #[test]
+    fn a_store_whose_robots_txt_closes_its_search_declares_none() {
+        let registry = real_registry();
+        for id in ["carrefour", "havan"] {
+            let store =
+                SourceRegistry::descriptor(&registry, &SourceId::parse(id).unwrap()).unwrap();
+            assert!(!store.supports(OperationName::Search), "{id}");
+            assert!(store.supports(OperationName::GetListing), "{id}");
+        }
+    }
 
-        let empty = adapter
-            .search(
-                &ctx,
-                &SourceQuery {
-                    text: "zzzzzz".into(),
-                    page: 1,
-                    min_price: None,
-                    max_price: None,
-                    condition: None,
-                    category: None,
-                    location: None,
-                    order: SortOrder::Relevance,
-                    limit: 25,
-                },
-            )
-            .await
-            .unwrap();
-        assert!(empty.listings.is_empty());
-        assert!(empty.valid_empty);
+    /// The catalogue is what people read; the manifests are what runs.
+    #[test]
+    fn the_catalogue_says_what_the_manifests_do() {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog/candidates.json");
+        let catalog: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
+        let entries = catalog["candidates"].as_array().unwrap();
+        let mut certified: Vec<&str> = entries
+            .iter()
+            .filter(|entry| entry["status"] == "certified")
+            .map(|entry| entry["id"].as_str().unwrap())
+            .collect();
+        let manifests = real_manifests();
+        for source in &manifests {
+            let id = source.descriptor.id.as_str();
+            let entry = entries
+                .iter()
+                .find(|entry| entry["id"] == id)
+                .unwrap_or_else(|| panic!("{id} is not in the catalogue"));
+            let open = source
+                .descriptor
+                .operation(OperationName::Search)
+                .is_some_and(|op| op.auth == shopper_domain::source::AuthKind::None);
+            assert_eq!(entry["status"] == "certified", open, "{id}");
+            // One that comes turned off tells people why.
+            if open && !source.descriptor.policy.enabled {
+                assert!(!entry["reason"].as_str().unwrap().is_empty(), "{id}");
+            }
+            certified.retain(|known| *known != id);
+        }
+        assert!(certified.is_empty(), "without a manifest: {certified:?}");
+    }
+
+    fn ask(text: &str) -> shopper_domain::source::SourceQuery {
+        shopper_domain::source::SourceQuery {
+            text: text.to_owned(),
+            page: 1,
+            min_price: None,
+            max_price: None,
+            condition: None,
+            category: None,
+            location: None,
+            order: shopper_domain::search::SortOrder::Relevance,
+            limit: 25,
+        }
+    }
+
+    /// Answers every address of a store with what it answered once, kept
+    /// small in `fixtures/answers`.
+    struct Recorded;
+
+    #[async_trait::async_trait]
+    impl Fetcher for Recorded {
+        async fn fetch(&self, request: FetchRequest) -> Result<FetchResponse, SourceError> {
+            let url = request.url.as_str();
+            let id = request.headers[0].1.clone();
+            let kind = if url.contains(NONSENSE) {
+                "empty"
+            } else {
+                "search"
+            };
+            let file = fixtures_root().join(format!("answers/{id}.{kind}.txt"));
+            let missing = !file.exists();
+            Ok(FetchResponse {
+                status: if missing { 404 } else { 200 },
+                body: fs::read_to_string(file).unwrap_or_default(),
+                content_type: None,
+                final_url: request.url,
+            })
+        }
+    }
+
+    /// Names the store in the request, so one fetcher serves all of them.
+    struct OfStore(String);
+
+    #[async_trait::async_trait]
+    impl Fetcher for OfStore {
+        async fn fetch(&self, mut request: FetchRequest) -> Result<FetchResponse, SourceError> {
+            request.headers = vec![("store".into(), self.0.clone())];
+            Recorded.fetch(request).await
+        }
+    }
+
+    const NONSENSE: &str = "zzqxjvkwy";
+
+    fn real_manifests() -> Vec<CompiledSource> {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sources");
+        let mut files: Vec<_> = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "yaml"))
+            .collect();
+        files.sort();
+        files
+            .iter()
+            .map(|path| load_manifest_str(&fs::read_to_string(path).unwrap()).unwrap())
+            .collect()
+    }
+
+    fn real_registry() -> Registry {
+        let mut registry = Registry::new();
+        for mut source in real_manifests() {
+            // The pause between two requests is for the store, not for a file.
+            source.descriptor.policy.min_interval_ms = 0;
+            let fetcher = Arc::new(OfStore(source.descriptor.id.to_string()));
+            registry.insert(source, fetcher, false).unwrap();
+        }
+        registry
+    }
+
+    /// Every store that is searched has a recorded answer, and what is read
+    /// from it is what a person read on the page: the certification asks it.
+    #[tokio::test]
+    async fn every_searched_store_reads_its_recorded_answer_and_its_empty_one() {
+        let expected: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(fixtures_root().join("answers/expected.json")).unwrap(),
+        )
+        .unwrap();
+        let registry = real_registry();
+        let ctx = ReadContext::public(datetime!(2026-12-30 15:00 UTC), "test");
+        let mut searched = 0;
+        for source in real_manifests() {
+            let id = source.descriptor.id.clone();
+            let Some(op) = source.descriptor.operation(OperationName::Search) else {
+                continue;
+            };
+            if op.auth != shopper_domain::source::AuthKind::None {
+                continue;
+            }
+            searched += 1;
+            let word = source
+                .ask
+                .unwrap_or_else(|| panic!("{id} names no word to ask"));
+            let adapter = registry.adapter(&id).unwrap();
+            let page = adapter
+                .search(&ctx, &ask(&word))
+                .await
+                .unwrap_or_else(|e| panic!("{id}: {e:?}"));
+            let first = &page.listings[0];
+            let seen = serde_json::json!({
+                "listings": page.listings.len(),
+                "native_id": first.native_id,
+                "title": first.title,
+                "url": first.url.as_str(),
+                "price": first.price.as_ref().map(|m| m.minor_units()),
+                "price_kind": first.price_kind,
+                "previous_price": first.previous_price.as_ref().map(|m| m.minor_units()),
+                "installments": first
+                    .installments
+                    .as_ref()
+                    .map(|i| format!("{}x{}", i.count, i.amount.minor_units())),
+                "picture": first.image_url.as_ref().map(|url| url.as_str()),
+                "code": first.gtin,
+                "availability": first.availability.as_str(),
+            });
+            assert_eq!(seen, expected[id.as_str()], "{id}");
+            assert!(first.price.is_some() && first.image_url.is_some(), "{id}");
+            let empty = adapter
+                .search(&ctx, &ask(NONSENSE))
+                .await
+                .unwrap_or_else(|e| panic!("{id}, nothing found: {e:?}"));
+            assert!(empty.listings.is_empty() && empty.valid_empty, "{id}");
+        }
+        assert_eq!(searched, expected.as_object().unwrap().len());
     }
 
     #[tokio::test]

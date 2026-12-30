@@ -1,0 +1,120 @@
+[
+ {
+  "productId": "591029",
+  "productName": "Torno Para Furadeira 6 Vonder",
+  "brand": "Diversos",
+  "linkText": "torno-para-furadeira-6-vonder",
+  "categories": [
+   "/Ferramentas/"
+  ],
+  "items": [
+   {
+    "itemId": "627701",
+    "ean": "7893946553142",
+    "images": [
+     {
+      "imageUrl": "https://lojaqueroquero.vteximg.com.br/arquivos/ids/5342100/image-31d6907c09ec4ae29d09edf9731ed8bd.jpg?v=638925859235430000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 277.9,
+       "ListPrice": 277.9,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 55.58,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 5,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 277.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     },
+     {
+      "sellerId": "2",
+      "sellerName": "Loja Parceira Exemplo",
+      "sellerDefault": false,
+      "commertialOffer": {
+       "Price": 0.0,
+       "ListPrice": 0.0,
+       "AvailableQuantity": 0,
+       "IsAvailable": false,
+       "Installments": []
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "638508",
+  "productName": "Furadeira 1-2 Fsv712 Vonder Plus 110V",
+  "brand": "Vonder",
+  "linkText": "furadeira-1-2-fsv712-vonder-plus-110v-638508",
+  "categories": [
+   "/Ferramentas/Furadeiras e Marteletes/"
+  ],
+  "items": [
+   {
+    "itemId": "674994",
+    "ean": "7893946726782",
+    "images": [
+     {
+      "imageUrl": "https://lojaqueroquero.vteximg.com.br/arquivos/ids/5586133/image-978bed7e5a004c90850f690981492834.jpg?v=639155721570770000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 510.9,
+       "ListPrice": 510.9,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 102.18,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 5,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 510.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     },
+     {
+      "sellerId": "2",
+      "sellerName": "Loja Parceira Exemplo",
+      "sellerDefault": false,
+      "commertialOffer": {
+       "Price": 0.0,
+       "ListPrice": 0.0,
+       "AvailableQuantity": 0,
+       "IsAvailable": false,
+       "Installments": []
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

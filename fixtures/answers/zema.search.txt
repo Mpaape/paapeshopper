@@ -1,0 +1,83 @@
+{
+ "resultsList": {
+  "totalNumRecs": 4331,
+  "records": [
+   {
+    "records": [
+     {
+      "attributes": {
+       "sku.repositoryId": [
+        "P211198S35ZemaV1"
+       ],
+       "sku.displayName": [
+        "Geladeira Electrolux Frost Free Inverter 490L Efficient com AutoSense Inverse Branco (IB7) 220V"
+       ],
+       "product.displayName": [
+        "Geladeira Electrolux Frost Free Inverter 490L Efficient com AutoSense Inverse Branco (IB7)"
+       ],
+       "product.route": [
+        "/geladeira-electrolux-frost-free-inverter-490l-efficient-com-autosense-inverse-branco-ib7/P211198S35Zema"
+       ],
+       "sku.activePrice": [
+        "4149.000000"
+       ],
+       "sku.listPrice": [
+        "5319.000000"
+       ],
+       "sku.listingMediumImageURL": [
+        "/ccstore/v1/images/?source=/file/v5802035898462388295/products/P211198S35Zema17255853060750.jpg&height=475&width=475"
+       ],
+       "product.primaryFullImageURL": [
+        "/ccstore/v1/images/?source=/file/v5802035898462388295/products/P211198S35Zema17255853039512.jpg"
+       ],
+       "sku.availabilityStatus": [
+        "INSTOCK"
+       ],
+       "product.brand": [
+        "ELECTROLUX"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "records": [
+     {
+      "attributes": {
+       "sku.repositoryId": [
+        "P211198S35ZemaV0"
+       ],
+       "sku.displayName": [
+        "Geladeira Electrolux Frost Free Inverter 490L Efficient com AutoSense Inverse Branco (IB7) 127V"
+       ],
+       "product.displayName": [
+        "Geladeira Electrolux Frost Free Inverter 490L Efficient com AutoSense Inverse Branco (IB7)"
+       ],
+       "product.route": [
+        "/geladeira-electrolux-frost-free-inverter-490l-efficient-com-autosense-inverse-branco-ib7/P211198S35Zema"
+       ],
+       "sku.activePrice": [
+        "4149.000000"
+       ],
+       "sku.listPrice": [
+        "5319.000000"
+       ],
+       "sku.listingMediumImageURL": [
+        "/ccstore/v1/images/?source=/file/v5802035898462388295/products/P211198S35Zema17255853049726.jpg&height=475&width=475"
+       ],
+       "product.primaryFullImageURL": [
+        "/ccstore/v1/images/?source=/file/v5802035898462388295/products/P211198S35Zema17255853039512.jpg"
+       ],
+       "sku.availabilityStatus": [
+        "OUTOFSTOCK"
+       ],
+       "product.brand": [
+        "ELECTROLUX"
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

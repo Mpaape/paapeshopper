@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "714324",
+  "productName": "Notebook Asus Vivobook Go 15, AMD Athlon Silver 10, 4GB, 128GB SSD, Windows 11 Home, 15,6\" LCD LED FHD nível IPS, Mixed Black",
+  "brand": "ASUS",
+  "linkText": "notebook-asus-vivobook-go-15-amd-athlon-4gb-128gb-5620930",
+  "categories": [
+   "/Informática/Notebook/"
+  ],
+  "items": [
+   {
+    "itemId": "1531157",
+    "ean": "7908737301380",
+    "images": [
+     {
+      "imageUrl": "https://eletroangeloni.vteximg.com.br/arquivos/ids/4823066/1.png?v=639281936479170000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 2999.0,
+       "ListPrice": 3999.0,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 374.87,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 8,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 2849.05,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "714321",
+  "productName": "Notebook Asus Vivobook Go 15, AMD Ryzen 5 40, 8GB, 256GB SSD, Windows 11 Home, 15.6\" LCD LED FHD nível IPS, Mixed Black - Bivolt",
+  "brand": "ASUS",
+  "linkText": "notebook-asus-vivobook-go-15-ryzen-5-8gb-ssd-256gb",
+  "categories": [
+   "/Informática/Notebook/"
+  ],
+  "items": [
+   {
+    "itemId": "1531154",
+    "ean": "7898573299647",
+    "images": [
+     {
+      "imageUrl": "https://eletroangeloni.vteximg.com.br/arquivos/ids/4823076/1.png?v=639281963779530000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 4099.0,
+       "ListPrice": 5999.0,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 512.37,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 8,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 3894.05,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

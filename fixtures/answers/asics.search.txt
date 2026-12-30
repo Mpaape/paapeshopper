@@ -1,0 +1,96 @@
+{
+ "products": [
+  {
+   "productId": "17994",
+   "productName": "Tênis ASICS GEL-Shogun 8 - Masculino - CINZA/AMARELO",
+   "brand": "ASICS",
+   "linkText": "1011c197-020",
+   "categories": [
+    "/Calçados/Running/"
+   ],
+   "items": [
+    {
+     "itemId": "185772",
+     "ean": "7908744933604",
+     "images": [
+      {
+       "imageUrl": "https://asicsbr.vtexassets.com/arquivos/ids/4056412/1011C197_020_SR_RT_ALA.jpg?v=639236868220330000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 299.99,
+        "ListPrice": 549.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 59.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 5,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 299.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "19109",
+   "productName": "Tênis ASICS GEL-Kinetic Fluent x SHUSHU/TONG - Unissex - Cinza/Branco",
+   "brand": "ASICS",
+   "linkText": "1203b021-020",
+   "categories": [
+    "/Calçados/SportStyle/"
+   ],
+   "items": [
+    {
+     "itemId": "198366",
+     "ean": "4571633519529",
+     "images": [
+      {
+       "imageUrl": "https://asicsbr.vtexassets.com/arquivos/ids/4111374/1203B021_020_SR_RT_GLOBAL.jpg?v=639256270373830000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 799.99,
+        "ListPrice": 1599.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 79.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 799.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

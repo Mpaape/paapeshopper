@@ -68,6 +68,7 @@ fn draft(native_id: &str, price: Option<i64>) -> ListingDraft {
         published_at: None,
         attributes: BTreeMap::from([("voltagem".to_string(), "127V".to_string())]),
         variant_key: None,
+        gtin: None,
         provenance: vec![],
     }
 }
@@ -1000,4 +1001,67 @@ async fn linking_a_name_moves_what_was_kept_before_and_nothing_of_anybody_else()
     assert_eq!(store.list_favorites(&key).await.unwrap().len(), 2);
     assert!(store.list_favorites(&early).await.unwrap().is_empty());
     assert_eq!(store.list_favorites(&bia).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn an_equal_answer_is_not_written_again_and_the_price_keeps_its_first_and_last_day() {
+    let (_dir, store) = open().await;
+    let shop = SourceId::parse("loja-exemplo").unwrap();
+    let start = datetime!(2026-12-27 12:00 UTC);
+    let day = |n: i64| start + time::Duration::days(n);
+    let mut coded = draft("same", Some(5_000));
+    coded.gtin = shopper_domain::product_code("7891129594487");
+    let mut id = None;
+    for n in 0..5 {
+        let recorded = store
+            .record_listing(&shop, "public", &coded, day(n), "v")
+            .await
+            .unwrap();
+        assert_eq!(recorded.card.gtin.as_deref(), Some("07891129594487"));
+        assert_eq!(recorded.card.observed_at, day(n));
+        id = Some(recorded.listing_id);
+    }
+    let id = id.unwrap();
+    let days = |prices: Vec<shopper_domain::Offer>| -> Vec<_> {
+        prices.iter().map(|offer| offer.observed_at).collect()
+    };
+    let prices = store.listing_prices(&id).await.unwrap();
+    assert_eq!(days(prices), [day(0), day(4)]);
+    // Another price is another row, and what came before stays as it was.
+    let mut cheaper = coded.clone();
+    cheaper.price = Some(brl(4_000));
+    store
+        .record_listing(&shop, "public", &cheaper, day(5), "v")
+        .await
+        .unwrap();
+    let prices = store.listing_prices(&id).await.unwrap();
+    assert_eq!(days(prices), [day(0), day(4), day(5)]);
+}
+
+#[tokio::test]
+async fn old_listings_nobody_kept_are_forgotten_and_the_others_stay() {
+    let (_dir, store) = open().await;
+    let shop = SourceId::parse("loja-exemplo").unwrap();
+    let old = datetime!(2026-09-01 12:00 UTC);
+    let recent = datetime!(2026-12-27 12:00 UTC);
+    let mut ids = Vec::new();
+    for (native, at) in [("old", old), ("kept", old), ("recent", recent)] {
+        let recorded = store
+            .record_listing(&shop, "public", &draft(native, Some(100)), at, "v")
+            .await
+            .unwrap();
+        ids.push(recorded.listing_id);
+    }
+    store
+        .add_favorite(&person("ana"), &ids[1], None, old)
+        .await
+        .unwrap();
+    let before = datetime!(2026-10-01 0:00 UTC);
+    assert_eq!(store.forget_old_listings(before, 100).await.unwrap(), 1);
+    assert_eq!(store.forget_old_listings(before, 100).await.unwrap(), 0);
+    let mut left = Vec::new();
+    for id in &ids {
+        left.push(store.get_listing_card(id).await.unwrap().is_some());
+    }
+    assert_eq!(left, [false, true, true]);
 }

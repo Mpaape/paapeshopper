@@ -1,0 +1,87 @@
+<!doctype html>
+<div class="product-box" data-rating="113911" data-sku="FI477SHU39FEI" data-store="1">
+<div class="product-box-image" id="FI477SHU39FEI">
+<div class="product-special-price">-36%</div>
+<a class="product-box-link is-lazyloaded image product-image-rotate" data-hover-img="https://static.dafiti.com.br/p/fila-tenis-fila-arcade-vlc-infantil---preto---fila-0836-06495251-2-product.jpg?ims=fit-in/215x312" data-hover-toggle="https://static.dafiti.com.br/p/fila-tenis-fila-arcade-vlc-infantil---preto---fila-0836-06495251-2-zoom.jpg?ims=fit-in/333x483" data-model-picture="https://static.dafiti.com.br/p/fila-tenis-fila-arcade-vlc-infantil---preto---fila-0829-06495251-1-product.jpg?ims=fit-in/215x312" data-model-toggle="https://static.dafiti.com.br/p/fila-tenis-fila-arcade-vlc-infantil---preto---fila-0829-06495251-1-zoom.jpg?ims=fit-in/333x483" data-product-picture="https://static.dafiti.com.br/p/fila-tenis-fila-arcade-vlc-infantil---preto---fila-0842-06495251-still-product.jpg?ims=fit-in/215x312" data-product-toggle="https://static.dafiti.com.br/p/fila-tenis-fila-arcade-vlc-infantil---preto---fila-0842-06495251-still-zoom.jpg?ims=fit-in/333x483" href="https://www.dafiti.com.br/Tenis-Fila-Arcade-VLC-Infantil---Preto---Fila-15259460.html">
+<i class="icon-loading loading-indicator"></i>
+<img alt="Tênis Fila Arcade VLC Infantil - Preto - Fila" class="product-image" data-error-src="https://static.dafiti.com.br/images/placeholder/placeholder-big.jpg" data-hover-img="https://static.dafiti.com.br/p/fila-tenis-fila-arcade-vlc-infantil---preto---fila-0836-06495251-2-product.jpg?ims=fit-in/215x312" data-lazyload="" data-original="https://static.dafiti.com.br/p/fila-tenis-fila-arcade-vlc-infantil---preto---fila-0829-06495251-1-product.jpg?ims=fit-in/333x483" data-toggle-img="https://static.dafiti.com.br/p/fila-tenis-fila-arcade-vlc-infantil---preto---fila-0829-06495251-1-zoom.jpg?ims=fit-in/333x483" src="https://static.dafiti.com.br/images/b.gif"/>
+</a>
+<div class="product-box-footer">
+<div class="product-box-options hide-mobile">
+<a class="product-box-wishlist" data-catalog-add-wishlist="true" data-sku-item="FI477SHU39FEI" data-sku-source=".add-to-cart-form-sizes input[name=sku]" data-wishlist-url="https://www.dafiti.com.br/customer/wishlist/add/?p=FI477SHU39FEI" href="Javascript:;">
+<i class="wishlist-heart product-box-option-icon icon-heart"></i>
+<span class="product-box-option-label">Favoritos</span>
+</a>
+</div>
+</div>
+</div>
+<div class="product-box-detail">
+<div class="product-box-brand">
+<span>Fila</span>
+<span class="rating_trustvox">
+<small class="rating_trustvox rating"></small>
+</span>
+</div>
+<div class="product-box-colors">
+<span>Preto        </span>
+</div>
+<div class="product-box-seller">
+<span>Loja Parceira Exemplo</span>
+</div>
+<p class="product-box-title">Tênis Fila Arcade VLC Infantil - Preto - Fila</p>
+<div class="product-box-price is-special-price">
+<span class="product-box-price-from">R$ 257,40</span>
+<span class="product-box-price-to">R$ 164,70</span>
+</div>
+<div class="product-box-category hide">
+<span class="product-box-category-name">
+            Calçados,Calçados Infantis,Tênis,Tênis Casual            </span>
+</div>
+<div class="product-box-installment hide-mobile">
+<span class="product-box-installment-value">R$ 164,70</span> em até <span class="product-box-installment-parcel">4x</span> no cartão    </div>
+</div>
+<div class="sponsored-product" data-tracking="9833|613f5416-5201-4b14-bd46-4404d7b02619-1798652372|9ab8b760-9aab-4360-a193-f1fc9e7b46ac">PATROCINADO</div>
+</div>
+<div class="product-box" data-rating="113911" data-sku="FI477SHU96FVJ" data-store="1">
+<div class="product-box-image" id="FI477SHU96FVJ">
+<div class="product-special-price">-43%</div>
+<a class="product-box-link is-lazyloaded image product-image-rotate" data-hover-img="https://static.dafiti.com.br/p/fila-tenis-fila-disruptor-vlc-infantil---rosa---fila-0830-30995251-2-product.jpg?ims=fit-in/215x312" data-hover-toggle="https://static.dafiti.com.br/p/fila-tenis-fila-disruptor-vlc-infantil---rosa---fila-0830-30995251-2-zoom.jpg?ims=fit-in/333x483" data-model-picture="https://static.dafiti.com.br/p/fila-tenis-fila-disruptor-vlc-infantil---rosa---fila-0824-30995251-1-product.jpg?ims=fit-in/215x312" data-model-toggle="https://static.dafiti.com.br/p/fila-tenis-fila-disruptor-vlc-infantil---rosa---fila-0824-30995251-1-zoom.jpg?ims=fit-in/333x483" data-product-picture="https://static.dafiti.com.br/p/fila-tenis-fila-disruptor-vlc-infantil---rosa---fila-0833-30995251-still-product.jpg?ims=fit-in/215x312" data-product-toggle="https://static.dafiti.com.br/p/fila-tenis-fila-disruptor-vlc-infantil---rosa---fila-0833-30995251-still-zoom.jpg?ims=fit-in/333x483" href="https://www.dafiti.com.br/Tenis-Fila-Disruptor-VLC-Infantil---Rosa---Fila-15259903.html">
+<i class="icon-loading loading-indicator"></i>
+<img alt="Tênis Fila Disruptor VLC Infantil - Rosa - Fila" class="product-image" data-error-src="https://static.dafiti.com.br/images/placeholder/placeholder-big.jpg" data-hover-img="https://static.dafiti.com.br/p/fila-tenis-fila-disruptor-vlc-infantil---rosa---fila-0830-30995251-2-product.jpg?ims=fit-in/215x312" data-lazyload="" data-original="https://static.dafiti.com.br/p/fila-tenis-fila-disruptor-vlc-infantil---rosa---fila-0824-30995251-1-product.jpg?ims=fit-in/333x483" data-toggle-img="https://static.dafiti.com.br/p/fila-tenis-fila-disruptor-vlc-infantil---rosa---fila-0824-30995251-1-zoom.jpg?ims=fit-in/333x483" src="https://static.dafiti.com.br/images/b.gif"/>
+</a>
+<div class="product-box-footer">
+<div class="product-box-options hide-mobile">
+<a class="product-box-wishlist" data-catalog-add-wishlist="true" data-sku-item="FI477SHU96FVJ" data-sku-source=".add-to-cart-form-sizes input[name=sku]" data-wishlist-url="https://www.dafiti.com.br/customer/wishlist/add/?p=FI477SHU96FVJ" href="Javascript:;">
+<i class="wishlist-heart product-box-option-icon icon-heart"></i>
+<span class="product-box-option-label">Favoritos</span>
+</a>
+</div>
+</div>
+</div>
+<div class="product-box-detail">
+<div class="product-box-brand">
+<span>Fila</span>
+<span class="rating_trustvox">
+<small class="rating_trustvox rating"></small>
+</span>
+</div>
+<div class="product-box-colors">
+<span>Rosa        </span>
+</div>
+<div class="product-box-seller">
+<span>Loja Parceira Exemplo</span>
+</div>
+<p class="product-box-title">Tênis Fila Disruptor VLC Infantil - Rosa - Fila</p>
+<div class="product-box-price is-special-price">
+<span class="product-box-price-from">R$ 308,90</span>
+<span class="product-box-price-to">R$ 175,00</span>
+</div>
+<div class="product-box-category hide">
+<span class="product-box-category-name">
+            Calçados,Calçados Infantis,Tênis,Tênis Casual            </span>
+</div>
+<div class="product-box-installment hide-mobile">
+<span class="product-box-installment-value">R$ 175,00</span> em até <span class="product-box-installment-parcel">4x</span> no cartão    </div>
+</div>
+<div class="sponsored-product" data-tracking="9833|38d882ca-ae74-451c-ae2d-959d7b902d39-1798652372|9ab8b760-9aab-4360-a193-f1fc9e7b46ac">PATROCINADO</div>
+</div>

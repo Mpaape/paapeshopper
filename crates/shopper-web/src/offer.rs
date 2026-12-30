@@ -20,6 +20,8 @@ pub struct OfferPage<'a> {
     pub elsewhere: &'a [ListingCard],
     /// The results the person came from.
     pub back: Option<&'a str>,
+    /// The store lets one listing be read by itself.
+    pub followed: bool,
 }
 
 pub fn page(shell: &Shell, offer: &OfferPage<'_>) -> Html {
@@ -124,16 +126,20 @@ fn buy(shell: &Shell, offer: &OfferPage<'_>, here: &str) -> Html {
         }
         (open_link(&format!("Ver em {}", shell.store(&card.source_id)), card))
         p.seen { "Visto " (ago(shell.now, card.observed_at)) " em " (shell.store(&card.source_id)) }
-        details.act id="watch" {
-            summary { (icon("bell")) "Monitorar preço" }
-            form.fields method="post" action="/ui/watches" {
-                input type="hidden" name="_csrf" value=(shell.csrf);
-                input type="hidden" name="kind" value="listing";
-                input type="hidden" name="listing_id" value=(card.listing_id);
-                label { span { "Avisar abaixo de" } input type="text" name="target" inputmode="decimal" placeholder="R$ 250,00" required; }
-                label { span { "Conferir a cada" } (interval_select()) }
-                button.quiet-button type="submit" { "Criar monitor" }
+        @if offer.followed {
+            details.act id="watch" {
+                summary { (icon("bell")) "Monitorar preço" }
+                form.fields method="post" action="/ui/watches" {
+                    input type="hidden" name="_csrf" value=(shell.csrf);
+                    input type="hidden" name="kind" value="listing";
+                    input type="hidden" name="listing_id" value=(card.listing_id);
+                    label { span { "Avisar abaixo de" } input type="text" name="target" inputmode="decimal" placeholder="R$ 250,00" required; }
+                    label { span { "Conferir a cada" } (interval_select()) }
+                    button.quiet-button type="submit" { "Criar monitor" }
+                }
             }
+        } @else {
+            p.muted { "Esta loja só responde a buscas: um anúncio dela não pode ser conferido sozinho. Para acompanhar o preço, use “Avisar novidades” em uma busca." }
         }
         @if !offer.collections.is_empty() {
             details.act id="collect" {
@@ -148,9 +154,11 @@ fn buy(shell: &Shell, offer: &OfferPage<'_>, here: &str) -> Html {
                 }
             }
         }
-        form method="post" action=(format!("/ui/listings/{}/refresh", card.listing_id)) {
-            input type="hidden" name="_csrf" value=(shell.csrf);
-            button.quiet-button.wide type="submit" { (icon("again")) "Conferir na loja agora" }
+        @if offer.followed {
+            form method="post" action=(format!("/ui/listings/{}/refresh", card.listing_id)) {
+                input type="hidden" name="_csrf" value=(shell.csrf);
+                button.quiet-button.wide type="submit" { (icon("again")) "Conferir na loja agora" }
+            }
         }
     }
 }

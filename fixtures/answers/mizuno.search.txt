@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "7562",
+  "productName": "Tênis de Corrida Mizuno Goya",
+  "brand": "Mizuno",
+  "linkText": "tenis-de-corrida-mizuno-goya-masculino-cinza-7562",
+  "categories": [
+   "/Masculino/Calçados/Corrida/"
+  ],
+  "items": [
+   {
+    "itemId": "38741",
+    "ean": "7894756714853",
+    "images": [
+     {
+      "imageUrl": "https://mizunobr.vteximg.com.br/arquivos/ids/241270/101099099_3-014-01.jpg?v=639026404303500000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 249.99,
+       "ListPrice": 359.99,
+       "AvailableQuantity": 10,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 20.83,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 249.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "8475",
+  "productName": "Tênis de Corrida Mizuno Oracle",
+  "brand": "Mizuno",
+  "linkText": "tenis-de-corrida-mizuno-oracle-masculino-cinza-8475",
+  "categories": [
+   "/Masculino/Calçados/Corrida/"
+  ],
+  "items": [
+   {
+    "itemId": "44618",
+    "ean": "7894756466325",
+    "images": [
+     {
+      "imageUrl": "https://mizunobr.vteximg.com.br/arquivos/ids/336758/101126126STEEL1.jpg?v=639071899633900000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 309.99,
+       "ListPrice": 499.99,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 25.83,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 309.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

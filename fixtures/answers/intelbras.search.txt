@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "9971878",
+  "productName": "Câmera Inteligente Interna iM1 2MP Intelbras",
+  "brand": "Intelbras",
+  "linkText": "camera-inteligente-im1-2mp",
+  "categories": [
+   "/Segurança eletrônica/Câmeras de segurança/Câmeras Wi-fi/"
+  ],
+  "items": [
+   {
+    "itemId": "4560071",
+    "ean": "7899298695783",
+    "images": [
+     {
+      "imageUrl": "https://intelbras.vteximg.com.br/arquivos/ids/177984/iM1_frontal-2.png?v=639280998892900000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 229.9,
+       "ListPrice": 229.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 57.47,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 4,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 218.4,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "4820650",
+  "productName": "Serviço de Instalação de Kit com 2 Câmeras Wi-Fi",
+  "brand": "Intelbras",
+  "linkText": "instalacao-kit-camera-wifi-mibo",
+  "categories": [
+   "/Instalação/Instalação/"
+  ],
+  "items": [
+   {
+    "itemId": "59900014",
+    "ean": "",
+    "images": [
+     {
+      "imageUrl": "https://intelbras.vteximg.com.br/arquivos/ids/173172/Foto_Instalacao_Kit-Camera_DSJ.png?v=638669446575430000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 250.0,
+       "ListPrice": 250.0,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 50.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 5,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 250.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "133469",
+  "productName": "SSD - M.2 (2280 / PCIe Gen3 x 4, NVMe 1.3) - 512GB - PATRIOT - P300P512GM28 (1700/1100MB/S)",
+  "brand": "PATRIOT",
+  "linkText": "ssd-m-2-2280-pcie-gen3-x-4-nvme-1-3-512gb-patriot-p300p512gm28-1700-1100mb-s-133469-html",
+  "categories": [
+   "/Hardware/Armazenamento/SSD/"
+  ],
+  "items": [
+   {
+    "itemId": "133469",
+    "ean": "0000000133469",
+    "images": [
+     {
+      "imageUrl": "https://waz.vteximg.com.br/arquivos/ids/243212/133469-1-SSD-M-2-2280-PCIe-Gen3-x-4-NVMe-1-3-512GB-PATRIOT-P300P512GM28-17001100MBS-133469.jpg?v=639197110500370000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 941.16,
+       "ListPrice": 941.16,
+       "AvailableQuantity": 10,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 94.11,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 799.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "122456",
+  "productName": "SSD - M.2 (2242 / PCIe 4.0 x4 NVMe) - 256GB - Samsung - PM9B1 / PM991a - (OEM)",
+  "brand": "SAMSUNG",
+  "linkText": "ssd-m-2-2242-pcie-nvme-256gb-samsung-sss0x49598-5sd0u97721-oem-122456-html",
+  "categories": [
+   "/Hardware/Armazenamento/SSD/"
+  ],
+  "items": [
+   {
+    "itemId": "122456",
+    "ean": "0000000122456",
+    "images": [
+     {
+      "imageUrl": "https://waz.vteximg.com.br/arquivos/ids/236631/122456-1-SSD_M2_2242_PCIe_NVMe_256GB_Samsung_SSS0X49598_5SD0U97721_OEM_122456.jpg?v=638756900303330000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 423.51,
+       "ListPrice": 423.51,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 42.35,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 359.98,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

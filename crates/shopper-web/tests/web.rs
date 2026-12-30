@@ -224,6 +224,8 @@ async fn a_search_is_its_address_and_filters_count_what_they_leave() {
         "condition:for_parts",
         "place:RJ",
         "tag:Games",
+        "payment:fixed",
+        "payment:unknown",
     ] {
         let (facet, value) = key.split_once(':').unwrap();
         let html =
@@ -276,6 +278,21 @@ async fn a_search_is_its_address_and_filters_count_what_they_leave() {
     let part = response.into_body().collect().await.unwrap().to_bytes();
     let part = String::from_utf8_lossy(&part);
     assert!(part.starts_with("<div class=\"shop\" id=\"results\""));
+    // Asked again by a page that already shows every answer, there is nothing
+    // to draw; for any other page there is.
+    let seen = part.split("data-seen=\"").nth(1).unwrap();
+    let seen = seen.split('"').next().unwrap();
+    for (seen, status) in [(seen, StatusCode::NO_CONTENT), ("another", StatusCode::OK)] {
+        let request = Request::builder()
+            .uri("/search?q=snes&condition=new")
+            .header("cookie", format!("shopper_session={ADMIN}"))
+            .header("x-part", "results")
+            .header("x-seen", seen)
+            .body(Body::empty())
+            .unwrap();
+        let response = h.router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), status);
+    }
     let request = Request::builder()
         .uri("/search?q=snes")
         .header("x-part", "results")
@@ -927,6 +944,15 @@ async fn forms_write_favorites_watches_and_alerts_with_csrf() {
     assert!(!unread_html.contains("SNES usado com dois controles"));
 }
 
+/// How many switches of the page are on, and how many there are.
+fn common_searchable(html: &str) -> (usize, usize) {
+    (
+        html.matches("role=\"switch\" aria-checked=\"true\"")
+            .count(),
+        html.matches("role=\"switch\"").count(),
+    )
+}
+
 #[tokio::test]
 async fn sources_accounts_and_admin_pages_render_honestly_and_actions_are_audited() {
     let h = harness().await;
@@ -938,11 +964,11 @@ async fn sources_accounts_and_admin_pages_render_honestly_and_actions_are_audite
     assert_eq!(status, StatusCode::OK);
     assert!(sources_html.contains("Loja Exemplo"));
     assert!(sources_html.contains("fixture"));
-    assert!(sources_html.contains("Candidatas no catálogo: 112"));
+    // A store that is not searched is there too, and says why.
     assert!(sources_html.contains("Mercado Livre"));
-    assert!(sources_html.contains("certificadas para busca: 3"));
-    assert!(sources_html.contains("certificadas para detalhe: 3"));
-    assert!(sources_html.contains("habilitada"));
+    assert!(sources_html.contains("O robots.txt da loja proíbe os endereços de busca."));
+    let searched = common_searchable(&sources_html);
+    assert!(searched.0 > 0 && searched.0 == searched.1);
 
     let (_, _, filtered) = send(
         &h.router,
@@ -965,7 +991,8 @@ async fn sources_accounts_and_admin_pages_render_honestly_and_actions_are_audite
     .await;
     assert_eq!(status, StatusCode::SEE_OTHER);
     let (_, _, sources_html) = send(&h.router, Method::GET, "/sources", Some(ADMIN), None).await;
-    assert!(sources_html.contains("desabilitada"));
+    assert!(sources_html.contains("Desligada"));
+    assert_eq!(common_searchable(&sources_html).0, searched.0 - 1);
     let (_, _, _) = send(
         &h.router,
         Method::POST,
@@ -974,6 +1001,32 @@ async fn sources_accounts_and_admin_pages_render_honestly_and_actions_are_audite
         Some(&format!("_csrf={csrf}&action=enable")),
     )
     .await;
+    // A whole group goes off and on with one button; a store that must not be
+    // read, or that needs a sign-in, is not turned on with it.
+    let group = |action: &str, csrf: &str| format!("_csrf={csrf}&group=Outras&action={action}");
+    for (action, on) in [("disable", 0), ("enable", searched.0 - 1)] {
+        let (status, _, _) = send(
+            &h.router,
+            Method::POST,
+            "/ui/sources",
+            Some(ADMIN),
+            Some(&group(action, &csrf)),
+        )
+        .await;
+        assert_eq!(status, StatusCode::SEE_OTHER);
+        let (_, _, html) = send(&h.router, Method::GET, "/sources", Some(ADMIN), None).await;
+        assert_eq!(common_searchable(&html).0, on, "{action}");
+    }
+    let (status, _, _) = send(
+        &h.router,
+        Method::POST,
+        "/ui/sources",
+        Some(ADMIN),
+        Some(&group("disable", "wrong")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
     let (status, _, admin_html) = send(&h.router, Method::GET, "/admin", Some(ADMIN), None).await;
     assert_eq!(status, StatusCode::OK);
     assert!(admin_html.contains("source.disable"));
@@ -1161,7 +1214,7 @@ async fn only_the_exact_headers_of_the_connection_itself_are_read() {
         let (status, _, html) =
             from(&b.router, PROXY, &headers, Method::GET, "/sources", None).await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(html.contains("desabilitar"), manages, "{groups:?}");
+        assert_eq!(html.contains("role=\"switch\""), manages, "{groups:?}");
     }
 }
 
@@ -1259,9 +1312,9 @@ async fn two_people_of_paapeos_have_two_profiles_and_leave_through_paapeos() {
 
     // The role of paapeOS decides who manages the stores.
     let (_, _, html) = from(&b.router, PROXY, &ana, Method::GET, "/sources", None).await;
-    assert!(!html.contains("desabilitar"));
+    assert!(!html.contains("role=\"switch\""));
     let (_, _, html) = from(&b.router, PROXY, &bia, Method::GET, "/sources", None).await;
-    assert!(html.contains("desabilitar"));
+    assert!(html.contains("role=\"switch\""));
 
     // Signing out ends the own cookie and says where the door is.
     let (status, headers, html) =
@@ -1296,4 +1349,21 @@ async fn signing_out_of_the_own_sign_in_closes_the_session() {
     assert!(cookies
         .iter()
         .any(|c| c.starts_with("shopper_session=;") && c.contains("Max-Age=0")));
+}
+
+#[tokio::test]
+async fn what_has_only_part_of_the_words_is_one_touch_away_and_never_mixed_in() {
+    let h = harness().await;
+    let page = finished_results(&h.router, "/search?q=snes+original", ADMIN).await;
+    assert!(page.contains("SNES original completo"));
+    assert!(!page.contains("SNES usado com dois controles"));
+    let way = "href=\"/search?q=snes+original&amp;words=part\"";
+    assert!(page.contains(way));
+    assert!(page.contains("com parte das palavras"));
+
+    let more = finished_results(&h.router, "/search?q=snes+original&words=part", ADMIN).await;
+    assert!(offers(&more) > offers(&page));
+    let place = |title: &str| more.find(title).unwrap_or_else(|| panic!("no {title}"));
+    assert!(place("SNES original completo") < place("SNES usado com dois controles"));
+    assert!(more.contains("Ocultar "));
 }

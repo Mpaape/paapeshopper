@@ -307,6 +307,12 @@ impl Engine {
         let payload: serde_json::Value = serde_json::from_slice(&plain).map_err(|_| {
             EngineError::coded(ErrorCode::InternalError, "stored session is invalid")
         })?;
+        if payload["kind"] != "browser_session" {
+            return Err(EngineError::coded(
+                ErrorCode::InvalidRequest,
+                "this account is not a supervised browser session",
+            ));
+        }
         let storage_state = payload["storage_state"].clone();
         let url = payload["url"]
             .as_str()

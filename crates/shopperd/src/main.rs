@@ -83,6 +83,48 @@ struct ServeArgs {
 enum SourceCommand {
     /// Compile every manifest and print what each source declares
     Check(SourceCheckArgs),
+    /// Ask every store one real search, slowly, and say which ones changed
+    Ask(SourceAskArgs),
+    /// Read a kept answer with one manifest, without the network
+    Read {
+        #[arg(long)]
+        manifest: PathBuf,
+        /// The answer, as `source ask --keep` wrote it
+        #[arg(long)]
+        file: PathBuf,
+        /// The word it answers
+        #[arg(long, default_value = "teste")]
+        word: String,
+        /// Read it as the page of this listing instead of a search
+        #[arg(long)]
+        listing: Option<String>,
+    },
+}
+
+#[derive(clap::Args)]
+struct SourceAskArgs {
+    /// Directory with real manifests
+    #[arg(long, default_value = "sources", env = "SHOPPER_SOURCES")]
+    sources: PathBuf,
+    /// Ask only this store (repeatable)
+    #[arg(long)]
+    only: Vec<String>,
+    /// What each store answered before; the record of the release when the
+    /// file does not exist
+    #[arg(long, default_value = "catalog/answers.json")]
+    record: PathBuf,
+    /// Write what is seen now over the record
+    #[arg(long)]
+    write: bool,
+    /// Also ask a word nobody sells, one listing, its link and its picture
+    #[arg(long)]
+    full: bool,
+    /// Stores asked at the same time (1 to 8)
+    #[arg(long, default_value_t = 4)]
+    at_once: usize,
+    /// Keep the answers in this directory
+    #[arg(long)]
+    keep: Option<PathBuf>,
 }
 
 #[derive(clap::Args)]
@@ -274,6 +316,30 @@ async fn main() -> Result<()> {
             println!("backup written to {}", to.display());
         }
         Command::Source { command } => match command {
+            SourceCommand::Ask(args) => {
+                let changed = shopperd::ask::ask(&shopperd::ask::AskOptions {
+                    sources: args.sources,
+                    only: args.only,
+                    record: args.record,
+                    write: args.write,
+                    full: args.full,
+                    at_once: args.at_once,
+                    keep: args.keep,
+                })
+                .await?;
+                if changed > 0 {
+                    std::process::exit(1);
+                }
+            }
+            SourceCommand::Read {
+                manifest,
+                file,
+                word,
+                listing,
+            } => {
+                let seen = shopperd::ask::read(&manifest, &file, &word, listing.as_deref()).await?;
+                println!("{seen}");
+            }
             SourceCommand::Check(args) => {
                 let sources = args.sources.or_else(|| {
                     let default = PathBuf::from("sources");

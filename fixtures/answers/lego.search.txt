@@ -1,0 +1,83 @@
+{
+ "products": [
+  {
+   "productId": "2027963",
+   "productName": "LEGO® Star Wars™ - Executor Super Star Destroyer™",
+   "brand": "LEGO",
+   "linkText": "75457-lego-starwars-executor-super-star-destroyer",
+   "categories": [
+    "/Temas/Star Wars™/Star Wars/"
+   ],
+   "items": [
+    {
+     "itemId": "2005793",
+     "ean": "",
+     "images": [
+      {
+       "imageUrl": "https://legobrasil.vtexassets.com/arquivos/ids/195623/75457-lego-starwars-executor-super-star-destroyer -12-.jpg?v=639253771108400000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 7999.99,
+        "ListPrice": 7999.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 799.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 7999.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "2027901",
+   "productName": "LEGO® Star Wars™ - Offworld Sandcrawler™ e Mudhorn",
+   "brand": "LEGO",
+   "linkText": "75453-lego-starwars-offworld-sandcrawler-e-mudhorn",
+   "categories": [
+    "/Temas/Star Wars™/Star Wars/"
+   ],
+   "items": [
+    {
+     "itemId": "2005730",
+     "ean": "",
+     "images": [
+      {
+       "imageUrl": "https://legobrasil.vtexassets.com/arquivos/ids/194808/75453-lego-starwars-offworld-sandcrawler-e-mudhorn -14-.jpg?v=639207000273470000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 1799.99,
+        "ListPrice": 2499.99,
+        "AvailableQuantity": 0,
+        "Installments": []
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

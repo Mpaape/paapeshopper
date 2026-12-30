@@ -1,0 +1,41 @@
+schema_version: 1
+id: mobly
+name: "Mobly"
+version: 0.1.0
+type: specialized
+domains: ["www.mobly.com.br", "mobly.com.br"]
+image_domains: ["static.mobly.com.br"]
+ask: "cadeira"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 9000000
+operations:
+  search:
+    transport: http_next_flight
+    script: { after: '"products":' }
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /catalog
+      query:
+        terms: { from: query.text }
+    items: { json: "." }
+    # Some words bring only furniture without a page or a price of its own.
+    not_shown: { json: "0.configs.categoryLink", pattern: '/[^/.]+$' }
+    max_items: 24
+    fields:
+      native_id:
+        json: "configs.categoryLink"
+        required: true
+        transform: { type: regex_extract, pattern: '/([^/]+)\.html' }
+      title: { json: "images.0.name", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { json: "configs.categoryLink", required: true, transform: absolute_url }
+      price: { json: "pricing.unit_special_price|pricing.unit_original_price", transform: { type: money, locale: en-US, currency: BRL } }
+      previous_price: { json: "pricing.unit_original_price", transform: { type: money, locale: en-US, currency: BRL } }
+      image: { json: "images.0.urls.product|images.0.urls.catalog", transform: absolute_url }
+      seller: { json: "supplier.soldBy.name", transform: trim }
+      category: { json: "catalogCategories.0.name", transform: trim }

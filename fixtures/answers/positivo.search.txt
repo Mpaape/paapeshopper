@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "1849087675",
+  "productName": "Notebook Positivo Vision P15M AMD® Ryzen 5-3500U Linux 16GB RAM 512GB SSD Wi-Fi 6 - 15,6\" Full HD IPS - Preto",
+  "brand": "Positivo",
+  "linkText": "notebook-positivo-vision-p15m-amd-ryzen-5-3500u-linux-16gb-ram-512gb-ssd-wifi-6-15-6-full-hd-ips-minitela-preto-3003365",
+  "categories": [
+   "/Notebooks/"
+  ],
+  "items": [
+   {
+    "itemId": "2146092192",
+    "ean": "7908068828761",
+    "images": [
+     {
+      "imageUrl": "https://lojapositivo.vteximg.com.br/arquivos/ids/173126/08ddc800-e066-47b5-a97f-dced00bec168.jpg?v=639287049164570000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 3998.82,
+       "ListPrice": 6000.0,
+       "AvailableQuantity": 464,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 399.88,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 3399.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "1849087676",
+  "productName": "Notebook Positivo Vision P15M AMD® Ryzen 5-3500U, Windows 11 Home, 16GB RAM, 512GB SSD- 15,6\" Full HD IPS - Preto",
+  "brand": "Positivo",
+  "linkText": "notebook-positivo-vision-p15m-amd-ryzen-5-3500u-windows-11-home-16gb-ram-512gb-ssd-wi-fi-6-15-6-full-hd-ips-minitela-preto",
+  "categories": [
+   "/Notebooks/"
+  ],
+  "items": [
+   {
+    "itemId": "2146092193",
+    "ean": "7908068828778",
+    "images": [
+     {
+      "imageUrl": "https://lojapositivo.vteximg.com.br/arquivos/ids/172987/14_NOTEBOOK_POSITIVO_VISION_P15M_2026_1000X1000.jpg?v=639281199713400000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 4587.06,
+       "ListPrice": 7000.0,
+       "AvailableQuantity": 5,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 458.7,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 3899.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

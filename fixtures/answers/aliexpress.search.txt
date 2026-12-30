@@ -1,0 +1,37 @@
+<!doctype html>
+<script>window._dida_config_ = {}; window._dida_config_._init_data_= { data: {"mods":{"itemList":{
+ "content": [
+  {
+   "productId": "1005007614526322",
+   "title": {
+    "displayTitle": "ORICO SSD Externo de 1TB com Velocidade de até 150MB/S, Design com Furo para Pendurar, Unidade de Estado Sólido Portátil (PSSD) para Tablets e Laptops C15"
+   },
+   "image": {
+    "imgUrl": "//ae-pic-a1.aliexpress-media.com/kf/Sace152b40c19442ca025528ebaf568dd0.jpg"
+   },
+   "prices": {
+    "salePrice": {
+     "formattedPrice": "R$ 157,59",
+     "cent": 15759,
+     "currencyCode": "BRL"
+    }
+   }
+  },
+  {
+   "productId": "1005008357913212",
+   "title": {
+    "displayTitle": "Kootion sata3 unidade de estado sólido 2.5 Polegada 2tb 1tb 512gb 480gb 256gb 240gb 128gb 120gb ssd discos duros internos para desktop portátil"
+   },
+   "image": {
+    "imgUrl": "//ae-pic-a1.aliexpress-media.com/kf/Sdb6c44f8b80c4545b94de233cf7bec54T.jpg"
+   },
+   "prices": {
+    "salePrice": {
+     "formattedPrice": "R$ 100,89",
+     "cent": 10089,
+     "currencyCode": "BRL"
+    }
+   }
+  }
+ ]
+},"rest":true}} }</script>

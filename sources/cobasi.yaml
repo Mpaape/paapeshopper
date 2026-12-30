@@ -1,0 +1,45 @@
+schema_version: 1
+id: cobasi
+name: "Cobasi"
+version: 0.1.0
+type: specialized
+domains: ["www.cobasi.com.br", "cobasi.com.br"]
+image_domains: ["vtexassets.com"]
+ask: "racao"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_embedded_json
+    script: { css: 'script#__NEXT_DATA__' }
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /pesquisa
+      query:
+        terms: { from: query.text }
+    items: { json: "props.pageProps.searchResult.products" }
+    empty_marker: { json: "page", pattern: "^/pagina-sem-produtos$" }
+    fields:
+      native_id:
+        json: "url"
+        required: true
+        transform: { type: regex_extract, pattern: '^/([^/]+)/p' }
+      title: { json: "name", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { json: "url", required: true, transform: absolute_url }
+      price: { json: "price", transform: { type: money, locale: en-US, currency: BRL } }
+      previous_price: { json: "oldPrice", transform: { type: money, locale: en-US, currency: BRL } }
+      image: { json: "image", transform: absolute_url }
+      seller: { json: "seller.0.sellerName", transform: trim }
+      availability: { json: "status", transform: availability }
+      attr.marca: { json: "brand", transform: trim }
+  get_listing:
+    transport: http_product_page
+    supports: { currencies: [BRL] }
+    request: { path: "/{native_id}/p" }
+    item_url: "/{native_id}/p"

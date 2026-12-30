@@ -1,0 +1,17 @@
+schema_version: 1
+id: drogaria-sao-paulo
+name: "Drogaria São Paulo"
+version: 0.1.0
+type: retail
+domains: ["www.drogariasaopaulo.com.br", "drogariasaopaulo.com.br"]
+platform:
+  kind: vtex_catalog
+ask: "dipirona"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 1500
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000

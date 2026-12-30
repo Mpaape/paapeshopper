@@ -108,10 +108,27 @@ impl Availability {
     pub fn from_raw_label(raw: &str) -> Self {
         let key = crate::normalize::matching_key(raw);
         match key.as_str() {
-            "disponivel" | "em estoque" | "available" | "in stock" => Self::Available,
-            "indisponivel" | "sem estoque" | "esgotado" | "out of stock" | "out_of_stock" => {
-                Self::OutOfStock
-            }
+            "disponivel"
+            | "em estoque"
+            | "available"
+            | "in stock"
+            | "instock"
+            | "true"
+            | "https://schema.org/instock"
+            | "http://schema.org/instock"
+            | "https://www.schema.org/instock" => Self::Available,
+            "indisponivel"
+            | "produto indisponivel"
+            | "sem estoque"
+            | "esgotado"
+            | "unavailable"
+            | "out of stock"
+            | "outofstock"
+            | "out_of_stock"
+            | "false"
+            | "https://schema.org/outofstock"
+            | "http://schema.org/outofstock"
+            | "https://www.schema.org/outofstock" => Self::OutOfStock,
             "removido" | "removed" => Self::Removed,
             "vendido" | "sold" => Self::Sold,
             "expirado" | "encerrado" | "expired" => Self::Expired,
@@ -223,6 +240,26 @@ pub struct FieldProvenance {
     pub raw: Option<String>,
 }
 
+/// Longest identifier an origin may give a listing. A shop that names a
+/// product by its address writes long ones.
+pub const MAX_NATIVE_ID_CHARS: usize = 255;
+
+/// The number printed under the bars of a product (EAN or UPC), kept in 14
+/// digits so one product has one number in every store. A number whose check
+/// digit is wrong, or that a shop makes up for itself (it starts with 2), says
+/// nothing about the product and is dropped.
+pub fn product_code(raw: &str) -> Option<String> {
+    let digits = raw.trim().trim_start_matches('0');
+    if !(7..=14).contains(&digits.len()) || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let code = format!("{digits:0>14}");
+    if !gtin_validate::gtin14::check(&code) || code.starts_with("02") || code[..8] == *"00000000" {
+        return None;
+    }
+    Some(code)
+}
+
 /// What a source adapter returns for one listing before the engine gives it
 /// an internal identity. Already normalized by the adapter's extractor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -268,6 +305,9 @@ pub struct ListingDraft {
     pub attributes: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant_key: Option<String>,
+    /// See [`product_code`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gtin: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub provenance: Vec<FieldProvenance>,
 }
@@ -277,7 +317,13 @@ impl ListingDraft {
     /// without a native id, origin URL or title is rejected individually with
     /// `invalid_listing`; everything else is kept as the source stated it.
     pub fn validated(mut self) -> Result<Self, SourceError> {
-        self.native_id = sanitize_text(&self.native_id, 128);
+        if self.native_id.trim().chars().count() > MAX_NATIVE_ID_CHARS {
+            return Err(SourceError::new(
+                ErrorCode::InvalidListing,
+                "listing has a native id that is too long",
+            ));
+        }
+        self.native_id = sanitize_text(&self.native_id, MAX_NATIVE_ID_CHARS);
         if self.native_id.is_empty() || self.native_id.chars().any(|c| c.is_whitespace()) {
             return Err(SourceError::new(
                 ErrorCode::InvalidListing,
@@ -360,6 +406,7 @@ impl ListingDraft {
             let clean = sanitize_text(&variant, 160);
             self.variant_key = (!clean.is_empty()).then_some(clean);
         }
+        self.gtin = self.gtin.as_deref().and_then(product_code);
         Ok(self)
     }
 }
@@ -450,7 +497,29 @@ mod tests {
             published_at: None,
             attributes: BTreeMap::from([("voltagem".to_string(), "127V".to_string())]),
             variant_key: None,
+            gtin: None,
             provenance: vec![],
+        }
+    }
+
+    #[test]
+    fn a_product_has_one_code_in_every_store_and_a_wrong_number_is_none() {
+        assert_eq!(
+            product_code("7891129594487").as_deref(),
+            Some("07891129594487")
+        );
+        // The same product in a store that writes the American form.
+        assert_eq!(product_code("0036000291452"), product_code("36000291452"));
+        for wrong in [
+            "7891129594488",
+            "",
+            "abc",
+            "0",
+            "123",
+            "2000000000008",
+            "78911295944870001",
+        ] {
+            assert_eq!(product_code(wrong), None, "{wrong}");
         }
     }
 

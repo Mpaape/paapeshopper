@@ -823,11 +823,29 @@ async fn catalog_reports_honest_coverage_and_admin_routes_work() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(catalog["count"], 112);
-    assert_eq!(catalog["coverage"]["candidates"], 112);
-    assert_eq!(catalog["coverage"]["certified_search"], 3);
-    assert_eq!(catalog["coverage"]["certified_detail"], 3);
-    assert_eq!(catalog["candidates"].as_array().unwrap().len(), 112);
+    // The 112 of the first list and the ones added since. The counters say
+    // what the entries say, whatever their number.
+    let entries = catalog["candidates"].as_array().unwrap();
+    assert!(entries.len() >= 112);
+    assert_eq!(catalog["count"], entries.len());
+    assert_eq!(catalog["coverage"]["candidates"], entries.len());
+    let with = |operation: &str| {
+        entries
+            .iter()
+            .filter(|entry| {
+                let operations = entry["certified_operations"].as_array().unwrap();
+                operations.iter().any(|known| known == operation)
+            })
+            .count()
+    };
+    assert_eq!(catalog["coverage"]["certified_search"], with("search"));
+    assert_eq!(catalog["coverage"]["certified_detail"], with("get_listing"));
+    assert!(with("search") >= 3);
+    // A store that is not searched says why to whoever reads the page.
+    assert!(entries
+        .iter()
+        .filter(|entry| entry["status"] == "blocked")
+        .all(|entry| !entry["reason"].as_str().unwrap().is_empty()));
 
     let (status, sources, _) = call(
         &h.router,

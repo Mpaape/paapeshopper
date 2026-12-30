@@ -1,0 +1,47 @@
+schema_version: 1
+id: amazon-brasil
+name: "Amazon Brasil"
+version: 0.1.0
+type: marketplace
+domains: ["www.amazon.com.br", "amazon.com.br"]
+image_domains: ["m.media-amazon.com"]
+ask: "ssd"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 5000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /s
+      query:
+        k: { from: query.text }
+    no_results: { css: "h2 span", pattern: "^Nenhum resultado para" }
+    items: { css: 'div[data-component-type="s-search-result"]' }
+    max_items: 24
+    item_url: "/dp/{native_id}"
+    fields:
+      native_id: { css: "div[data-asin]", attr: data-asin, required: true }
+      # Clothes and shoes have the brand in a title of its own before this one.
+      title: { css: "a h2", required: true, transform: [decode_html, collapse_whitespace] }
+      price:
+        css: 'span.a-price:not(.a-text-price) > span.a-offscreen'
+        transform: { type: money, locale: pt-BR, currency: BRL }
+      previous_price:
+        css: 'span.a-text-price[data-a-strike="true"] > span.a-offscreen'
+        transform: { type: money, locale: pt-BR, currency: BRL }
+      pix:
+        css: '[data-cy="price-recipe"]'
+        transform: { type: regex_extract, pattern: '(à vista no Pix)' }
+      installments:
+        css: '[data-cy="price-recipe"]'
+        transform:
+          - { type: regex_extract, pattern: '(\d+x de\s*R\$\s*[\d.]+,\d{2})' }
+          - { type: installments, locale: pt-BR, currency: BRL }
+      image: { css: "img.s-image", attr: src, transform: absolute_url }

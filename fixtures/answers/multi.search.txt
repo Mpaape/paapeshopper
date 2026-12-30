@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "15733",
+  "productName": "Tablet M7 Wi-fi 4GB RAM + 64GB + Tela 7 Pol + Wi-fi + Android 13 +  Quad Core Multi - NB409OUT [Reembalado]",
+  "brand": "Multilaser",
+  "linkText": "tablet-m7-wi-fi-4gb-ram-64gb-tela-7-pol-wi-fi-android-13-quad-core-multi-nb409out",
+  "categories": [
+   "/Multilaser/Informática e Tablets/Tablets/Tablets/"
+  ],
+  "items": [
+   {
+    "itemId": "15652",
+    "ean": "4554465155310",
+    "images": [
+     {
+      "imageUrl": "https://lojamultilaser.vteximg.com.br/arquivos/ids/1501334/15652_00.jpg?v=638907085406470000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 519.0,
+       "ListPrice": 739.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 51.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 519.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "18754",
+  "productName": "Tablet Infantil Hot Wheels Wi-fi 6GB RAM 64GB Tela 8 Pol. Android 13 Octa-core Multi - NB435",
+  "brand": "Multilaser",
+  "linkText": "tablet-infantil-hot-wheels-wi-fi-6gb-ram-64gb-tela-8-pol-android-13-octa-core-multi-nb435",
+  "categories": [
+   "/Multilaser/Informática e Tablets/Tablets/Tablets Kids/"
+  ],
+  "items": [
+   {
+    "itemId": "18691",
+    "ean": "7908842822923",
+    "images": [
+     {
+      "imageUrl": "https://lojamultilaser.vteximg.com.br/arquivos/ids/1518310/18691_00.jpg?v=638941684606530000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 1099.0,
+       "ListPrice": 1099.0,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 109.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 1099.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

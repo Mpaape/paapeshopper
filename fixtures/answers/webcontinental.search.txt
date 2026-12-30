@@ -1,0 +1,120 @@
+[
+ {
+  "productId": "4360893",
+  "productName": "Split Philco Frio Inverter PAC60000IPFM15 Branco 220V",
+  "brand": "Philco",
+  "linkText": "split-philco-frio-inverter-pac60000ipfm15-branco-220v-002648006145",
+  "categories": [
+   "/Climatizacao/Ar Condicionado/Ar Condicionado Multisplit/"
+  ],
+  "items": [
+   {
+    "itemId": "4240190",
+    "ean": "7899963915888",
+    "images": [
+     {
+      "imageUrl": "https://lojawebcontinental.vteximg.com.br/arquivos/ids/69606225/MKP002648006145-1.jpg?v=638943348303700000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 12999.9,
+       "ListPrice": 12999.9,
+       "AvailableQuantity": 10,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 1624.98,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 8,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 12999.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     },
+     {
+      "sellerId": "2",
+      "sellerName": "Loja Parceira Exemplo",
+      "sellerDefault": false,
+      "commertialOffer": {
+       "Price": 0.0,
+       "ListPrice": 0.0,
+       "AvailableQuantity": 0,
+       "IsAvailable": false,
+       "Installments": []
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "4642907",
+  "productName": "Prato De Sobremesa Split White - Alleanza",
+  "brand": "Alleanza",
+  "linkText": "prato-de-sobremesa-split-white---alleanza-005440000284",
+  "categories": [
+   "/Utilidades Domésticas/Cozinha/Utensilios para Sobremesa/"
+  ],
+  "items": [
+   {
+    "itemId": "4522472",
+    "ean": "7908199459865",
+    "images": [
+     {
+      "imageUrl": "https://lojawebcontinental.vteximg.com.br/arquivos/ids/68449814/MKP005440000284-1.jpg?v=638814372754370000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 24.05,
+       "ListPrice": 24.05,
+       "AvailableQuantity": 1,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 24.05,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 21.65,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     },
+     {
+      "sellerId": "2",
+      "sellerName": "Loja Parceira Exemplo",
+      "sellerDefault": false,
+      "commertialOffer": {
+       "Price": 0.0,
+       "ListPrice": 0.0,
+       "AvailableQuantity": 0,
+       "IsAvailable": false,
+       "Installments": []
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

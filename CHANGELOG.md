@@ -6,8 +6,55 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Added
 
+- Sixty-nine more stores are searched, 70 in all, 57 of them on from the start:
+  among them Americanas, Amazon Brasil, AliExpress, MadeiraMadeira, Kalunga,
+  Sam's Club, Atacadão, Buscapé, Dafiti, Cobasi, Steam, Electrolux and
+  Brastemp. Each has a recorded answer in the tests and a live run in the
+  certification matrix.
+- Shared platforms in the manifest format (`platform: { kind: vtex_catalog }`,
+  `vtex_search`, `woocommerce`, `oracle_commerce`), so a store on one of them
+  writes only its names; streamed Next.js pages, data after a text, product
+  pages read from schema.org, list positions in JSON paths, `no_results`,
+  `require_words`, `missing_is_empty`, `max_items`, `gtin`, `condition`,
+  `money_minor`, `regex_extract` and `html_text`.
+- The robots.txt of each store is asked, once a day, before any address of it.
+- Offers of one product in several stores share one place in the results, told
+  by the code printed on the product, led by the best price.
+- Lojas shows the stores by group, with a switch for each and one for the
+  group, how each one is answering, and why the others are not searched. Fontes
+  in paapeOS has one line for each group.
+- `paapeshopperd source ask` puts one real search to every store and says which
+  ones changed; `source read` reads a kept answer again without the network.
+- The catalogue has 189 origins, with the reason of each one not searched.
+- "Conectar Mercado Livre", step by step: what the store allows, the
+  application, the request for a written permission, the keys and the person's
+  own account, with a button to copy each text. The reader of the official API
+  (OAuth 2 with PKCE, renewal, encrypted tokens) brings products of the
+  catalogue into the results with picture, price, condition, seller, delivery
+  and link. The terms of the store allow its API only for managing sellers'
+  accounts, so no call is made until an operator records the written permission
+  of Mercado Livre. ADR 0011.
+- The results say in one line which stores answered, which did not and why, and
+  which were not asked. A store that only misses a connection is named there,
+  on the home page, under Lojas and in Fontes of paapeOS, with the button to
+  connect it and, in the results, a link to the same search at the store.
+- Results answer the words that were typed. Words are compared whole, a number
+  and its unit are one word (`1 TB` and `1TB`), and a few products have two
+  names (`geladeira`, `refrigerador`). What has none of the words is left out
+  and counted (`excluded_other_words`); what has only part of them is one touch
+  away; when no store has any of them, the page says so and shows what the
+  stores answered. Monitors tell only of listings with every word.
+- By relevance the stores take turns, and first comes what can be bought, what
+  the title names as the product, and what has a picture. In an order by price
+  a lamp for a refrigerator is not the cheapest refrigerator, and the page says
+  what stands at the end of the list.
+- Filters by kind of product, as each store names it, and by kind of price.
+- `card_price` and `pix` in the manifest format tell a price that is only for
+  Pix, listing by listing.
 - A storefront. Results have a column of filters with the count of each
   (store, category, condition, price, delivery, place, seller, availability),
   a sheet on a phone, active filters that come off with one touch, order, grid
@@ -38,6 +85,11 @@ All notable changes to PaapeShopper are recorded here. The format follows
   proves itself (`SHOPPER_TRUSTED_PROXIES`, `SHOPPER_PROXY_SECRET`,
   `SHOPPER_PAAPEOS_URL`). Off by default; ADR 0009.
 
+- A product of a VTEX store whose variants have different prices is told as
+  "a partir de" the lowest, and so is every listing of AliExpress.
+- When no store was reached in a whole search, the network of the server is to
+  blame and no store is left alone for it afterwards.
+
 - Source manifests may state a previous price, delivery, a gallery and their
   own tags. Nothing is derived: a discount needs a printed previous price, and
   delivery is free only with an explicit label.
@@ -52,6 +104,23 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ### Changed
 
+- **Carrefour and Havan are no longer searched.** Their robots.txt closes the
+  addresses that were being read. Listings already known can still be read and
+  watched.
+- At most eight stores are asked at a time by all searches together, each for at
+  most 12 seconds; a search ends after 45. A store that failed goes last.
+- Pages are read one at a time, and the results page is drawn again only when
+  another store answered.
+- A monitor of every store starts with the stores that answer, and each store
+  has its own baseline.
+- An answer equal to the last two is not written again, and listings nobody
+  kept are forgotten 90 days after they were last seen.
+- `enabled: false` in a manifest whose access basis permits collection means off
+  from the start; a person may turn the store on.
+- Requests carry the name `shopper-reader/0.2 (self-hosted price search)`.
+- A price monitor is offered only for stores that let one listing be read by
+  itself; the page of an offer says so for the others.
+
 - Inside paapeOS the first place is a short way into the storefront when
   `SHOPPER_WEB_BASE_URL` is an address a browser can open. The direct card to
   connect a store account moved out of it; it stays under Sources and in the
@@ -61,6 +130,10 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ### Fixed
 
+- A space in a search is sent as `%20`; some stores refuse a `+`. An address
+  without a query no longer ends in `?`, which robots.txt tells apart.
+- A long page that merely uses reCAPTCHA in a form is not taken for a challenge.
+- Pages in ISO-8859-1 keep their accents. A price of zero is no price.
 - Broken accents in the paapeOS manifest and in the names of store states, and
   a column of the Monitors table that belonged to Sources.
 

@@ -1,0 +1,50 @@
+schema_version: 1
+id: patoloco
+name: "Patoloco"
+version: 0.1.0
+type: specialized
+domains: ["patoloco.com.br"]
+ask: "ssd"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /busca/
+      query:
+        buscar-por: { from: query.text }
+    items: { css: "div.container-product-list article.product" }
+    empty_marker: { css: "div.container > p", pattern: "erro de digitação" }
+    max_items: 24
+    price_kind: pix
+    fields:
+      native_id:
+        css: ".product-info a[href]"
+        attr: href
+        required: true
+        transform: { type: strip_prefix, value: "https://patoloco.com.br/" }
+      title: { css: "h3.tit", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { css: ".product-info a[href]", attr: href, required: true, transform: absolute_url }
+      price: { css: "p.price-new span.h1", transform: { type: money, locale: pt-BR, currency: BRL } }
+      previous_price: { css: "p.price-old del", transform: { type: money, locale: pt-BR, currency: BRL } }
+      installments: { css: "p.price-installment", transform: { type: installments, locale: pt-BR, currency: BRL } }
+      image: { css: ".product-image img", attr: src, transform: absolute_url }
+      availability: { css: "p.price-old span.text-danger", transform: availability }
+  get_listing:
+    transport: http_html
+    supports: { currencies: [BRL] }
+    request: { path: "/{native_id}" }
+    item_url: "/{native_id}"
+    price_kind: pix
+    fields:
+      title: { css: "h1", required: true, transform: [decode_html, collapse_whitespace] }
+      price: { css: '[itemprop="price"]', attr: content, transform: { type: money, locale: en-US, currency: BRL } }
+      image: { css: 'img[itemprop="image"]', attr: src, transform: absolute_url }

@@ -208,6 +208,16 @@ pub trait Repository: Send + Sync {
         person: &PersonId,
         limit: u16,
     ) -> Result<Vec<SearchRun>, DomainError>;
+    /// Stores whose first answer a query monitor already has.
+    async fn watch_sources(&self, id: &WatchId) -> Result<Vec<SourceId>, DomainError>;
+    /// Forgets listings nobody kept, watches or was told about, last seen
+    /// before `before`, and the searches of that time. At most `limit` of
+    /// each at once, so the store is never held for long.
+    async fn forget_old_listings(
+        &self,
+        before: OffsetDateTime,
+        limit: u32,
+    ) -> Result<u64, DomainError>;
     /// Reductions among the person's favorites, watched listings and recent
     /// results; same currency, price kind and variant only.
     async fn price_drops(
@@ -421,6 +431,25 @@ pub trait Repository: Send + Sync {
         person: &PersonId,
         id: &AccountId,
     ) -> Result<Option<crate::accounts::EncryptedAccountSecret>, DomainError>;
+    /// Puts a newer secret in the place of the one an account has; false when
+    /// the account is not this person's or has no secret any more.
+    async fn replace_account_secret(
+        &self,
+        person: &PersonId,
+        id: &AccountId,
+        secret: &crate::accounts::EncryptedAccountSecret,
+        now: OffsetDateTime,
+    ) -> Result<bool, DomainError>;
+    async fn get_source_app(
+        &self,
+        source_id: &SourceId,
+    ) -> Result<Option<crate::official::SourceApp>, DomainError>;
+    async fn put_source_app(
+        &self,
+        app: &crate::official::SourceApp,
+        actor: &PersonId,
+        now: OffsetDateTime,
+    ) -> Result<(), DomainError>;
     async fn list_accounts(&self, person: &PersonId) -> Result<Vec<SourceAccount>, DomainError>;
     async fn get_account(
         &self,

@@ -1,10 +1,11 @@
 schema_version: 1
 id: kabum
 name: KaBuM!
-version: 0.1.0
+version: 0.2.0
 type: retail
 domains: ["www.kabum.com.br", "kabum.com.br"]
 image_domains: ["images.kabum.com.br", "kabum.com.br"]
+ask: "ssd"
 policy:
   access_basis: public_html
   enabled: true
@@ -43,6 +44,8 @@ operations:
           - type: money
             locale: en-US
             currency: BRL
+      # What the store asks by card; `priceWithDiscount` is for Pix.
+      card_price: { json: "offer.price|price", transform: { type: money, locale: en-US, currency: BRL } }
       installments:
         json: "maxInstallment"
         transform:
@@ -86,6 +89,7 @@ operations:
           - type: money
             locale: en-US
             currency: BRL
+      card_price: { json: "props.pageProps.product.prices.price", transform: { type: money, locale: en-US, currency: BRL } }
       image:
         json: "props.pageProps.product.thumbnail"
         transform: absolute_url

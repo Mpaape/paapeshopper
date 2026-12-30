@@ -1,0 +1,50 @@
+schema_version: 1
+id: tok-e-stok
+name: "Tok&Stok"
+version: 0.1.0
+type: specialized
+domains: ["www.tokstok.com.br", "tokstok.com.br"]
+ask: "mesa"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_embedded_json
+    script: { css: 'script#__NEXT_DATA__' }
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /resultado-busca/{query}
+    # It answers 404 when it has nothing.
+    missing_is_empty: true
+    items: { json: "props.pageProps.result.products|props.pageProps.category.products" }
+    fields:
+      native_id:
+        json: "path"
+        required: true
+        transform: { type: regex_extract, pattern: '^/([^/]+)/p' }
+      title: { json: "name", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { json: "href", required: true, transform: absolute_url }
+      price: { json: "price", transform: { type: money, locale: en-US, currency: BRL } }
+      previous_price: { json: "oldPrice", transform: { type: money, locale: en-US, currency: BRL } }
+      image: { json: "images.default", transform: absolute_url }
+      availability: { json: "status", transform: availability }
+  get_listing:
+    transport: http_embedded_json
+    script: { css: 'script#__NEXT_DATA__' }
+    supports: { currencies: [BRL] }
+    request: { path: "/{native_id}/p" }
+    item_url: "/{native_id}/p"
+    fields:
+      title: { json: "props.pageProps.product.name", required: true, transform: [decode_html, collapse_whitespace] }
+      price: { json: "props.pageProps.product.simulationPrice.price", transform: { type: money, locale: en-US, currency: BRL } }
+      previous_price: { json: "props.pageProps.product.simulationPrice.oldPrice", transform: { type: money, locale: en-US, currency: BRL } }
+      image: { json: "props.pageProps.product.thumbnailUrl", transform: absolute_url }
+      availability: { json: "props.pageProps.product.stockAvailability", transform: availability }
+      description: { json: "props.pageProps.product.description", transform: html_text }
+      attr.marca: { json: "props.pageProps.product.brandName", transform: trim }

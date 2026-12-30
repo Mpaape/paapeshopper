@@ -1,0 +1,84 @@
+[
+ {
+  "productId": "40763",
+  "productName": "Camiseta Feminina Em Ribana Ultrasoft - Amarelo",
+  "brand": "Hering Adulto",
+  "linkText": "camiseta-feminina-em-ribana-ultrasoft-4hdfy0ren",
+  "categories": [
+   "/Camisetas/Manga Curta/"
+  ],
+  "items": [
+   {
+    "itemId": "236068",
+    "ean": "7900290872567",
+    "images": [
+     {
+      "imageUrl": "https://hering.vteximg.com.br/arquivos/ids/7321054/4HDF-Y0REN-C1.jpg?v=639316738837930000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 129.99,
+       "ListPrice": 129.99,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 64.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 2,
+         "PaymentSystemName": "American Express"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "38835",
+  "productName": "Camiseta Feminina Slim Em Algodão - Azul",
+  "brand": "Hering Adulto",
+  "linkText": "camiseta-feminina-slim-em-algodao-4h7aafpen",
+  "categories": [
+   "/Camisetas/Manga Curta/"
+  ],
+  "items": [
+   {
+    "itemId": "225671",
+    "ean": "7900290550519",
+    "images": [
+     {
+      "imageUrl": "https://hering.vteximg.com.br/arquivos/ids/7470948/4H7A-AFPEN-C1.jpg?v=639334882508930000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 99.99,
+       "ListPrice": 99.99,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 99.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

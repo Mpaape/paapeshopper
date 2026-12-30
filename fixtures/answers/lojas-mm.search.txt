@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "139596",
+  "productName": "Notebook Asus VivoBook Go 15 AMD Athlon Silver 10 4GB RAM 128GB SSD 15.6\"",
+  "brand": "ASUS",
+  "linkText": "notebook-asus-vivobook-go-15-e1504fa-bq5312ws",
+  "categories": [
+   "/Informática/Computadores/Notebooks e MacBooks/"
+  ],
+  "items": [
+   {
+    "itemId": "12243377",
+    "ean": "7908737301380",
+    "images": [
+     {
+      "imageUrl": "https://lojamm.vteximg.com.br/arquivos/ids/1323487/Notebook-Asus-VivoBook-Go-15-E1504FA-BQ5312WS--Preto--Bivolt-.jpg?v=639330427622170000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 3333.22,
+       "ListPrice": 3340.1,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 277.76,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "Visa"
+        },
+        {
+         "Value": 2999.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "139521",
+  "productName": "Notebook Acer Aspire Go Intel Core i5 8GB RAM 512GB SSD 15.3\"",
+  "brand": "ACER",
+  "linkText": "notebook-acer-ci5-13-8g-512g-15-w11-54ee",
+  "categories": [
+   "/Informática/Computadores/Notebooks e MacBooks/"
+  ],
+  "items": [
+   {
+    "itemId": "12243260",
+    "ean": "4711474100474",
+    "images": [
+     {
+      "imageUrl": "https://lojamm.vteximg.com.br/arquivos/ids/1323260/Notebook-Acer-CI5-13-8G-512G-15-W11-54EE--Azul--Bivolt-.jpg?v=639298448228730000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 5099.89,
+       "ListPrice": 5186.01,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 424.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "Visa"
+        },
+        {
+         "Value": 4589.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

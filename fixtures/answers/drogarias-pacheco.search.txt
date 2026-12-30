@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "900702",
+  "productName": "Analgésico Aspdip Dipirona 500mg 20ml Gotas",
+  "brand": "Bayer",
+  "linkText": "analgesico-aspdip-500mg-20ml-gotas",
+  "categories": [
+   "/Remédios/"
+  ],
+  "items": [
+   {
+    "itemId": "900702",
+    "ean": "7891106916684",
+    "images": [
+     {
+      "imageUrl": "https://drogariaspacheco.vteximg.com.br/arquivos/ids/2605831/900702---Analgesico-Aspdip-500mg-20ml-Gotas-1.jpg?v=639275326720930000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 14.69,
+       "ListPrice": 21.57,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 14.69,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 14.69,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "900672",
+  "productName": "Analgésico Aspdip Dipirona 1g 10 Comprimidos",
+  "brand": "Bayer",
+  "linkText": "analgesico-aspdip-1g-10-comprimidos",
+  "categories": [
+   "/Remédios/"
+  ],
+  "items": [
+   {
+    "itemId": "900672",
+    "ean": "7891106916653",
+    "images": [
+     {
+      "imageUrl": "https://drogariaspacheco.vteximg.com.br/arquivos/ids/2605821/900672---Analgesico-Aspdip-1g-10-Comprimidos-1.jpg?v=639275325764630000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 11.83,
+       "ListPrice": 17.76,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 11.83,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 11.83,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

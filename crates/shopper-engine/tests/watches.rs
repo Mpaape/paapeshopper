@@ -462,3 +462,56 @@ async fn alert_outbox_is_delivered_in_app_and_failures_do_not_lose_the_inbox() {
     assert!(h.engine.get_watch(&ana, &watch_id).await.unwrap().state == WatchState::Active);
     let _ = SourceRunState::Ok;
 }
+
+#[tokio::test]
+async fn a_monitor_of_every_store_starts_with_the_ones_that_answer() {
+    // AC-21 with many stores: one silent store does not keep the monitor from
+    // starting, and what it already had is not told as new when it answers.
+    let (_dir, root) = temp_fixtures();
+    let h = harness_at(root.clone(), datetime!(2026-12-27 15:00 UTC), None).await;
+    let ana = principal("ana");
+    let set_status = |status: u16| {
+        let path = root.join("routes.json");
+        let mut routes: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        for route in routes.as_array_mut().unwrap() {
+            if route["host"] == "classificados-exemplo.example.invalid" {
+                route["status"] = serde_json::json!(status);
+            }
+        }
+        std::fs::write(&path, serde_json::to_string_pretty(&routes).unwrap()).unwrap();
+    };
+    set_status(503);
+    let silent = restart_with_fixtures(&h, root.clone()).await;
+    let watch = silent
+        .create_watch(
+            &ana,
+            NewWatch {
+                kind: WatchKind::Query,
+                listing_id: None,
+                query: Some(snes_request(&[])),
+                rule: WatchRule::NewResults {
+                    notify_existing: false,
+                },
+                interval_seconds: Some(3600),
+            },
+        )
+        .await
+        .unwrap();
+    let first = silent.run_watch_now(&ana, &watch.id).await.unwrap();
+    assert!(first.is_empty());
+    let after = silent.get_watch(&ana, &watch.id).await.unwrap();
+    assert!(after.baseline_at.is_some());
+
+    set_status(200);
+    h.clock.advance(Duration::hours(1));
+    let answers = restart_with_fixtures(&h, root.clone()).await;
+    let second = answers.run_watch_now(&ana, &watch.id).await.unwrap();
+    assert!(second.is_empty(), "{second:?}");
+    let known = shopper_domain::ports::Repository::watch_sources(&*h.repo, &watch.id)
+        .await
+        .unwrap();
+    assert!(known
+        .iter()
+        .any(|id| id.as_str() == "classificados-exemplo"));
+}

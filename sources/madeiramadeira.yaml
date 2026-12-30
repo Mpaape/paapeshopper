@@ -1,0 +1,38 @@
+schema_version: 1
+id: madeiramadeira
+name: "MadeiraMadeira"
+version: 0.1.0
+type: marketplace
+domains: ["www.madeiramadeira.com.br", "madeiramadeira.com.br"]
+ask: "cadeira"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_embedded_json
+    script: { css: 'script#__NEXT_DATA__' }
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /busca/{query}
+    items: { json: "props.pageProps.resultsState.rawResults.0.hits" }
+    max_items: 24
+    fields:
+      native_id:
+        json: "url"
+        required: true
+        transform: { type: regex_extract, pattern: '/([^/]+)\.html' }
+      title: { json: "nome", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { json: "url", required: true, transform: absolute_url }
+      price: { json: "preco_por", transform: { type: money, locale: en-US, currency: BRL } }
+      previous_price: { json: "preco_de", transform: { type: money, locale: en-US, currency: BRL } }
+      image: { json: "imagens_thumb.0|imagens.0", transform: absolute_url }
+      seller: { json: "nome_seller", transform: trim }
+      category: { json: "nivel_4|nivel_3", transform: trim }
+      gtin: { json: "ean" }
+      attr.marca: { json: "marca", transform: trim }

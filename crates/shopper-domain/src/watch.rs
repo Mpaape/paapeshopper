@@ -2,12 +2,14 @@
 //! occurrence fingerprints. Every rule is data; no free-form script and no
 //! model decides whether an alert fires.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
 
 use crate::error::DomainError;
-use crate::ids::{ListingId, OccurrenceId, PersonId, WatchId};
+use crate::ids::{ListingId, OccurrenceId, PersonId, SourceId, WatchId};
 use crate::listing::Availability;
 use crate::money::Money;
 use crate::search::SearchRequest;
@@ -418,6 +420,11 @@ pub struct QueryWatchCommit {
     pub person_id: PersonId,
     pub listing_ids: Vec<ListingId>,
     pub baseline: bool,
+    /// The stores that answered.
+    pub answered: Vec<SourceId>,
+    /// Listings of stores that answered this monitor for the first time: they
+    /// were already there, so they are not new.
+    pub first_answers: BTreeSet<ListingId>,
     pub notify_existing: bool,
     pub rule_version: u16,
     pub next_run_at: OffsetDateTime,
