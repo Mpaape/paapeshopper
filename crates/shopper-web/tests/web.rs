@@ -224,6 +224,8 @@ async fn a_search_is_its_address_and_filters_count_what_they_leave() {
         "condition:for_parts",
         "place:RJ",
         "tag:Games",
+        "payment:fixed",
+        "payment:unknown",
     ] {
         let (facet, value) = key.split_once(':').unwrap();
         let html =
@@ -1347,4 +1349,21 @@ async fn signing_out_of_the_own_sign_in_closes_the_session() {
     assert!(cookies
         .iter()
         .any(|c| c.starts_with("shopper_session=;") && c.contains("Max-Age=0")));
+}
+
+#[tokio::test]
+async fn what_has_only_part_of_the_words_is_one_touch_away_and_never_mixed_in() {
+    let h = harness().await;
+    let page = finished_results(&h.router, "/search?q=snes+original", ADMIN).await;
+    assert!(page.contains("SNES original completo"));
+    assert!(!page.contains("SNES usado com dois controles"));
+    let way = "href=\"/search?q=snes+original&amp;words=part\"";
+    assert!(page.contains(way));
+    assert!(page.contains("com parte das palavras"));
+
+    let more = finished_results(&h.router, "/search?q=snes+original&words=part", ADMIN).await;
+    assert!(offers(&more) > offers(&page));
+    let place = |title: &str| more.find(title).unwrap_or_else(|| panic!("no {title}"));
+    assert!(place("SNES original completo") < place("SNES usado com dois controles"));
+    assert!(more.contains("Ocultar "));
 }

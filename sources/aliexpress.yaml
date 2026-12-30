@@ -25,6 +25,8 @@ operations:
     require_words: true
     items: { json: "content" }
     max_items: 24
+    # One listing has many sizes, and the price is of the cheapest offer in it.
+    price_kind: from
     item_url: "/item/{native_id}.html"
     fields:
       native_id: { json: "productId", required: true }

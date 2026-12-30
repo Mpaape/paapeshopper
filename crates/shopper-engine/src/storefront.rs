@@ -167,8 +167,8 @@ pub struct Results {
     /// The most any listing has of the words.
     pub words: WordMatch,
     /// Listings with a price of another kind than the usual one, which a
-    /// price order puts after the others.
-    pub pix_only: usize,
+    /// price order puts after the others, by kind.
+    pub other_prices: Vec<(PriceKind, usize)>,
     /// Listings whose title has the words as something they are made for or
     /// have inside; a price order puts them last.
     pub only_mentioned: usize,
@@ -361,10 +361,18 @@ impl Engine {
         let currency = self.default_reference_currency(&run.request.filters);
         sort_cards(&mut kept, &run.request.query, order, &currency);
         let total = kept.len();
-        let pix_only = kept
-            .iter()
-            .filter(|card| card.price_kind == PriceKind::Pix)
-            .count();
+        let mut other_prices: Vec<(PriceKind, usize)> = Vec::new();
+        for card in &kept {
+            let kind = card.price_kind;
+            if card.price.is_none() || kind == PriceKind::Fixed {
+                continue;
+            }
+            match other_prices.iter_mut().find(|(seen, _)| *seen == kind) {
+                Some((_, count)) => *count += 1,
+                None => other_prices.push((kind, 1)),
+            }
+        }
+        other_prices.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
         let wanted = Wanted::new(&run.request.query);
         let only_mentioned = kept
             .iter()
@@ -391,7 +399,7 @@ impl Engine {
             collected,
             part_of_words: behind,
             words,
-            pix_only,
+            other_prices,
             only_mentioned,
             without_price,
             page,

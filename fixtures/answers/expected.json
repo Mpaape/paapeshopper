@@ -23,7 +23,7 @@
   "picture": "https://ae-pic-a1.aliexpress-media.com/kf/Sace152b40c19442ca025528ebaf568dd0.jpg",
   "code": null,
   "availability": "unknown",
-  "price_kind": "fixed"
+  "price_kind": "from"
  },
  "amazon-brasil": {
   "listings": 2,

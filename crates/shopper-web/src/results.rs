@@ -10,6 +10,7 @@ use shopper_domain::matching::WordMatch;
 use shopper_domain::search::{
     exclusion, SearchPage, SearchState, SortOrder, SourceRunState, SourceStatus,
 };
+use shopper_domain::PriceKind;
 use shopper_engine::storefront::{AbsentWhy, Results, Together};
 
 use crate::ask::{price_text, Ask, ORDERS};
@@ -77,8 +78,10 @@ fn head(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     let mut after = Vec::new();
     if matches!(ask.order, SortOrder::PriceAsc | SortOrder::PriceDesc) {
         let some = |n: usize| 0 < n && n < results.total;
-        if some(results.pix_only) {
-            after.push(format!("{} com preço no Pix", results.pix_only));
+        for (kind, n) in &results.other_prices {
+            if some(*n) {
+                after.push(format!("{n} {}", other_price(*kind)));
+            }
         }
         if some(results.only_mentioned) {
             after.push(format!(
@@ -103,7 +106,7 @@ fn head(shell: &Shell, ask: &Ask, results: &Results) -> Html {
                     @if results.without_price > 0 {
                         " · " (count(results.without_price, "sem preço ficou", "sem preço ficaram")) " fora da faixa"
                     }
-                    @if !after.is_empty() { " · por último: " (after.join(" e ")) }
+                    @if !after.is_empty() { " · por último: " (after.join(", ")) }
                 }
                 @if results.part_of_words > 0 {
                     p.tally {
@@ -189,6 +192,16 @@ fn facet_title(facet: Facet) -> &'static str {
         Facet::Place => "Localização",
         Facet::Seller => "Vendedor",
         Facet::Availability => "Disponibilidade",
+    }
+}
+
+fn other_price(kind: PriceKind) -> &'static str {
+    match kind {
+        PriceKind::Pix => "com preço só no Pix",
+        PriceKind::Card => "com preço só no cartão",
+        PriceKind::From => "com preço “a partir de”",
+        PriceKind::Bid => "com lance de leilão",
+        _ => "com outro tipo de preço",
     }
 }
 
