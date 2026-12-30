@@ -6,6 +6,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Added
 
 - Sixty-nine more stores are searched, 70 in all, 57 of them on from the start:

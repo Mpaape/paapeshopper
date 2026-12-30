@@ -7,18 +7,18 @@ manifest_version = 1
 
 [app]
 id = "paapeshopper"
-version = "0.2.2"
+version = "0.3.0"
 name = "PaapeShopper"
 names = { pt = "PaapeShopper", es = "PaapeShopper" }
 summary = "Deterministic marketplace search, favorites and price monitors."
 summaries = { pt = "Busca determinística em marketplaces, favoritos e monitores de preço.", es = "Búsqueda determinista en mercados, favoritos y monitores de precio." }
 section = "shopping"
-icon = "search"
+icon = "shopping"
 levels = ["shortcut", "health", "screen", "actions", "notifications", "search"]
 # The four places, in the order of the bar; the first is the way into the
 # storefront, with the last searches and alerts.
 places = ["explore", "favorites", "monitors", "sources"]
-paapeos = ">=0.18.0, <0.19"
+paapeos = ">=0.18.0, <1"
 license = "Apache-2.0"
 audience = "member"
 
