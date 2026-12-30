@@ -5,6 +5,7 @@
 
 pub mod accounts;
 pub mod auth;
+pub mod devices;
 pub mod error;
 pub mod facets;
 pub mod filters;

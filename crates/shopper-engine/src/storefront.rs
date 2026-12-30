@@ -323,10 +323,13 @@ impl Engine {
         if known.as_ref() == Some(person) {
             return Ok(());
         }
+        let provisional = provisional_profile(name)?;
         self.repo
-            .link_paapeos_person(name, person, &provisional_profile(name)?, self.now())
+            .link_paapeos_person(name, person, &provisional, self.now())
             .await
-            .map_err(EngineError::from)
+            .map_err(EngineError::from)?;
+        self.devices.move_person(&provisional, person);
+        Ok(())
     }
 }
 

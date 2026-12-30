@@ -16,9 +16,10 @@ pub const MIN_REFRESH_INTERVAL_SECONDS: i64 = 5;
 impl Engine {
     pub async fn get_listing(
         &self,
-        _principal: &Principal,
+        principal: &Principal,
         id: &ListingId,
     ) -> Result<ListingDetail, EngineError> {
+        self.require_visible(&principal.person_id, id).await?;
         self.repo
             .get_listing_detail(id)
             .await
@@ -28,18 +29,10 @@ impl Engine {
 
     pub async fn listing_prices(
         &self,
-        _principal: &Principal,
+        principal: &Principal,
         id: &ListingId,
     ) -> Result<Vec<Offer>, EngineError> {
-        if self
-            .repo
-            .get_listing_card(id)
-            .await
-            .map_err(EngineError::from)?
-            .is_none()
-        {
-            return Err(EngineError::coded(ErrorCode::NotFound, "listing not found"));
-        }
+        self.require_visible(&principal.person_id, id).await?;
         self.repo
             .listing_prices(id)
             .await
@@ -236,6 +229,12 @@ impl Engine {
         id: &ListingId,
     ) -> Result<ListingDetail, EngineError> {
         let detail = self.get_listing(principal, id).await?;
+        if self.read_by_device(id).await {
+            return Err(EngineError::coded(
+                ErrorCode::UnsupportedOperation,
+                "this listing was read in an application; search again to see it as it is now",
+            ));
+        }
         let now = self.now();
         if let Some(last_attempt) = detail.last_attempt_at {
             let elapsed = (now - last_attempt).whole_seconds();

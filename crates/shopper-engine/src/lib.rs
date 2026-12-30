@@ -7,7 +7,7 @@ pub mod auth;
 pub mod browser;
 pub mod clock;
 pub mod cursor;
-mod device;
+pub mod devices;
 pub mod error;
 pub mod favorites;
 pub mod idempotency;
@@ -54,6 +54,9 @@ pub struct EngineConfig {
     pub admin_token: Option<String>,
     /// Internal URL of the supervised browser worker (no Ingress).
     pub browser_url: Option<String>,
+    /// Address of the web interface. Without it, no picture of a device is
+    /// kept: there would be no address to show it at.
+    pub public_url: Option<String>,
 }
 
 impl Default for EngineConfig {
@@ -68,6 +71,7 @@ impl Default for EngineConfig {
             circuit_cooldown_seconds: 900,
             admin_token: None,
             browser_url: None,
+            public_url: None,
         }
     }
 }
@@ -81,7 +85,7 @@ pub struct SearchEvent {
 }
 
 pub struct Engine {
-    pub(crate) device: Option<device::Device>,
+    pub(crate) devices: devices::Devices,
     pub(crate) repo: Arc<dyn Repository>,
     pub(crate) registry: Arc<dyn SourceRegistry>,
     pub(crate) clock: Arc<dyn Clock>,
@@ -119,11 +123,12 @@ impl Engine {
             .get_or_init_secret("cursor_hmac_key", 32)
             .await
             .map_err(EngineError::from)?;
+        let paired = repo.all_devices().await.map_err(EngineError::from)?;
         let mut cursor_secret = [0u8; 32];
         cursor_secret.copy_from_slice(&secret[..32]);
         let (events, _) = broadcast::channel(512);
         Ok(Arc::new(Self {
-            device: device::Device::configured(),
+            devices: devices::Devices::new(paired),
             repo,
             registry,
             clock,

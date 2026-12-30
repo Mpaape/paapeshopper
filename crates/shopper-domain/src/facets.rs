@@ -338,6 +338,7 @@ mod tests {
             first_seen_at: datetime!(2026-12-27 12:00 UTC),
             last_seen_at: datetime!(2026-12-27 12:00 UTC),
             stale: false,
+            stated: Default::default(),
         }
     }
 

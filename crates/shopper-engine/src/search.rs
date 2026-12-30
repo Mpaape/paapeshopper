@@ -30,13 +30,13 @@ fn new_id(prefix: &str) -> String {
 }
 
 /// One source's finished contribution to a search.
-struct SourceContribution {
-    status: SourceStatus,
-    eligible: Vec<ListingCard>,
-    excluded: BTreeMap<String, u32>,
+pub(crate) struct SourceContribution {
+    pub(crate) status: SourceStatus,
+    pub(crate) eligible: Vec<ListingCard>,
+    pub(crate) excluded: BTreeMap<String, u32>,
 }
 
-async fn cancellation_requested(rx: &mut Option<watch::Receiver<bool>>) -> bool {
+pub(crate) async fn cancellation_requested(rx: &mut Option<watch::Receiver<bool>>) -> bool {
     let Some(rx) = rx else {
         std::future::pending::<()>().await;
         return false;
@@ -139,9 +139,8 @@ impl Engine {
             .prepare_search(&principal.person_id, request.clone())
             .await?;
         let has_device = source_ids.iter().any(|id| {
-            self.device
-                .as_ref()
-                .is_some_and(|d| d.permits(&principal.person_id, id.as_str()))
+            self.device_standing(&principal.person_id, id)
+                .is_some_and(|standing| standing == crate::devices::Standing::Ready)
         });
         let now = self.now();
         let run = SearchRun {
@@ -152,7 +151,9 @@ impl Engine {
             created_at: now,
             deadline_at: now
                 + time::Duration::seconds(if has_device {
-                    95
+                    // A device reads one screen after another, and may have
+                    // another search before this one.
+                    150
                 } else {
                     self.config.search_deadline_seconds as i64
                 }),
@@ -490,7 +491,7 @@ impl Engine {
         self.start_search(principal, saved.request).await
     }
 
-    async fn emit_current(&self, search_id: &SearchId, state: SearchState) {
+    pub(crate) async fn emit_current(&self, search_id: &SearchId, state: SearchState) {
         let sources = self
             .repo
             .search_source_statuses(search_id)
@@ -719,10 +720,6 @@ async fn run_one_source(
         return empty(running);
     };
 
-    let device = engine
-        .device
-        .as_ref()
-        .filter(|d| d.permits(&run.person_id, source_id.as_str()));
     let enabled = engine
         .effective_search_enabled(&descriptor, &run.person_id)
         .await
@@ -737,6 +734,24 @@ async fn run_one_source(
         let _ = engine.repo.update_source_status(&run.id, &status).await;
         engine.emit_current(&run.id, SearchState::Running).await;
         return empty(status);
+    }
+    if let Some(standing) = engine.device_standing(&run.person_id, &source_id) {
+        // A device that cannot search now leaves the store to the way it has
+        // without one, when there is any.
+        let other_way = standing != crate::devices::Standing::Ready
+            && engine.effective_enabled(&descriptor).await.unwrap_or(false);
+        if !other_way {
+            return crate::devices::run_on_device(
+                &engine,
+                &run,
+                &source_id,
+                &descriptor.name,
+                &standing,
+                cancel_rx,
+                running,
+            )
+            .await;
+        }
     }
     let Some(adapter) = engine.registry.adapter(&source_id) else {
         running.status = SourceRunState::InternalError;
@@ -910,13 +925,7 @@ async fn run_one_source(
             deadline: Some(run.deadline_at),
         };
         let response = {
-            let call = async {
-                if let Some(device) = device {
-                    device.search(&query.text).await
-                } else {
-                    adapter.search(&ctx, &query).await
-                }
-            };
+            let call = adapter.search(&ctx, &query);
             tokio::pin!(call);
             tokio::select! {
                 biased;
@@ -1032,9 +1041,6 @@ async fn run_one_source(
         .record_source_outcome(&source_id, OperationName::Search, &outcome)
         .await;
     running.status = SourceRunState::Ok;
-    if device.is_some() {
-        running.message = Some("Primeiro anúncio disponível no Android.".into());
-    }
     running.count = eligible.len() as u32;
     running.finished_at = Some(engine.now());
     running.latency_ms = Some(started_clock.elapsed().as_millis() as u64);

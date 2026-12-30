@@ -68,7 +68,7 @@ pub(super) async fn marketplace_status(
         .iter()
         .find(|op| op.operation.as_str() == "search");
     let android = if view.enabled {
-        engine.android_reachable(principal, &args.source).await
+        engine.android_reachable(principal, &args.source)
     } else {
         None
     };

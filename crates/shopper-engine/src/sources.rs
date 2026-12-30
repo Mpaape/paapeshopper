@@ -103,11 +103,7 @@ impl Engine {
         descriptor: &SourceDescriptor,
         person: &shopper_domain::PersonId,
     ) -> Result<bool, EngineError> {
-        if self
-            .device
-            .as_ref()
-            .is_some_and(|d| d.permits(person, descriptor.id.as_str()))
-        {
+        if self.device_standing(person, &descriptor.id).is_some() {
             return Ok(descriptor.policy.access_basis.permits_collection()
                 && self
                     .repo
@@ -119,23 +115,19 @@ impl Engine {
         self.effective_enabled(descriptor).await
     }
 
-    /// Only the owner can inspect the assigned Android. Health checks do not
-    /// launch apps or expose account details, device identifiers or credentials.
-    pub async fn android_reachable(&self, principal: &Principal, id: &SourceId) -> Option<bool> {
-        let device = self
-            .device
-            .as_ref()
-            .filter(|d| d.permits(&principal.person_id, id.as_str()))?;
-        Some(device.reachable().await)
+    /// Whether a device of this person can search in the store now; `None`
+    /// when no device of theirs knows it.
+    pub fn android_reachable(&self, principal: &Principal, id: &SourceId) -> Option<bool> {
+        self.device_standing(&principal.person_id, id)
+            .map(|standing| standing == crate::devices::Standing::Ready)
     }
 
     pub async fn sources_for(&self, principal: &Principal) -> Result<Vec<SourceView>, EngineError> {
         let mut views = self.list_sources().await?;
         for view in &mut views {
             if self
-                .device
-                .as_ref()
-                .is_some_and(|d| d.permits(&principal.person_id, view.descriptor.id.as_str()))
+                .device_standing(&principal.person_id, &view.descriptor.id)
+                .is_some()
             {
                 view.enabled = self
                     .effective_search_enabled(&view.descriptor, &principal.person_id)

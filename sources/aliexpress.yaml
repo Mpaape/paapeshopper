@@ -1,0 +1,35 @@
+schema_version: 1
+id: aliexpress
+name: AliExpress
+version: 0.1.0
+type: marketplace
+domains: ["aliexpress.com"]
+# Read only by a paired Android device of the person who searches. The page is
+# not collected: the operation below exists because the contract asks for one,
+# and stays disabled.
+policy:
+  access_basis: user_session
+  enabled: false
+  max_concurrent: 1
+  min_interval_ms: 1500
+  cache_ttl_seconds: 300
+  detail_cache_ttl_seconds: 300
+  request_timeout_ms: 15000
+  max_body_bytes: 3000000
+operations:
+  search:
+    transport: http_html
+    auth: web_session
+    supports:
+      filters: [text]
+      currencies: [BRL, USD]
+    request:
+      method: GET
+      path: /
+      query:
+        SearchText: { from: query.text }
+    items: { css: ".search-item" }
+    fields:
+      native_id: { css: ".search-item", attr: "data-id", required: true }
+      title: { css: "h3", required: true }
+      url: { css: "a", attr: "href", transform: absolute_url }

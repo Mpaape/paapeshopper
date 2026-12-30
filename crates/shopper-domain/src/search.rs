@@ -375,6 +375,10 @@ pub struct ListingCard {
     pub first_seen_at: OffsetDateTime,
     pub last_seen_at: OffsetDateTime,
     pub stale: bool,
+    /// Rating, sales, official store and advertisement, as the origin prints
+    /// them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stated: BTreeMap<String, String>,
 }
 
 impl ListingCard {

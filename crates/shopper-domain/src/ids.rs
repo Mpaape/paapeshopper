@@ -99,6 +99,8 @@ prefixed_id!(JobId, "job_");
 prefixed_id!(MediaId, "med_");
 prefixed_id!(HistoryId, "his_");
 prefixed_id!(FavoriteId, "fav_");
+prefixed_id!(DeviceId, "dev_");
+prefixed_id!(PictureId, "pic_");
 
 /// Slug of a source (`loja-exemplo`): lowercase letters, digits and hyphens,
 /// 2 to 48 characters, starting with a letter or digit and not ending in `-`.

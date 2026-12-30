@@ -76,6 +76,7 @@ pub async fn build(config: &ServeConfig) -> Result<Running> {
     let engine_config = EngineConfig {
         admin_token: config.admin_token.clone(),
         browser_url: config.browser_url.clone(),
+        public_url: Some(config.web_base_url.clone()),
         ..Default::default()
     };
     let engine = Engine::with_vault(
