@@ -3,9 +3,8 @@
 - Status: accepted
 - Date: 2026-12-30
 - Replaces: points 1, 3 and 5 of ADR 0008 and its HTTP bridge
-- Relates to: ADR 0004 (accounts), ADR 0005 (policy gates)
-
-Numbers 0010 and 0011 are used by branches open at the same time.
+- Relates to: ADR 0004 (accounts), ADR 0005 (policy gates), ADR 0011 (the
+  official API of a store, which comes before a device)
 
 ## Context
 

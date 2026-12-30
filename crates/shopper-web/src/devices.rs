@@ -101,7 +101,7 @@ fn steps(shell: &Shell, engine: &Engine, code: &PairingCode, first: bool) -> Htm
             details open[first] {
                 summary { "Preparar o aparelho e o computador" }
                 ol {
-                    li { "No aparelho, instale o aplicativo da loja e entre na sua conta. A senha fica só nele." }
+                    li { "No aparelho, instale o aplicativo da loja e entre na sua conta. A senha fica só nele. Hoje só o Mercado Livre é lido." }
                     li { "Ligue a depuração USB: em Configurações, Sobre o telefone, toque sete vezes em Número da versão (ou Número de compilação). Depois, em Opções do desenvolvedor, ligue Depuração USB e Permanecer ativo." }
                     li { "Tire a senha da tela de bloqueio, ou deixe a tela sempre desbloqueada. Bloqueado, o aparelho não busca." }
                     li { "Ligue o aparelho, pelo USB, a um computador que fique ligado. Na tela dele, toque em Permitir e marque Sempre permitir." }
