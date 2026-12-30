@@ -236,6 +236,14 @@ async fn a_search_is_its_address_and_filters_count_what_they_leave() {
         );
     }
 
+    // A group whose every choice would leave the same offers is not offered;
+    // the one in use stays, to be taken off.
+    let one_store = finished_results(&h.router, "/search?q=snes&store=loja-exemplo", ADMIN).await;
+    assert!(!one_store.contains("data-key=\"tag:Games\""));
+    assert!(one_store.contains("data-key=\"condition:used\""));
+    let tagged = finished_results(&h.router, "/search?q=snes&tag=Games", ADMIN).await;
+    assert!(tagged.contains("data-key=\"tag:Games\""));
+
     // Two filters narrow each other; what has no price is named, not dropped
     // in silence nor taken for zero.
     let narrowed = finished_results(

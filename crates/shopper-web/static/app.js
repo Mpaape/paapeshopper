@@ -8,6 +8,9 @@
   var part = { headers: { "X-Part": "results" }, credentials: "same-origin" };
   var latest = 0;
   var timer = 0;
+  // A filter was changed inside the sheet of a phone: on closing it, the
+  // person is shown the new list from its start, not from where the old one was.
+  var sheetChanged = false;
 
   function shop() { return document.getElementById("results"); }
   function openSheets() {
@@ -91,6 +94,10 @@
 
   function closeSheets() {
     document.querySelectorAll(".sheet.open").forEach(function (s) { s.classList.remove("open"); });
+    if (sheetChanged) {
+      sheetChanged = false;
+      window.scrollTo({ top: 0 });
+    }
     if (window.location.hash) {
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     }
@@ -123,6 +130,7 @@
       track.scrollTo({ left: track.clientWidth * Number(link.dataset.photo), behavior: "smooth" });
     } else if ("swap" in link.dataset && shop()) {
       event.preventDefault();
+      if (link.closest(".sheet.open")) { sheetChanged = true; }
       if (link.closest(".sort-sheet")) { closeSheets(); }
       go(link.href, link.dataset.swap === "top");
     }
@@ -132,6 +140,7 @@
     var form = event.target;
     if ("swapForm" in form.dataset && shop()) {
       event.preventDefault();
+      if (form.closest(".sheet.open")) { sheetChanged = true; }
       go(form.getAttribute("action") + "?" + new URLSearchParams(new FormData(form)).toString());
     } else if (form.classList.contains("heart")) {
       event.preventDefault();

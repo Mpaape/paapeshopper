@@ -156,10 +156,10 @@ fn choice_name(shell: &Shell, facet: Facet, value: &str) -> String {
 }
 
 fn filters(shell: &Shell, ask: &Ask, results: &Results) -> Html {
-    // A group that cannot tell offers apart is not a filter.
+    // A group that cannot tell offers apart is not a filter: every choice
+    // of it would leave the same offers that are already there.
     let useful = |group: &&FacetGroup| {
         group.choices.iter().any(|choice| choice.chosen)
-            || group.choices.len() > 1
             || group
                 .choices
                 .iter()
