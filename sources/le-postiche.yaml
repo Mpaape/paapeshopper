@@ -6,7 +6,9 @@ type: retail
 domains: ["www.lepostiche.com.br", "lepostiche.com.br"]
 platform:
   kind: vtex_catalog
-ask: "mala"
+  # It refuses a space in ft=.
+  words_in: path
+ask: "mala media"
 policy:
   access_basis: public_html
   enabled: true

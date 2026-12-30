@@ -29,6 +29,11 @@ operations:
     fields:
       native_id: { json: "productId", required: true }
       title: { json: "title.displayTitle", required: true, transform: [decode_html, collapse_whitespace] }
-      price: { json: "prices.salePrice.cent", transform: { type: money_minor, currency: BRL } }
-      previous_price: { json: "prices.originalPrice.cent", transform: { type: money_minor, currency: BRL } }
+      # The store picks the currency by where it is read from: only an amount
+      # written in reais is one.
+      price:
+        json: "prices.salePrice.formattedPrice"
+        transform:
+          - { type: regex_extract, pattern: '^R\$\s*([\d.]+,\d{2})$' }
+          - { type: money, locale: pt-BR, currency: BRL }
       image: { json: "image.imgUrl", transform: absolute_url }

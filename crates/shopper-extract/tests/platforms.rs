@@ -73,6 +73,13 @@ fn a_store_of_a_platform_says_only_what_is_its_own() {
         url.as_str(),
         "https://loja.example.org/br/api/catalog_system/pub/products/search?_from=0&_to=5&ft=cabo%20de%20for%C3%A7a"
     );
+    let by_path = store("platform: { kind: vtex_catalog, words_in: path }");
+    let op = by_path.operation(OperationName::Search).unwrap();
+    let url = build_search_request(&by_path, op, &ask("lego star")).unwrap();
+    assert_eq!(
+        url.as_str(),
+        "https://loja.example.org/api/catalog_system/pub/products/search/lego%20star?_from=0&_to=11"
+    );
     let detail = source.operation(OperationName::GetListing).unwrap();
     let url = build_listing_request(&source, detail, "ssd-1-tb").unwrap();
     assert_eq!(

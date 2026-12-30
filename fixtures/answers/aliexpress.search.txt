@@ -11,6 +11,7 @@
    },
    "prices": {
     "salePrice": {
+     "formattedPrice": "R$ 157,59",
      "cent": 15759,
      "currencyCode": "BRL"
     }
@@ -26,6 +27,7 @@
    },
    "prices": {
     "salePrice": {
+     "formattedPrice": "R$ 100,89",
      "cent": 10089,
      "currencyCode": "BRL"
     }

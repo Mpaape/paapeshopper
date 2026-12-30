@@ -6,7 +6,9 @@ type: retail
 domains: ["www.rihappy.com.br", "rihappy.com.br"]
 platform:
   kind: vtex_catalog
-ask: "lego"
+  # It refuses a space in ft=.
+  words_in: path
+ask: "lego star"
 policy:
   access_basis: public_html
   enabled: true

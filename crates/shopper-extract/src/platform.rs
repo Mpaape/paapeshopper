@@ -55,9 +55,21 @@ pub struct RawPlatform {
     /// searches.
     #[serde(default = "yes")]
     pub detail: bool,
+    /// Where a VTEX store takes the words. Some refuse a space in `ft=` and
+    /// take it in the path, which the platform documents as well.
+    #[serde(default)]
+    pub words_in: WordsIn,
     /// Which name says what is sold, where the platform has two.
     #[serde(default)]
     pub title_from: NamedBy,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WordsIn {
+    #[default]
+    Query,
+    Path,
 }
 
 fn yes() -> bool {
@@ -120,6 +132,12 @@ pub fn operations(shared: &RawPlatform) -> Result<BTreeMap<String, RawOperation>
         .map_err(|e| format!("platform template: {e}"))?;
     let mut operations: BTreeMap<String, RawOperation> =
         serde_yaml_ng::from_value(value).map_err(|e| format!("platform template: {e}"))?;
+    if shared.words_in == WordsIn::Path {
+        let only_vtex = "words_in is only for the catalogue of VTEX";
+        let search = operations.get_mut("search").ok_or(only_vtex)?;
+        search.request.query.remove("ft").ok_or(only_vtex)?;
+        search.request.path.push_str("/{query}");
+    }
     if !shared.detail {
         operations.remove("get_listing");
     }

@@ -7,11 +7,12 @@ domains: ["www.leveros.com.br", "leveros.com.br"]
 ask: "split"
 policy:
   access_basis: public_html
-  enabled: true
+  # It takes close to 20 seconds to answer, longer than a search waits.
+  enabled: false
   min_interval_ms: 2000
   cache_ttl_seconds: 900
   detail_cache_ttl_seconds: 3600
-  request_timeout_ms: 12000
+  request_timeout_ms: 30000
   max_body_bytes: 6000000
 operations:
   search:
