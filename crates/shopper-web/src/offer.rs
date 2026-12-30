@@ -1,5 +1,6 @@
 //! One offer: photos, the price block that stays in sight, how the price
-//! moved, the same product elsewhere, the seller and where it all came from.
+//! moved, the same title in other stores, the seller and where it all came
+//! from.
 
 use maud::{html, Html};
 use shopper_domain::ports::Collection;
@@ -9,7 +10,7 @@ use shopper_domain::{Condition, Money, Offer, ValidatedUrl};
 use crate::ask::Ask;
 use crate::shell::{
     ago, availability_name, condition_name, count, date, heart, icon, layout, moment, money,
-    money_or_unknown, offer_card, place_name, price_lines, Frame, Shell,
+    money_or_unknown, place_name, price_lines, Frame, Shell,
 };
 
 pub struct OfferPage<'a> {
@@ -188,15 +189,50 @@ fn seller(shell: &Shell, card: &ListingCard) -> Html {
     }
 }
 
+/// How the price of another offer stands beside this one, when both are
+/// stated in the same currency and mean the same thing. Anything else is not
+/// compared: a price in instalments is no cheaper than one in full.
+fn beside(card: &ListingCard, other: &ListingCard) -> Option<String> {
+    let (mine, theirs) = (card.price.as_ref()?, other.price.as_ref()?);
+    if mine.currency() != theirs.currency() || card.price_kind != other.price_kind {
+        return None;
+    }
+    let gap = theirs.minor_units().checked_sub(mine.minor_units())?;
+    if gap == 0 {
+        return Some("Mesmo preço deste anúncio".to_owned());
+    }
+    let amount = Money::new(mine.currency().clone(), gap.checked_abs()?).ok()?;
+    Some(format!(
+        "{} {} que este",
+        money(&amount),
+        if gap < 0 { "a menos" } else { "a mais" }
+    ))
+}
+
+/// The title is all that is compared, and the page says so: nothing here
+/// knows that two offers are one product.
 fn elsewhere(shell: &Shell, others: &[ListingCard], card: &ListingCard, here: &str) -> Html {
     html! {
-        section.block {
-            h2 { "O mesmo produto em outras lojas" }
+        section.block #elsewhere {
+            h2 { "O mesmo título em outras lojas" }
             @if others.is_empty() {
                 p.muted { "Nenhum anúncio com este mesmo título nas suas buscas recentes." }
             } @else {
-                p.muted { (count(others.len(), "anúncio", "anúncios")) " com este mesmo título nas suas buscas recentes, do menor preço para o maior." }
-                ul.rail.offers { @for other in others { (offer_card(other, shell, here, false)) } }
+                p.muted {
+                    (count(others.len(), "anúncio", "anúncios")) " com este mesmo título nas suas buscas recentes, do menor preço para o maior. "
+                    "Título igual não garante produto igual: confira a condição e a descrição de cada um."
+                }
+                ul.rail.offers {
+                    @for other in others {
+                        li.reasoned {
+                            @match beside(card, other) {
+                                Some(gap) => p.reason { (icon("sort")) (gap) },
+                                None => p.reason.quiet { "Preço não comparável" },
+                            }
+                            (crate::shell::offer(other, shell, here, false))
+                        }
+                    }
+                }
             }
             a.quiet-button href=(Ask::new(&card.title).href()) { (icon("search")) "Buscar este título em todas as lojas" }
         }
@@ -237,7 +273,7 @@ fn history(shell: &Shell, prices: &[Offer]) -> Html {
                         }
                         (chart(&line))
                     } @else {
-                        p.muted { "Um preço visto até agora, " (ago(shell.now, low.observed_at)) ". A linha aparece a partir do segundo." }
+                        p.muted { "Um preço registrado, visto " (ago(shell.now, low.observed_at)) ". O gráfico aparece a partir do segundo registro." }
                     }
                 }
                 details.more {

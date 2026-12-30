@@ -535,6 +535,69 @@ async fn listing_content_with_scripts_and_markup_stays_inert() {
     assert!(detail_html.contains("rel=\"noopener noreferrer nofollow\""));
 }
 
+/// The address of the offer page of a title, in a page of results.
+fn listing_of(html: &str, title: &str) -> String {
+    let at = html
+        .find(&format!("\">{title}</a>"))
+        .unwrap_or_else(|| panic!("no offer {title}"));
+    let start = html[..at].rfind("/listings/").unwrap();
+    html[start..at].to_owned()
+}
+
+#[tokio::test]
+async fn the_same_title_in_another_store_is_compared_by_price_and_called_what_it_is() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("fixtures");
+    copy_dir(&repo_fixtures(), &root);
+    // The classifieds now have two titles the shop has too: one with a price
+    // on both sides, one whose price the shop does not state.
+    let page = root.join("classificados-exemplo/busca-snes-p1.json");
+    let json = std::fs::read_to_string(&page).unwrap();
+    assert!(json.contains("\"price\": \"R$ 230,00\""));
+    let json = json
+        .replace("SNES original completo", "SNES usado com dois controles")
+        .replace("Super Nintendo com 5 jogos", "Console SNES para peças");
+    std::fs::write(&page, json).unwrap();
+    let h = harness_with(root).await;
+
+    finished_results(&h.router, "/search?q=snes", ADMIN).await;
+    let shop = finished_results(&h.router, "/search?q=snes&store=loja-exemplo", ADMIN).await;
+    let classifieds = finished_results(
+        &h.router,
+        "/search?q=snes&store=classificados-exemplo",
+        ADMIN,
+    )
+    .await;
+
+    // R$ 220,00 in the shop, R$ 230,00 in the classifieds.
+    let cheaper = listing_of(&shop, "SNES usado com dois controles");
+    let (status, _, html) = send(&h.router, Method::GET, &cheaper, Some(ADMIN), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("O mesmo título em outras lojas"));
+    assert!(html.contains("Título igual não garante produto igual"));
+    assert!(!html.contains("O mesmo produto"));
+    assert!(html.contains("R$ 10,00 a mais que este"), "{html}");
+    let dearer = listing_of(&classifieds, "SNES usado com dois controles");
+    assert_ne!(cheaper, dearer);
+    let (_, _, html) = send(&h.router, Method::GET, &dearer, Some(ADMIN), None).await;
+    assert!(html.contains("R$ 10,00 a menos que este"));
+    assert!(html.contains(&cheaper));
+
+    // A price that is not stated is not taken for zero, nor for a bargain.
+    let unpriced = listing_of(&shop, "Console SNES para peças");
+    let (_, _, html) = send(&h.router, Method::GET, &unpriced, Some(ADMIN), None).await;
+    assert!(html.contains("Preço não comparável"));
+    assert!(!html.contains("a menos que este") && !html.contains("a mais que este"));
+
+    // A title nobody else has says so, and offers the search for it.
+    let alone = listing_of(&shop, "SNES novo lacrado");
+    let (_, _, html) = send(&h.router, Method::GET, &alone, Some(ADMIN), None).await;
+    assert!(html.contains("Nenhum anúncio com este mesmo título nas suas buscas recentes."));
+    assert!(html.contains("Buscar este título em todas as lojas"));
+    // One price so far: the page says it is one, and when it was seen.
+    assert!(html.contains("Um preço registrado, visto agora."));
+}
+
 #[tokio::test]
 async fn forms_write_favorites_watches_and_alerts_with_csrf() {
     let h = harness().await;
