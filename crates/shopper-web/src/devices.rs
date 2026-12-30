@@ -134,7 +134,7 @@ fn store_row(shell: &Shell, store: &DeviceStore, may: bool) -> Html {
                 @if let Some(stop) = stop {
                     p.problem {
                         (stop.need.words(&store.name))
-                        @if let Some(device) = &store.stopped_on { " Aparelho: " (device) "." }
+                        @if let Some(device) = &store.stopped_on { " Veja em: " (device) "." }
                     }
                 }
                 @match (&store.consent, store.terms) {
@@ -249,7 +249,7 @@ fn row(shell: &Shell, device: &DeviceView, stores: &[DeviceStore], may: bool) ->
     let (tone, state) = state(shell, device);
     let is_on = |app: &SourceId| {
         let store = stores.iter().find(|store| store.app == *app);
-        store.is_some_and(|store| store.consent.is_some())
+        store.is_some_and(|s| s.consent.as_ref().is_some_and(|c| c.stop.is_none()))
     };
     let ready: Vec<&str> = device
         .apps

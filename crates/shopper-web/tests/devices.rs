@@ -359,7 +359,7 @@ async fn a_store_is_turned_on_only_by_its_owner_who_saw_the_terms() {
         .unwrap();
     let page = shop.page(&shop.ana, "/sources").await;
     assert!(page.contains("Parada, espera você"));
-    assert!(page.contains("não passa por ela") && page.contains("Aparelho: Sala"));
+    assert!(page.contains("não passa por ela") && page.contains("Veja em: Sala"));
     let fields = "action=resume&app=loja-exemplo";
     shop.post(&shop.ana, "/ui/devices", fields).await;
     assert!(!shop.page(&shop.ana, "/sources").await.contains("Parada"));
