@@ -383,6 +383,10 @@ select option { background: var(--solid); color: var(--ink); }
 .watch-what a:hover { text-decoration: underline; }
 .limits { color: var(--ink-2); }
 .watch-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.watch-what .problem, .watch-what .muted { font-size: 14px; }
+.pairing { display: grid; gap: 8px; padding: 16px 20px; border-radius: var(--radius-s); background: var(--field); }
+.pairing .code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 32px; font-weight: 640; letter-spacing: .06em; }
+.pairing pre { overflow-x: auto; }
 .scroll { overflow-x: auto; }
 table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.data th { color: var(--ink-3); font-weight: 560; white-space: nowrap; }

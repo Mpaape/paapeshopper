@@ -235,7 +235,28 @@
     mark();
   }
 
+  // The state of the devices changes by itself; a person using the part is
+  // not interrupted.
+  function live() {
+    window.setTimeout(function () {
+      var root = document.querySelector("[data-live]");
+      if (!root) { return; }
+      if (document.hidden || root.contains(document.activeElement)) { live(); return; }
+      fetch("/sources", { headers: { "X-Part": root.id }, credentials: "same-origin" })
+        .then(function (response) { return response.ok ? response.text() : null; })
+        .then(function (html) {
+          var holder = document.createElement("template");
+          holder.innerHTML = html || "";
+          var fresh = holder.content.getElementById(root.id);
+          if (fresh) { root.replaceWith(fresh); }
+        })
+        .catch(function () {})
+        .finally(live);
+    }, 5000);
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    live();
     photos(document);
     gallery();
     if (window.location.hash === "#filters" || window.location.hash === "#sort") {

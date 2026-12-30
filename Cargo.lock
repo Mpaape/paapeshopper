@@ -2716,6 +2716,7 @@ dependencies = [
  "serde",
  "serde_json",
  "shopper-api",
+ "shopper-device",
  "shopper-domain",
  "shopper-engine",
  "shopper-extract",

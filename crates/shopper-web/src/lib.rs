@@ -4,6 +4,7 @@
 
 mod ask;
 pub mod caller;
+mod devices;
 mod home;
 mod offer;
 mod pages;
@@ -86,6 +87,9 @@ pub fn routes_with(web: WebConfig) -> Router<EngineState> {
         .route("/ui/alerts/{id}/read", post(ui_alert_read))
         .route("/sources", get(sources_page))
         .route("/ui/sources/{id}/action", post(ui_source_action))
+        .route("/ui/devices", post(devices::act))
+        .route("/ui/listings/{id}/link", post(devices::read_link))
+        .route("/pictures/{id}", get(devices::picture))
         .route("/accounts", get(accounts_page))
         .route("/accounts/connect", get(accounts_connect_ticket))
         .route("/accounts/login/{id}", get(account_login_page))
@@ -703,10 +707,18 @@ fn came_from(caller: &Caller) -> Option<String> {
 // Listing detail
 // ---------------------------------------------------------------------------
 
+#[derive(Debug, Deserialize, Default)]
+struct LinkQuery {
+    /// What became of reading its link on a device.
+    #[serde(default)]
+    link: Option<String>,
+}
+
 async fn listing_page(
     State(engine): State<EngineState>,
     caller: Caller,
     Path(id): Path<String>,
+    Query(read): Query<LinkQuery>,
 ) -> Response {
     let Some((principal, token)) = session(&engine, &caller).await else {
         return to_login(&caller);
@@ -731,6 +743,7 @@ async fn listing_page(
         .await
         .unwrap_or_default();
     let back = came_from(&caller).filter(|path| path.starts_with("/search?"));
+    let by_device = engine.read_by_device(&listing_id).await;
     let shell = shell_for(&engine, &caller, &principal, &token).await;
     html_response(
         StatusCode::OK,
@@ -742,6 +755,8 @@ async fn listing_page(
                 collections: &collections,
                 elsewhere: &elsewhere,
                 back: back.as_deref(),
+                by_device,
+                link: read.link.as_deref(),
             },
         ),
     )
@@ -1081,10 +1096,14 @@ async fn sources_page(
         return to_login(&caller);
     };
     let sources = engine.list_sources().await.unwrap_or_default();
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
+    let devices = devices::section(&shell, &engine, &principal);
+    if caller.wants_part() {
+        return html_response(StatusCode::OK, devices);
+    }
     let catalog: serde_json::Value =
         serde_json::from_str(include_str!("../../../catalog/candidates.json"))
             .unwrap_or(serde_json::Value::Null);
-    let shell = shell_for(&engine, &caller, &principal, &token).await;
     html_response(
         StatusCode::OK,
         pages::sources(
@@ -1092,6 +1111,7 @@ async fn sources_page(
             &sources,
             &catalog,
             filter.tag.as_deref().filter(|tag| !tag.is_empty()),
+            &devices,
         ),
     )
 }

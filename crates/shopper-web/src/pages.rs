@@ -348,6 +348,7 @@ pub fn sources(
     sources: &[SourceView],
     catalog: &serde_json::Value,
     selected: Option<&str>,
+    devices: &Html,
 ) -> Html {
     let can_admin = shell
         .principal
@@ -385,6 +386,7 @@ pub fn sources(
         &frame("Lojas", "sources"),
         shell,
         html! {
+            (devices)
             section.panel.glass {
                 h1 { "Lojas" }
                 form.row method="get" action="/sources" {

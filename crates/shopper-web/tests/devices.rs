@@ -1,0 +1,281 @@
+//! The page of the devices: pairing by a code, their state, their pictures,
+//! and the offer they read.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::http::{Method, Request, StatusCode};
+use axum::Router;
+use http_body_util::BodyExt;
+use shopper_domain::auth::Scope;
+use shopper_domain::devices::{
+    AppState, Need, PairRequest, Paired, ReadLink, ReadOffer, Report, Stage, Turn, Work, PROTOCOL,
+};
+use shopper_domain::{Currency, Money, PersonId, PriceKind, SourceId};
+use shopper_engine::{Engine, EngineConfig, SystemClock};
+use shopper_sources::fixture::FixtureFetcher;
+use shopper_sources::Registry;
+use shopper_store::SqliteStore;
+use tower::ServiceExt;
+
+struct Shop {
+    engine: Arc<Engine>,
+    router: Router,
+    ana: String,
+    bia: String,
+    _dir: tempfile::TempDir,
+}
+
+async fn shop() -> Shop {
+    let dir = tempfile::tempdir().unwrap();
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let fetcher = Arc::new(FixtureFetcher::load(&fixtures).unwrap());
+    let mut registry = Registry::new();
+    registry
+        .load_dir(&fixtures.join("sources"), fetcher, true)
+        .unwrap();
+    let store = SqliteStore::open(&dir.path().join("shopper.db"))
+        .await
+        .unwrap();
+    let engine = Engine::new(
+        Arc::new(store),
+        Arc::new(registry),
+        Arc::new(SystemClock),
+        EngineConfig {
+            public_url: Some("https://shopper.example.org".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let mut tokens = Vec::new();
+    for person in ["ana", "bia"] {
+        let person = PersonId::parse(person).unwrap();
+        let (_, token) = engine
+            .create_token(person, "teste".into(), Scope::ALL.to_vec())
+            .await
+            .unwrap();
+        tokens.push(token);
+    }
+    let bia = tokens.pop().unwrap();
+    Shop {
+        router: shopper_web::router().with_state(engine.clone()),
+        engine,
+        ana: tokens.pop().unwrap(),
+        bia,
+        _dir: dir,
+    }
+}
+
+impl Shop {
+    async fn ask(
+        &self,
+        token: &str,
+        method: Method,
+        path: &str,
+        form: Option<String>,
+    ) -> (StatusCode, String, Vec<u8>) {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("cookie", format!("shopper_session={token}"))
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body(form.map_or_else(Body::empty, Body::from))
+            .unwrap();
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let to = response
+            .headers()
+            .get("location")
+            .map(|to| to.to_str().unwrap().to_owned())
+            .unwrap_or_default();
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        (status, to, body.to_vec())
+    }
+
+    async fn page(&self, token: &str, path: &str) -> String {
+        let (status, _, body) = self.ask(token, Method::GET, path, None).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+        String::from_utf8(body).unwrap()
+    }
+
+    async fn post(&self, token: &str, path: &str, fields: &str) -> String {
+        let csrf = between(
+            &self.page(token, "/sources").await,
+            "name=\"_csrf\" value=\"",
+        );
+        let form = format!("_csrf={csrf}&{fields}");
+        let (status, to, _) = self.ask(token, Method::POST, path, Some(form)).await;
+        assert_eq!(status, StatusCode::SEE_OTHER, "{path}");
+        to
+    }
+
+    /// Pairs with the code the page shows.
+    async fn pair(&self) -> Paired {
+        self.post(&self.ana, "/ui/devices", "action=code").await;
+        let code = between(
+            &self.page(&self.ana, "/sources").await,
+            "<p class=\"code\">",
+        );
+        self.engine
+            .pair_device(&PairRequest {
+                protocol: PROTOCOL,
+                code,
+                name: "Sala <1>".into(),
+            })
+            .await
+            .unwrap()
+    }
+
+    async fn turn(&self, device: &Paired, need: Option<Need>, wait: u64) -> Option<Work> {
+        let app = |id: &str, name: &str, proven| AppState {
+            app: SourceId::parse(id).unwrap(),
+            name: name.into(),
+            proven,
+            need: None,
+        };
+        let turn = Turn {
+            protocol: PROTOCOL,
+            need,
+            apps: vec![
+                app("loja-exemplo", "Loja Exemplo", true),
+                app("outra", "Outra", false),
+            ],
+        };
+        tokio::time::timeout(
+            Duration::from_millis(wait),
+            self.engine.device_turn(&device.token, turn),
+        )
+        .await
+        .ok()?
+        .unwrap()
+        .work
+    }
+}
+
+fn between(html: &str, before: &str) -> String {
+    let start = html.find(before).expect("on the page") + before.len();
+    let rest = &html[start..];
+    rest[..rest.find(['"', '<']).unwrap()].to_owned()
+}
+
+#[tokio::test]
+async fn a_device_is_added_by_its_code_shown_with_its_state_and_taken_away() {
+    let shop = shop().await;
+    assert!(!shop
+        .page(&shop.ana, "/sources")
+        .await
+        .contains("class=\"code\""));
+    let device = shop.pair().await;
+    let page = shop.page(&shop.ana, "/sources").await;
+    assert!(!page.contains("class=\"code\""), "the code was spent");
+    assert!(page.contains("Sala &lt;1&gt;"));
+    assert!(page.contains("Ainda não procura em nenhum aplicativo"));
+
+    shop.turn(&device, None, 60).await;
+    let page = shop.page(&shop.ana, "/sources").await;
+    assert!(page.contains("Ligado e livre"));
+    assert!(page.contains("Procura em Loja Exemplo"));
+    assert!(page.contains("Outra: em prova, ainda não procura nele"));
+    shop.turn(&device, Some(Need::Locked), 60).await;
+    let page = shop.page(&shop.ana, "/sources").await;
+    assert!(page.contains("Precisa de você") && page.contains("A tela está bloqueada"));
+
+    assert!(!shop.page(&shop.bia, "/sources").await.contains("Sala"));
+    let fields = format!("action=remove&id={}", device.device_id);
+    shop.post(&shop.bia, "/ui/devices", &fields).await;
+    assert!(shop.page(&shop.ana, "/sources").await.contains("Sala"));
+    shop.post(&shop.ana, "/ui/devices", &fields).await;
+    assert!(!shop.page(&shop.ana, "/sources").await.contains("Sala"));
+}
+
+#[tokio::test]
+async fn an_offer_of_a_device_has_its_picture_and_owns_up_to_a_link_not_read() {
+    let shop = shop().await;
+    let device = shop.pair().await;
+    shop.turn(&device, None, 60).await;
+    let results = "/search?q=cafeteira";
+    shop.page(&shop.ana, results).await;
+    let work = shop.turn(&device, None, 3_000).await.unwrap();
+    let money = |units| Money::new(Currency::parse("BRL").unwrap(), units).unwrap();
+    let offer = ReadOffer {
+        key: 0,
+        title: "Cafeteira de teste".into(),
+        price: Some(money(71_910)),
+        price_kind: PriceKind::Pix,
+        price_note: Some("no Pix ou Saldo".into()),
+        before: Some(money(79_900)),
+        installments: None,
+        plan: None,
+        other_price: None,
+        rating: Some("4.8".into()),
+        sold: Some("+5mil".into()),
+        official_store: None,
+        free_delivery: true,
+        delivery: None,
+        sponsored: true,
+        search_url: "https://loja-exemplo.example.invalid/busca/cafeteira".into(),
+        picture: Some("/9j/4AAQSkZJRg==".into()),
+    };
+    let report = |report| shop.engine.device_report(&device.token, &work.id, report);
+    report(Report {
+        stage: Stage::Listed,
+        offers: vec![offer],
+        ..Report::default()
+    })
+    .await
+    .unwrap();
+    let mut html = String::new();
+    for _ in 0..100 {
+        html = shop.page(&shop.ana, results).await;
+        if html.contains("Cafeteira de teste") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    for part in [
+        "719",
+        "no Pix ou Saldo",
+        "Patrocinado",
+        "Nota 4.8",
+        "+5mil vendidos",
+    ] {
+        assert!(html.contains(part), "{part}");
+    }
+    let picture = format!("/pictures/{}", between(&html, "src=\"/pictures/"));
+    let (status, _, jpeg) = shop.ask(&shop.ana, Method::GET, &picture, None).await;
+    assert_eq!((status, &jpeg[..2]), (StatusCode::OK, &[0xff, 0xd8][..]));
+    let (status, ..) = shop.ask(&shop.bia, Method::GET, &picture, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let page = html
+        .match_indices("/listings/lst_")
+        .map(|(at, _)| html[at..].split('"').next().unwrap().to_owned())
+        .find(|path| !path.contains("ui") && !path.contains('?'))
+        .unwrap();
+    let html = shop.page(&shop.ana, &page).await;
+    assert!(html.contains("Procurar em Loja Exemplo"));
+    assert!(html.contains("Ler o link no aparelho"));
+    assert!(!html.contains("Monitorar preço") && !html.contains("Conferir na loja agora"));
+    let (status, ..) = shop.ask(&shop.bia, Method::GET, &page, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    report(Report {
+        stage: Stage::Done,
+        links: vec![ReadLink {
+            key: 0,
+            url: "https://loja-exemplo.example.invalid/p/1".into(),
+        }],
+        ..Report::default()
+    })
+    .await
+    .unwrap();
+    let html = shop.page(&shop.ana, &page).await;
+    assert!(html.contains("Ver em Loja Exemplo"));
+    assert!(html.contains("https://loja-exemplo.example.invalid/p/1"));
+    assert!(!html.contains("Ler o link no aparelho"));
+    let to = shop.post(&shop.ana, &format!("/ui{page}/link"), "").await;
+    assert_eq!(to, page, "known: the device is not asked");
+}

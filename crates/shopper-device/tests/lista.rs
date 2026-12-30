@@ -24,7 +24,9 @@ fn cents(money: Option<&Money>) -> Option<i64> {
 }
 
 /// Number of the invented product, price, before, instalments.
-fn figures(offer: &ReadOffer) -> (u32, Option<i64>, Option<i64>, Option<(u16, i64)>) {
+type Figures = (u32, Option<i64>, Option<i64>, Option<(u16, i64)>);
+
+fn figures(offer: &ReadOffer) -> Figures {
     let number = offer.title.split_whitespace().nth(4).unwrap();
     (
         number.parse().unwrap(),

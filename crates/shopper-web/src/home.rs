@@ -91,7 +91,7 @@ fn past(shell: &Shell, past: &[PastSearch]) -> Html {
                         a.glass href=(Ask::new(&search.query).href()) {
                             div.mosaic data-photos=(search.photos.len()) {
                                 @for photo in &search.photos {
-                                    span.plate { img src=(photo.as_str()) alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"; }
+                                    span.plate { img src=(crate::devices::photo_src(photo)) alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"; }
                                 }
                                 @if search.photos.is_empty() { span.plate.empty { (icon("search")) } }
                             }
