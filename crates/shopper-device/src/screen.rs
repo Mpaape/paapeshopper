@@ -101,20 +101,25 @@ impl Screen {
         let value = |name: &str| element.attribute(name).unwrap_or_default();
         let id = value("resource-id");
         let id = id.rsplit_once('/').map_or(id, |(_, last)| last);
-        let at = self.nodes.len();
-        self.nodes.push(Node {
-            class: value("class")
-                .rsplit('.')
-                .next()
-                .unwrap_or_default()
-                .to_owned(),
-            id: id.to_owned(),
-            package: value("package").to_owned(),
-            text: clean(value("text")),
-            described: clean(value("content-desc")),
-            rect: Rect::parse(value("bounds")).unwrap_or_default(),
-            within: within.to_vec(),
-            end: 0,
+        let rect = Rect::parse(value("bounds")).unwrap_or_default();
+        // A page in a browser tells of what is out of the screen as well, with
+        // no place: only what can be seen is read.
+        let at = (rect.width() > 0 && rect.height() > 0).then(|| {
+            self.nodes.push(Node {
+                class: value("class")
+                    .rsplit('.')
+                    .next()
+                    .unwrap_or_default()
+                    .to_owned(),
+                id: id.to_owned(),
+                package: value("package").to_owned(),
+                text: clean(value("text")),
+                described: clean(value("content-desc")),
+                rect,
+                within: within.to_vec(),
+                end: 0,
+            });
+            self.nodes.len() - 1
         });
         let mut inside = within.to_vec();
         if !id.is_empty() {
@@ -123,7 +128,9 @@ impl Screen {
         for child in element.children() {
             self.add(child, &inside);
         }
-        self.nodes[at].end = self.nodes.len();
+        if let Some(at) = at {
+            self.nodes[at].end = self.nodes.len();
+        }
     }
 
     /// The nodes inside the one at `at`, without itself.
@@ -160,7 +167,8 @@ mod tests {
     fn a_tree_is_read_past_what_the_tool_writes_around_it() {
         let answer = "<?xml version='1.0'?><hierarchy rotation=\"0\"><node class=\"android.view.View\" \
             resource-id=\"org.example:id/card\" bounds=\"[0,10][100,200]\" package=\"org.example\" text=\"\" content-desc=\"\">\
-            <node class=\"android.widget.TextView\" bounds=\"[5,20][90,40]\" text=\"R$\u{a0}\u{feff}75,66\" content-desc=\"\"/></node>\
+            <node class=\"android.widget.TextView\" bounds=\"[5,20][90,40]\" text=\"R$\u{a0}\u{feff}75,66\" content-desc=\"\"/>\
+            <node class=\"android.widget.TextView\" bounds=\"[0,0][0,0]\" text=\"R$ 9\"/></node>\
             </hierarchy>UI hierchary dumped to: /dev/tty";
         let screen = Screen::parse(answer).unwrap();
         assert_eq!(screen.nodes[0].id, "card");
