@@ -25,7 +25,7 @@ use std::sync::Arc;
 use shopper_domain::ports::Repository;
 use shopper_domain::source::SourceRegistry;
 use shopper_domain::{Currency, SourceId};
-use tokio::sync::{broadcast, watch, Mutex};
+use tokio::sync::{broadcast, watch, Mutex, Semaphore};
 
 pub use clock::{Clock, FixedClock, SystemClock};
 pub use error::EngineError;
@@ -36,10 +36,16 @@ pub const CURSOR_TTL_SECONDS: i64 = 7 * 24 * 3600;
 
 #[derive(Debug, Clone)]
 pub struct EngineConfig {
-    /// Interactive search deadline (PRD proposes 20 s).
+    /// When a search stops asking. Results are shown as they come, so this
+    /// only bounds the last stores of a long list.
     pub search_deadline_seconds: u64,
-    /// How many sources a search asks in parallel.
+    /// How long one store may take to answer. It then gives its place to the
+    /// next one.
+    pub search_source_seconds: u64,
+    /// How many stores are asked at the same time, by all searches together.
     pub search_source_concurrency: usize,
+    /// Days a listing nobody kept is remembered after it was last seen.
+    pub listing_days: i64,
     /// Maximum pages fetched per source in one search.
     pub search_max_pages_per_source: u16,
     /// Reference currency for price ordering when the request names none.
@@ -59,8 +65,10 @@ pub struct EngineConfig {
 impl Default for EngineConfig {
     fn default() -> Self {
         Self {
-            search_deadline_seconds: 20,
+            search_deadline_seconds: 45,
+            search_source_seconds: 12,
             search_source_concurrency: 8,
+            listing_days: 90,
             search_max_pages_per_source: 10,
             default_currency: Currency::parse("BRL").expect("BRL is valid"),
             watch_lease_seconds: 120,
@@ -88,6 +96,8 @@ pub struct Engine {
     pub(crate) config: EngineConfig,
     pub(crate) cursor_secret: [u8; 32],
     pub(crate) events: broadcast::Sender<SearchEvent>,
+    /// Places of the stores being asked now, shared by every search.
+    pub(crate) asking: Semaphore,
     /// Cancellation signals for searches running in this process.
     pub(crate) running: Mutex<HashMap<shopper_domain::SearchId, watch::Sender<bool>>>,
     /// Held while a search is looked up or started, so one page is one search.
@@ -127,6 +137,7 @@ impl Engine {
             repo,
             registry,
             clock,
+            asking: Semaphore::new(config.search_source_concurrency.max(1)),
             config,
             cursor_secret,
             events,

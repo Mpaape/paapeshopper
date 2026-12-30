@@ -2,7 +2,8 @@
 //! without asking the stores again, what a person was looking for, reductions
 //! and the same product elsewhere.
 
-use std::collections::BTreeSet;
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use shopper_domain::auth::{Principal, Scope};
@@ -15,7 +16,7 @@ use shopper_domain::ports::PriceDrop;
 use shopper_domain::search::{
     ListingCard, SearchPage, SearchRequest, SearchRun, SearchState, SortOrder, MAX_LIMIT,
 };
-use shopper_domain::{ErrorCode, PersonId, SearchId, ValidatedUrl};
+use shopper_domain::{Availability, Currency, ErrorCode, PersonId, SearchId, ValidatedUrl};
 use time::OffsetDateTime;
 
 use crate::error::EngineError;
@@ -27,17 +28,65 @@ pub const RESULTS_FRESH_SECONDS: i64 = 900;
 pub const RESULTS_PER_PAGE: usize = 24;
 const RUNS_LOOKED_AT: u16 = 60;
 
+/// Offers of one product, told by the code printed on it. An offer without a
+/// code stands alone: a like title is not proof of a like product.
+#[derive(Debug, Clone)]
+pub struct Together {
+    /// The cheapest one that says it can be bought.
+    pub best: ListingCard,
+    /// The others, from the lowest price to the highest.
+    pub others: Vec<ListingCard>,
+}
+
+/// Puts the offers of one product where the first of them stood.
+fn together(cards: Vec<ListingCard>, currency: &Currency) -> Vec<Together> {
+    let mut places: HashMap<String, usize> = HashMap::new();
+    let mut groups: Vec<Vec<ListingCard>> = Vec::with_capacity(cards.len());
+    for card in cards {
+        match card.gtin.clone().and_then(|code| {
+            let next = groups.len();
+            match places.entry(code) {
+                Entry::Occupied(place) => Some(*place.get()),
+                Entry::Vacant(place) => {
+                    place.insert(next);
+                    None
+                }
+            }
+        }) {
+            Some(place) => groups[place].push(card),
+            None => groups.push(vec![card]),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|mut offers| {
+            if offers.len() > 1 {
+                sort_cards(&mut offers, "", SortOrder::PriceAsc, currency);
+                // Stable: only what cannot be bought goes behind.
+                offers.sort_by_key(|card| card.availability == Availability::OutOfStock);
+            }
+            let best = offers.remove(0);
+            Together {
+                best,
+                others: offers,
+            }
+        })
+        .collect()
+}
+
 /// One page of a narrowed result set, with the counts of every choice.
 #[derive(Debug, Clone)]
 pub struct Results {
     /// Status of the run and of each store; `items` is empty.
     pub status: SearchPage,
     pub started_at: OffsetDateTime,
-    pub cards: Vec<ListingCard>,
+    pub cards: Vec<Together>,
     pub groups: Vec<FacetGroup>,
     pub bands: Vec<PriceBand>,
     /// Listings that pass every choice.
     pub total: usize,
+    /// How many places they take: offers of one product share one.
+    pub products: usize,
     /// Listings the stores answered with, before any choice.
     pub collected: usize,
     /// Listings a price range leaves out only because their price is unknown.
@@ -184,7 +233,9 @@ impl Engine {
         let currency = self.default_reference_currency(&run.request.filters);
         sort_cards(&mut kept, &run.request.query, order, &currency);
         let total = kept.len();
-        let pages = total.div_ceil(RESULTS_PER_PAGE).max(1);
+        let kept = together(kept, &currency);
+        let products = kept.len();
+        let pages = products.div_ceil(RESULTS_PER_PAGE).max(1);
         let page = page.clamp(1, pages);
         Ok(Results {
             status,
@@ -197,6 +248,7 @@ impl Engine {
             groups,
             bands,
             total,
+            products,
             collected,
             without_price,
             page,
@@ -246,6 +298,15 @@ impl Engine {
         Ok(past)
     }
 
+    /// Forgets some of the listings nobody kept and nobody has seen for long.
+    pub async fn forget_old_listings(&self) -> Result<u64, EngineError> {
+        let before = self.now() - time::Duration::days(self.config.listing_days);
+        self.repo
+            .forget_old_listings(before, 500)
+            .await
+            .map_err(EngineError::from)
+    }
+
     pub async fn price_drops(
         &self,
         principal: &Principal,
@@ -257,9 +318,9 @@ impl Engine {
             .map_err(EngineError::from)
     }
 
-    /// Listings of other stores, among the person's own recent results, whose
-    /// title has exactly the same words. A similar title is not claimed to be
-    /// the same product.
+    /// Listings of other stores, among the person's own recent results, that
+    /// have the same product code, or whose title has exactly the same words.
+    /// A similar title is not claimed to be the same product.
     pub async fn same_title_elsewhere(
         &self,
         principal: &Principal,
@@ -281,7 +342,7 @@ impl Engine {
                 .map_err(EngineError::from)?
             {
                 if other.source_id != card.source_id
-                    && title_words(&other.title) == words
+                    && (is_same_code(card, &other) || title_words(&other.title) == words)
                     && seen.insert(other.listing_id.to_string())
                 {
                     same.push(other);
@@ -336,10 +397,76 @@ fn provisional_profile(name: &str) -> Result<PersonId, EngineError> {
     PersonId::parse(format!("paapeos:{}", &digest[..32])).map_err(EngineError::from)
 }
 
+/// Two offers whose code, printed on the product, is one.
+pub fn is_same_code(one: &ListingCard, other: &ListingCard) -> bool {
+    one.gtin.is_some() && one.gtin == other.gtin
+}
+
 fn title_words(title: &str) -> BTreeSet<String> {
     matching_key(title)
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .map(str::to_owned)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use shopper_domain::{Condition, ListingId, Money, PriceKind, SourceId};
+    use time::macros::datetime;
+
+    fn card(n: u8, store: &str, cents: i64, code: Option<&str>) -> ListingCard {
+        let at = datetime!(2026-12-27 12:00 UTC);
+        ListingCard {
+            listing_id: ListingId::parse(format!("lst_{n:0>26}")).unwrap(),
+            source_id: SourceId::parse(store).unwrap(),
+            native_id: n.to_string(),
+            title: "SSD 1 TB".into(),
+            url: ValidatedUrl::parse("https://example.invalid/x").unwrap(),
+            price: Some(Money::new(Currency::parse("BRL").unwrap(), cents).unwrap()),
+            price_kind: PriceKind::Fixed,
+            previous_price: None,
+            shipping: None,
+            installments: None,
+            condition: Condition::Unknown,
+            condition_raw: None,
+            availability: Availability::Available,
+            image_url: None,
+            category: None,
+            location: None,
+            seller: None,
+            gtin: code.map(str::to_owned),
+            published_at: None,
+            observed_at: at,
+            first_seen_at: at,
+            last_seen_at: at,
+            stale: false,
+        }
+    }
+
+    #[test]
+    fn one_product_of_many_stores_takes_one_place_led_by_its_best_price() {
+        let code = Some("07891129594487");
+        let mut sold_out = card(4, "loja-d", 10, code);
+        sold_out.availability = Availability::OutOfStock;
+        let found = together(
+            vec![
+                card(1, "loja-a", 500, code),
+                card(2, "loja-b", 100, None),
+                card(3, "loja-c", 300, code),
+                sold_out,
+                card(5, "loja-e", 100, None),
+            ],
+            &Currency::parse("BRL").unwrap(),
+        );
+        let ids = |cards: &[ListingCard]| -> Vec<String> {
+            cards.iter().map(|card| card.native_id.clone()).collect()
+        };
+        // Without a code nothing is put together, even with the same title.
+        assert_eq!(found.len(), 3);
+        assert_eq!(found[0].best.native_id, "3");
+        assert_eq!(ids(&found[0].others), ["1", "4"]);
+        assert!(found[1].others.is_empty() && found[2].others.is_empty());
+    }
 }

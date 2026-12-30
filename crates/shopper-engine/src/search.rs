@@ -541,8 +541,21 @@ async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(),
         .search_source_statuses(&search_id)
         .await
         .map_err(EngineError::from)?;
-    let source_ids: Vec<SourceId> = statuses.into_iter().map(|s| s.source_id).collect();
-    let concurrency = engine.config.search_source_concurrency.max(1);
+    let mut source_ids: Vec<SourceId> = statuses.into_iter().map(|s| s.source_id).collect();
+    // A store that failed last time is asked after the ones that answered.
+    let failures: BTreeMap<SourceId, u32> = engine
+        .repo
+        .source_health_all()
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|health| health.operation == OperationName::Search)
+        .map(|health| (health.source_id, health.consecutive_failures))
+        .collect();
+    source_ids.sort_by_key(|id| failures.get(id).copied().unwrap_or(0));
+    // Every store is waited for at once; how many are asked at once is for
+    // `Engine::asking` to say, so two searches do not ask twice as many.
+    let stores = source_ids.len().max(1);
     let contributions: Vec<SourceContribution> = stream::iter(source_ids)
         .map(|source_id| {
             let engine = Arc::clone(&engine);
@@ -550,7 +563,7 @@ async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(),
             let cancel_rx = cancel_rx.clone();
             async move { run_one_source(engine, run, source_id, cancel_rx).await }
         })
-        .buffer_unordered(concurrency)
+        .buffer_unordered(stores)
         .collect()
         .await;
 
@@ -672,13 +685,40 @@ async fn run_one_source(
     source_id: SourceId,
     mut cancel_rx: Option<watch::Receiver<bool>>,
 ) -> SourceContribution {
-    let started = engine.now();
-    let started_clock = Instant::now();
     let empty = |status: SourceStatus| SourceContribution {
         status,
         eligible: Vec::new(),
         excluded: BTreeMap::new(),
     };
+    let on_device = engine
+        .device
+        .as_ref()
+        .is_some_and(|d| d.permits(&run.person_id, source_id.as_str()));
+    // A phone takes a minute and asks nobody else's store: it has no place in
+    // the queue of the ones that are asked over the network.
+    let _place = if on_device {
+        None
+    } else {
+        tokio::select! {
+            biased;
+            _ = cancellation_requested(&mut cancel_rx) => None,
+            place = engine.asking.acquire() => place.ok(),
+        }
+    };
+    let started = engine.now();
+    let started_clock = Instant::now();
+    if started >= run.deadline_at {
+        // The search ended before this store's turn: nothing is known of it,
+        // so nothing is written in its health.
+        let mut status = SourceStatus::pending(source_id.clone());
+        status.status = SourceRunState::UpstreamTimeout;
+        status.error_code = Some(ErrorCode::UpstreamTimeout);
+        status.message = Some("the search ended before this source was asked".into());
+        status.finished_at = Some(started);
+        let _ = engine.repo.update_source_status(&run.id, &status).await;
+        engine.emit_current(&run.id, SearchState::Running).await;
+        return empty(status);
+    }
     let mut running = SourceStatus {
         source_id: source_id.clone(),
         status: SourceRunState::Running,
@@ -907,7 +947,10 @@ async fn run_one_source(
             person_id: Some(run.person_id.clone()),
             account_id: None,
             correlation_id: format!("search:{}:{}:p{}", run.id, source_id, page_no),
-            deadline: Some(run.deadline_at),
+            deadline: Some(
+                run.deadline_at
+                    .min(now + time::Duration::seconds(engine.config.search_source_seconds as i64)),
+            ),
         };
         let response = {
             let call = async {
@@ -970,10 +1013,13 @@ async fn run_one_source(
             latency_ms: Some(started_clock.elapsed().as_millis() as u64),
             circuit_cooldown_seconds: engine.config.circuit_cooldown_seconds,
         };
-        let _ = engine
-            .repo
-            .record_source_outcome(&source_id, OperationName::Search, &outcome)
-            .await;
+        // A store that does not take this one word is not a store in trouble.
+        if error.code != ErrorCode::UnsupportedOperation {
+            let _ = engine
+                .repo
+                .record_source_outcome(&source_id, OperationName::Search, &outcome)
+                .await;
+        }
         running.status = SourceRunState::from_error_code(error.code);
         let status = finish_error(running, &error);
         let _ = engine.repo.update_source_status(&run.id, &status).await;

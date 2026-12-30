@@ -152,6 +152,9 @@ async fn global_fallback(
     }
 }
 
+/// How often listings nobody kept are looked for and forgotten.
+const TIDY_EVERY: std::time::Duration = std::time::Duration::from_secs(900);
+
 /// Background scheduler tick: evaluates due watches and delivers pending
 /// outbox rows. Stops when `shutdown` becomes true or is dropped.
 pub fn spawn_worker(
@@ -165,6 +168,7 @@ pub fn spawn_worker(
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         // The first tick fires immediately; skip it so startup is quick.
         ticker.tick().await;
+        let mut tidied: Option<std::time::Instant> = None;
         loop {
             tokio::select! {
                 _ = ticker.tick() => {
@@ -177,6 +181,14 @@ pub fn spawn_worker(
                     }
                     if let Err(error) = engine.deliver_outbox().await {
                         tracing::warn!(error = %error, "outbox tick failed");
+                    }
+                    if tidied.is_none_or(|at| at.elapsed() >= TIDY_EVERY) {
+                        tidied = Some(std::time::Instant::now());
+                        match engine.forget_old_listings().await {
+                            Ok(0) => {}
+                            Ok(gone) => tracing::info!(gone, "old listings forgotten"),
+                            Err(error) => tracing::warn!(error = %error, "tidying failed"),
+                        }
                     }
                 }
                 changed = shutdown.changed() => {

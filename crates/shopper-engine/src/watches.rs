@@ -2,10 +2,11 @@
 
 use std::collections::BTreeSet;
 
+use futures_util::stream::{self, StreamExt};
 use shopper_domain::auth::Principal;
 use shopper_domain::filters::{evaluate_local_filters, FilterVerdict};
 use shopper_domain::ports::{AlertView, OutboxRow, SourceOutcome};
-use shopper_domain::search::SortOrder;
+use shopper_domain::search::{SearchRequest, SortOrder};
 use shopper_domain::source::{OperationName, ReadContext, SourceQuery};
 use shopper_domain::watch::{
     evaluate_listing_rule, listing_fingerprint, ListingWatchState, NewOccurrence, NewWatch,
@@ -16,6 +17,10 @@ use shopper_domain::{ErrorCode, ListingId, OccurrenceId, SourceError, SourceId, 
 
 use crate::error::EngineError;
 use crate::Engine;
+
+/// Stores one monitor asks at the same time. Fewer than a search a person
+/// waits for.
+const WATCH_STORES_AT_ONCE: usize = 4;
 
 fn new_id(prefix: &str) -> String {
     format!(
@@ -366,6 +371,103 @@ impl Engine {
         }
     }
 
+    /// Asks one store for a query monitor and keeps what it answered. Returns
+    /// the listings that pass the monitor's filters.
+    async fn ask_for_watch(
+        &self,
+        watch: &Watch,
+        request: &SearchRequest,
+        source_id: &SourceId,
+    ) -> Result<Vec<ListingId>, SourceError> {
+        let not_registered = || SourceError::new(ErrorCode::NotFound, "source is not registered");
+        let descriptor = self
+            .registry
+            .descriptor(source_id)
+            .ok_or_else(not_registered)?;
+        let adapter = self
+            .registry
+            .adapter(source_id)
+            .ok_or_else(not_registered)?;
+        let enabled = self.effective_enabled(&descriptor).await.unwrap_or(false);
+        let Some(operation) = descriptor
+            .operation(OperationName::Search)
+            .filter(|_| enabled)
+        else {
+            return Err(SourceError::new(
+                ErrorCode::PolicyBlocked,
+                "a source of this watch is disabled or not authorized",
+            ));
+        };
+        let now = self.now();
+        let health = self
+            .repo
+            .source_health(source_id, OperationName::Search)
+            .await;
+        if let Ok(Some(health)) = health {
+            if health.circuit_open(now) {
+                return Err(SourceError::new(
+                    ErrorCode::UpstreamUnavailable,
+                    "the store failed several times and is left alone for a while",
+                ));
+            }
+        }
+        let max_pages = operation
+            .max_pages
+            .min(self.config.search_max_pages_per_source.max(1));
+        let ctx = self.read_context(watch, now);
+        let started = std::time::Instant::now();
+        let version = format!("{}@{}", descriptor.id, descriptor.version);
+        let mut found = Vec::new();
+        let mut query = SourceQuery {
+            text: request.query.clone(),
+            page: 1,
+            min_price: None,
+            max_price: None,
+            condition: None,
+            category: None,
+            location: None,
+            order: SortOrder::Relevance,
+            limit: 50,
+        };
+        let failed = loop {
+            let page = match adapter.search(&ctx, &query).await {
+                Ok(page) => page,
+                Err(error) => break Some(error),
+            };
+            for draft in page.listings {
+                if let Ok(recorded) = self
+                    .repo
+                    .record_listing(source_id, "public", &draft, now, &version)
+                    .await
+                {
+                    if evaluate_local_filters(&recorded.card, &request.filters)
+                        == FilterVerdict::Eligible
+                    {
+                        found.push(recorded.listing_id);
+                    }
+                }
+            }
+            match page.next_page {
+                Some(next) if next > query.page && next <= u32::from(max_pages) => {
+                    query.page = next;
+                }
+                _ => break None,
+            }
+        };
+        let outcome = SourceOutcome {
+            at: now,
+            ok: failed.is_none(),
+            error: failed.clone(),
+            latency_ms: Some(started.elapsed().as_millis() as u64),
+            circuit_cooldown_seconds: self.config.circuit_cooldown_seconds,
+        };
+        let _ = self
+            .repo
+            .record_source_outcome(source_id, OperationName::Search, &outcome)
+            .await;
+        failed.map_or(Ok(found), Err)
+    }
+
     async fn evaluate_query_watch(&self, watch: &Watch) -> Result<Vec<Occurrence>, EngineError> {
         let Some(request) = watch.query.clone() else {
             return Err(EngineError::coded(
@@ -401,135 +503,55 @@ impl Engine {
             request.sources.clone()
         };
 
-        let mut all_ok = true;
-        let mut any_ok = false;
+        // A monitor of every store starts with the ones that answer: with
+        // dozens of them there is always one that does not. One that names
+        // its stores waits for all of them.
+        let named = !request.sources.is_empty();
+        let known: BTreeSet<SourceId> = self
+            .repo
+            .watch_sources(&watch.id)
+            .await
+            .map_err(EngineError::from)?
+            .into_iter()
+            .collect();
+        let answers: Vec<_> = stream::iter(source_ids)
+            .map(|source_id| {
+                let request = &request;
+                async move {
+                    let _place = self.asking.acquire().await;
+                    let found = self.ask_for_watch(watch, request, &source_id).await;
+                    (source_id, found)
+                }
+            })
+            .buffer_unordered(WATCH_STORES_AT_ONCE)
+            .collect()
+            .await;
         let mut first_error: Option<SourceError> = None;
         let mut listing_ids: BTreeSet<ListingId> = BTreeSet::new();
-        for source_id in &source_ids {
-            let Some(descriptor) = self.registry.descriptor(source_id) else {
-                all_ok = false;
-                first_error.get_or_insert_with(|| {
-                    SourceError::new(ErrorCode::NotFound, "source is not registered")
-                });
-                continue;
-            };
-            let enabled = self.effective_enabled(&descriptor).await?;
-            let Some(adapter) = self.registry.adapter(source_id) else {
-                all_ok = false;
-                first_error.get_or_insert_with(|| {
-                    SourceError::new(ErrorCode::NotFound, "source is not registered")
-                });
-                continue;
-            };
-            if !enabled || !descriptor.operation_is_executable(OperationName::Search) {
-                all_ok = false;
-                first_error.get_or_insert_with(|| {
-                    SourceError::new(
-                        ErrorCode::PolicyBlocked,
-                        "a source of this watch is disabled or not authorized",
-                    )
-                });
-                continue;
-            }
-            let max_pages = descriptor
-                .operation(OperationName::Search)
-                .map(|op| op.max_pages)
-                .unwrap_or(1)
-                .min(self.config.search_max_pages_per_source.max(1));
-            let base_query = SourceQuery {
-                text: request.query.clone(),
-                page: 1,
-                min_price: None,
-                max_price: None,
-                condition: None,
-                category: None,
-                location: None,
-                order: SortOrder::Relevance,
-                limit: 50,
-            };
-            let ctx = self.read_context(watch, now);
-            let started = std::time::Instant::now();
-            let version = format!("{}@{}", descriptor.id, descriptor.version);
-            let mut page_no: u32 = 1;
-            let mut page_error: Option<SourceError> = None;
-            loop {
-                let mut query = base_query.clone();
-                query.page = page_no;
-                match adapter.search(&ctx, &query).await {
-                    Ok(page) => {
-                        for draft in page.listings {
-                            if let Ok(recorded) = self
-                                .repo
-                                .record_listing(source_id, "public", &draft, now, &version)
-                                .await
-                            {
-                                if evaluate_local_filters(&recorded.card, &request.filters)
-                                    == FilterVerdict::Eligible
-                                {
-                                    listing_ids.insert(recorded.listing_id);
-                                }
-                            }
-                        }
-                        match page.next_page {
-                            Some(next) if next > page_no && next <= u32::from(max_pages) => {
-                                page_no = next;
-                            }
-                            _ => break,
-                        }
+        let mut first_answers: BTreeSet<ListingId> = BTreeSet::new();
+        let mut answered = Vec::new();
+        for (source_id, found) in answers {
+            match found {
+                Ok(ids) => {
+                    if !known.contains(&source_id) {
+                        first_answers.extend(ids.iter().cloned());
                     }
-                    Err(error) => {
-                        page_error = Some(error);
-                        break;
-                    }
+                    listing_ids.extend(ids);
+                    answered.push(source_id);
                 }
-            }
-            match page_error {
-                None => {
-                    any_ok = true;
-                    let outcome = SourceOutcome {
-                        at: now,
-                        ok: true,
-                        error: None,
-                        latency_ms: Some(started.elapsed().as_millis() as u64),
-                        circuit_cooldown_seconds: self.config.circuit_cooldown_seconds,
-                    };
-                    let _ = self
-                        .repo
-                        .record_source_outcome(source_id, OperationName::Search, &outcome)
-                        .await;
-                }
-                Some(error) => {
-                    all_ok = false;
-                    let outcome = SourceOutcome {
-                        at: now,
-                        ok: false,
-                        error: Some(error.clone()),
-                        latency_ms: Some(started.elapsed().as_millis() as u64),
-                        circuit_cooldown_seconds: self.config.circuit_cooldown_seconds,
-                    };
-                    let _ = self
-                        .repo
-                        .record_source_outcome(source_id, OperationName::Search, &outcome)
-                        .await;
+                Err(error) => {
                     first_error.get_or_insert(error);
                 }
             }
         }
-
+        // One that does not name its stores also starts with a store that
+        // stays silent: what it has is not told as new when it answers.
         let baseline = watch.baseline_at.is_none();
-        if baseline && !all_ok {
-            // AC-21: a partial first run never becomes the baseline, so its
-            // items can never be reported as "new" later.
-            self.reschedule_failed(watch, now).await?;
-            return Err(EngineError::Source(first_error.unwrap_or_else(|| {
-                SourceError::new(
-                    ErrorCode::UpstreamUnavailable,
-                    "baseline postponed because not all sources answered",
-                )
-            })));
-        }
-        if !any_ok {
-            self.reschedule_failed(watch, now).await?;
+        if answered.is_empty() || (baseline && named && first_error.is_some()) {
+            // AC-21: a first run without a store the person named never
+            // becomes the baseline, so its items can never be reported as
+            // "new" later.
+            self.reschedule_failed(watch, self.now()).await?;
             return Err(EngineError::Source(first_error.unwrap_or_else(|| {
                 SourceError::new(ErrorCode::UpstreamUnavailable, "no source answered")
             })));
@@ -539,6 +561,8 @@ impl Engine {
             person_id: watch.person_id.clone(),
             listing_ids: listing_ids.into_iter().collect(),
             baseline,
+            answered,
+            first_answers,
             notify_existing,
             rule_version: watch.rule_version,
             next_run_at: next_run(now, watch.interval_seconds),
