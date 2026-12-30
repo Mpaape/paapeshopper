@@ -43,3 +43,4 @@ operations:
     supports: { currencies: [BRL] }
     request: { path: "/shop/products/{native_id}" }
     item_url: "/shop/products/{native_id}"
+    price_kind: pix

@@ -87,6 +87,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
 - `enabled: false` in a manifest whose access basis permits collection means off
   from the start; a person may turn the store on.
 - Requests carry the name `shopper-reader/0.2 (self-hosted price search)`.
+- A price monitor is offered only for stores that let one listing be read by
+  itself; the page of an offer says so for the others.
 
 - Inside paapeOS the first place is a short way into the storefront when
   `SHOPPER_WEB_BASE_URL` is an address a browser can open. The direct card to

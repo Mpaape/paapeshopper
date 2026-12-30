@@ -355,7 +355,7 @@ impl Engine {
             .registry
             .descriptor(id)
             .ok_or_else(|| source_not_found(id))?;
-        if !descriptor.policy.permits_collection() {
+        if !descriptor.policy.access_basis.permits_collection() {
             return Err(EngineError::coded(
                 ErrorCode::PolicyBlocked,
                 "this source is not authorized for collection",

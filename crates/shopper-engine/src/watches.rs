@@ -54,14 +54,20 @@ impl Engine {
     ) -> Result<Watch, EngineError> {
         let spec = spec.validated().map_err(EngineError::from)?;
         if let Some(listing_id) = &spec.listing_id {
-            if self
+            let Some(card) = self
                 .repo
                 .get_listing_card(listing_id)
                 .await
                 .map_err(EngineError::from)?
-                .is_none()
-            {
+            else {
                 return Err(EngineError::coded(ErrorCode::NotFound, "listing not found"));
+            };
+            // A monitor that could only fail is not created.
+            if !self.reads_one_listing(&card.source_id) {
+                return Err(EngineError::coded(
+                    ErrorCode::UnsupportedOperation,
+                    "this store answers only searches: watch a search instead of one listing",
+                ));
             }
         }
         let now = self.now();
@@ -89,6 +95,13 @@ impl Engine {
             .await
             .map_err(EngineError::from)?;
         Ok(watch)
+    }
+
+    /// Whether a listing of this store can be read by itself.
+    pub fn reads_one_listing(&self, id: &SourceId) -> bool {
+        self.registry
+            .descriptor(id)
+            .is_some_and(|descriptor| descriptor.supports(OperationName::GetListing))
     }
 
     pub async fn list_watches(&self, principal: &Principal) -> Result<Vec<Watch>, EngineError> {
@@ -260,7 +273,7 @@ impl Engine {
                 "source is not registered",
             ));
         };
-        if !enabled || !descriptor.operation_is_executable(OperationName::GetListing) {
+        if !enabled || !descriptor.supports(OperationName::GetListing) {
             self.reschedule_failed(watch, now).await?;
             return Err(EngineError::coded(
                 ErrorCode::PolicyBlocked,

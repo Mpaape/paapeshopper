@@ -752,6 +752,7 @@ async fn listing_page(
                 collections: &collections,
                 elsewhere: &elsewhere,
                 back: back.as_deref(),
+                followed: engine.reads_one_listing(&detail.card.source_id),
             },
         ),
     )

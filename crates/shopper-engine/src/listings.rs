@@ -60,8 +60,8 @@ impl Engine {
         candidates
             .iter()
             .find(|descriptor| {
-                descriptor.policy.permits_collection()
-                    && descriptor.operation_is_executable(OperationName::GetListing)
+                descriptor.policy.access_basis.permits_collection()
+                    && descriptor.supports(OperationName::GetListing)
             })
             .or_else(|| candidates.first())
             .cloned()
@@ -212,7 +212,7 @@ impl Engine {
                 "the source of this URL is not authorized or is disabled",
             ));
         }
-        if !descriptor.operation_is_executable(OperationName::GetListing) {
+        if !descriptor.supports(OperationName::GetListing) {
             return Err(EngineError::coded(
                 ErrorCode::UnsupportedOperation,
                 "the source of this URL does not support reading a listing from a URL",
@@ -260,7 +260,7 @@ impl Engine {
                 "the source of this listing is not authorized or is disabled",
             ));
         }
-        if !descriptor.operation_is_executable(OperationName::GetListing) {
+        if !descriptor.supports(OperationName::GetListing) {
             return Err(EngineError::coded(
                 ErrorCode::UnsupportedOperation,
                 "the source does not support refreshing a listing",

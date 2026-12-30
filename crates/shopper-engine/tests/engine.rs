@@ -1352,3 +1352,42 @@ async fn a_slow_store_never_holds_the_others_and_two_searches_share_the_places()
     assert_eq!(state, SearchState::Complete);
     engine.cancel_search(&ana, &run.id).await.unwrap();
 }
+
+#[tokio::test]
+async fn a_store_that_comes_off_can_be_turned_on_and_one_that_only_searches_is_not_watched() {
+    use shopper_domain::watch::{NewWatch, WatchKind, WatchRule};
+    let (_dir, root) = common::temp_fixtures();
+    // The same shop, once off from the start and once without a page to read.
+    let path = root.join("sources/loja-exemplo.yaml");
+    let shop = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, shop.replace("enabled: true", "enabled: false")).unwrap();
+    let h = common::harness_at(root.clone(), datetime!(2026-12-27 15:00 UTC), None).await;
+    let ana = principal("ana");
+    let id = source("loja-exemplo");
+    let off = run_search(&h.engine, &ana, request("snes", &["loja-exemplo"])).await;
+    assert_eq!(off.sources[0].status, SourceRunState::PolicyBlocked);
+    h.engine.set_source_enabled(&ana, &id, true).await.unwrap();
+    let on = run_search(&h.engine, &ana, request("snes", &["loja-exemplo"])).await;
+    assert_eq!(on.sources[0].status, SourceRunState::Ok);
+    let listing = on.items[0].listing_id.clone();
+    let watch = |listing_id| NewWatch {
+        kind: WatchKind::Listing,
+        listing_id: Some(listing_id),
+        query: None,
+        rule: WatchRule::PriceBelow {
+            target: brl(100),
+            rearm_hysteresis_bps: 0,
+            notify_first_below: true,
+        },
+        interval_seconds: None,
+    };
+    let kept = h.engine.create_watch(&ana, watch(listing.clone())).await;
+    let kept = kept.unwrap();
+    h.engine.run_watch_now(&ana, &kept.id).await.unwrap();
+
+    let only_search = &shop[..shop.find("  get_listing:").unwrap()];
+    std::fs::write(&path, only_search).unwrap();
+    let engine = common::restart_with_fixtures(&h, root).await;
+    let refused = engine.create_watch(&ana, watch(listing)).await.unwrap_err();
+    assert_eq!(refused.code(), ErrorCode::UnsupportedOperation);
+}
