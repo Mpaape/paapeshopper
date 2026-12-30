@@ -159,7 +159,8 @@ failed or was blocked. `failed` means no source answered; it is never shown as
 `excluded_unconfirmed_location`, `excluded_location_mismatch`,
 `excluded_unconfirmed_category`, `excluded_category_mismatch`,
 `excluded_unconfirmed_seller`, `excluded_seller_mismatch`,
-`excluded_invalid_listing`). `applied_filters` lists requested filters that
+`excluded_invalid_listing`, and `excluded_other_words` for
+listings with none of the words of the search). `applied_filters` lists requested filters that
 at least one consulted source accepted server-side; anything else is in
 `unsupported_filters` and was applied locally only over known fields.
 

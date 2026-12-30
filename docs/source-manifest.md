@@ -109,6 +109,7 @@ search:
   max_items: 24                   # 1..200 listings read from one page
   item_url: "/item/{native_id}"   # alternative to a url field
   price_kind: fixed               # price kind of parsed prices; default fixed
+                                  # (leave it out when card_price or pix tell it)
   fields:
     native_id: { css: ".offer", attr: "data-id", required: true }
     title: { css: ".name", required: true }
@@ -122,6 +123,11 @@ search:
     previous_price:                # only when the origin prints the price before a reduction
       css: ".was"
       transform: { type: money, locale: pt-BR, currency: BRL }
+    card_price:                    # what the store asks by card: when it is above
+      css: ".by-card"              # `price`, that one is a price for Pix
+      transform: { type: money, locale: pt-BR, currency: BRL }
+    pix: { css: ".note", transform: { type: regex_extract, pattern: "(no Pix)" } }
+                                   # any text: the price of this listing is for Pix
     shipping: { css: ".delivery", transform: trim }
     condition: { css: ".condition", transform: condition }
     availability: { css: ".availability", transform: availability }
@@ -156,7 +162,7 @@ search:
   the path instead of the query string. No other placeholder is allowed in a
   search path, and only `{native_id}` (once) in a `get_listing` path.
 - **Fields**: `native_id`, `title`, `url`, `image`, `gallery`,
-  `price`, `previous_price`, `shipping`, `installments`,
+  `price`, `card_price`, `pix`, `previous_price`, `shipping`, `installments`,
   `condition`, `availability`, `published_at`, `description`, `city`,
   `state`, `seller`, `category`, `variant`, `gtin` (the number under the bars
   of the product; a wrong or in-store one is dropped), and `attr.<name>` (name
@@ -196,7 +202,7 @@ search:
   the whole text is one of `frete grátis`, `entrega grátis`, `envio grátis`,
   `free shipping`, `free delivery`. `gallery` takes every match of a CSS
   locator, or a JSON array of texts.
-- **Typed transforms**: `price` and `previous_price` must end with
+- **Typed transforms**: `price`, `card_price` and `previous_price` must end with
   `{ type: money, locale, currency }`; `installments` with
   `{ type: installments, locale, currency }`. An amount written in cents ends
   with `{ type: money_minor, currency }`. Zero is how shops write "no price":

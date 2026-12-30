@@ -54,6 +54,18 @@ robots.txt, the address that was being read.
    the scheduler or by CI: hosted runners ask from other addresses, and a store
    may answer them differently.
 
+9. **A result has the words that were typed.** Stores answer a word they do not
+   have with whatever is near it, and with sixty of them that noise buries the
+   answers. `shopper-domain::matching` compares whole words in the title, the
+   category and the address, with fixed lists of units and of a few double
+   names; the stores have no rule of their own. A listing with none of the words
+   is left out and counted, unless no store has any. One with some of them is
+   shown when a person asks. Relevance gives the stores turns, or the first one
+   to have twelve listings would fill the first page.
+10. **A price says what it is a price of.** Two large stores show the price for
+   Pix in the same place as any other, and a product with several sizes has the
+   price of one of them. They are told as `pix` and `from`.
+
 ## Consequences
 
 - A new store on a known platform is a file of fifteen lines, a recorded answer

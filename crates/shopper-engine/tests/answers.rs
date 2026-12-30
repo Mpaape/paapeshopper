@@ -252,6 +252,31 @@ async fn ten_stores_down_at_once_take_nothing_from_the_others() {
 }
 
 #[tokio::test]
+async fn a_server_cut_off_from_the_network_does_not_leave_the_stores_alone_after_it() {
+    let down = || Err(ErrorCode::UpstreamUnavailable);
+    let town = town(vec![down(), down(), down(), down()]).await;
+    let ana = principal("ana");
+    for words in ["snes um", "snes dois", "snes tres", "snes quatro"] {
+        let shown = look(&town, &ana, words, false).await;
+        assert_eq!(shown.status.status, SearchState::Failed);
+    }
+    for store in &town.stores {
+        *store.answer.lock().unwrap() = Ok(vec!["SNES cinco"]);
+    }
+    let shown = look(&town, &ana, "snes cinco", false).await;
+    assert_eq!(shown.status.status, SearchState::Complete);
+
+    // One that fails while the others answer is left alone for a while.
+    *town.stores[0].answer.lock().unwrap() = down();
+    for words in ["snes seis", "snes sete", "snes oito"] {
+        look(&town, &ana, words, false).await;
+    }
+    *town.stores[0].answer.lock().unwrap() = Ok(vec!["SNES nove"]);
+    let shown = look(&town, &ana, "snes nove", false).await;
+    assert_eq!(shown.status.status, SearchState::Partial);
+}
+
+#[tokio::test]
 async fn a_monitor_tells_only_of_what_has_all_the_words() {
     let town = town(vec![Ok(vec!["SSD Alfa 1TB"])]).await;
     let ana = principal("ana");

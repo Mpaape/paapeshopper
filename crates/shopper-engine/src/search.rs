@@ -31,6 +31,16 @@ fn new_id(prefix: &str) -> String {
     )
 }
 
+const STORES_TO_BLAME_THE_NETWORK: usize = 3;
+
+/// Nothing came back: the store is down, or this server is cut off.
+fn is_silence(code: ErrorCode) -> bool {
+    matches!(
+        code,
+        ErrorCode::UpstreamUnavailable | ErrorCode::UpstreamTimeout
+    )
+}
+
 /// One source's finished contribution to a search.
 struct SourceContribution {
     status: SourceStatus,
@@ -39,6 +49,9 @@ struct SourceContribution {
     /// something else when they do not have it.
     beside: Vec<ListingCard>,
     excluded: BTreeMap<String, u32>,
+    /// The store was not reached. Whether that is its failure is known only
+    /// when the others have answered.
+    silent: Option<SourceOutcome>,
 }
 
 async fn cancellation_requested(rx: &mut Option<watch::Receiver<bool>>) -> bool {
@@ -575,6 +588,27 @@ async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(),
         .collect()
         .await;
 
+    // When no store at all was reached, the network of this server failed and
+    // not the stores: none of them is left alone for that.
+    let alone = contributions.len() >= STORES_TO_BLAME_THE_NETWORK
+        && contributions
+            .iter()
+            .all(|c| c.status.error_code.is_some_and(is_silence));
+    if !alone {
+        for contribution in &contributions {
+            if let Some(outcome) = &contribution.silent {
+                let _ = engine
+                    .repo
+                    .record_source_outcome(
+                        &contribution.status.source_id,
+                        OperationName::Search,
+                        outcome,
+                    )
+                    .await;
+            }
+        }
+    }
+
     // If the person cancelled while sources were finishing, keep the
     // cancelled state and never report a complete search.
     let current = engine
@@ -718,6 +752,7 @@ async fn run_one_source(
         eligible: Vec::new(),
         beside: Vec::new(),
         excluded: BTreeMap::new(),
+        silent: None,
     };
     let on_device = engine
         .device
@@ -1045,6 +1080,7 @@ async fn run_one_source(
         // One person's ended connection says nothing of the store to others, and
         // a store that does not take this one word is not a store in trouble.
         let personal = official && is_personal(&error);
+        let mut silent = None;
         if !personal && error.code != ErrorCode::UnsupportedOperation {
             let outcome = SourceOutcome {
                 at: outcome_at,
@@ -1053,16 +1089,23 @@ async fn run_one_source(
                 latency_ms: Some(started_clock.elapsed().as_millis() as u64),
                 circuit_cooldown_seconds: engine.config.circuit_cooldown_seconds,
             };
-            let _ = engine
-                .repo
-                .record_source_outcome(&source_id, OperationName::Search, &outcome)
-                .await;
+            if is_silence(error.code) {
+                silent = Some(outcome);
+            } else {
+                let _ = engine
+                    .repo
+                    .record_source_outcome(&source_id, OperationName::Search, &outcome)
+                    .await;
+            }
         }
         running.status = SourceRunState::from_error_code(error.code);
         let status = finish_error(running, &error);
         let _ = engine.repo.update_source_status(&run.id, &status).await;
         engine.emit_current(&run.id, SearchState::Running).await;
-        return empty(status);
+        return SourceContribution {
+            silent,
+            ..empty(status)
+        };
     }
 
     // Record observations and apply residual filters over known fields only.
@@ -1134,6 +1177,7 @@ async fn run_one_source(
         eligible,
         beside,
         excluded,
+        silent: None,
     }
 }
 

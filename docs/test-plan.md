@@ -58,6 +58,16 @@ Each row names the automated test(s) that hold the scenario of PRD §15.2.
 | AC-29 | cancel search with slow source: slots freed, no running state left | `engine.rs::cancel_frees_slots_and_leaves_no_running_state` |
 | AC-30 | disabling a source mid-use stops future calls and keeps observations | `engine.rs::disabled_source_stops_future_calls_and_preserves_observations` |
 
+## Results of many stores (ADR 0010)
+
+| What holds | Test |
+|---|---|
+| words are whole; amounts and double names are one; a part is not the product | `shopper-domain::matching::tests` |
+| stores take turns whatever the order they answered in; a price order starts with what was asked for | `shopper-domain::ordering::tests::stores_take_turns_and_what_answers_the_words_comes_first` |
+| what has none of the words is left out and counted; misspelt words leave no empty page; ten stores down take nothing from the others; a server without network blames no store; a monitor tells only of every word | `shopper-engine/tests/answers.rs` |
+| a price for Pix, and one that starts from a variant, are told as such | `shopper-extract/tests/platforms.rs`, and `price_kind` in `fixtures/answers/expected.json` |
+| listings with part of the words are one touch away | `shopper-web/tests/web.rs::what_has_only_part_of_the_words_is_one_touch_away_and_never_mixed_in` |
+
 ## Official API of a store (ADR 0011)
 
 | What holds | Test |
@@ -65,6 +75,7 @@ Each row names the automated test(s) that hold the scenario of PRD §15.2.
 | no call before the written permission, nor after it is taken back; the enable switch does not replace it | `shopper-engine/tests/official.rs::nothing_is_asked_of_the_store_before_its_written_permission` |
 | an authorization is bound to the person, works once and ends in ten minutes; tokens and key are not readable in the database | `official.rs::a_connected_person_finds_the_store_and_the_others_do_not`, `an_authorization_that_took_too_long_is_not_used` |
 | two searches renew a single-use key once, and the new one is kept | `official.rs::a_connection_is_renewed_once_and_the_new_keys_are_kept` |
+| each person is served with their own token; nobody ends the connection of another | `official.rs::each_person_is_served_with_their_own_token_and_nobody_elses` |
 | a connection ended at the store asks the person and counts no failure of the store | `official.rs::a_connection_taken_back_at_the_store_asks_to_connect_again` |
 | unknown fields stay unknown; foreign links and pictures are dropped; a refusal is not an empty shop; a 429 pauses every call | `shopper-sources/tests/mercado_livre.rs` |
 | the shop says who answered, who failed and who was not asked; the steps, up to offers in the results | `shopper-web/tests/connect.rs` |

@@ -103,5 +103,8 @@ failing with `SQLITE_BUSY`.
   price, condition, location, seller, category and location radius.
 - Relevance rules are fixed and documented in `shopper-domain::ordering`:
   exact normalized phrase in title 500; each query term in title 100; term in
-  category 30; term in native id 40; all terms in title bonus 100; ties by
+  category 30; term in native id 40; all terms in title bonus 100. Before the
+  score come the words a listing has (`shopper-domain::matching`: every one,
+  some, none), whether it can be bought, whether the title names the product
+  and whether it has a picture; then the stores take turns; ties by
   published_at then listing id.

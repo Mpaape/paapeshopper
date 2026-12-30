@@ -40,6 +40,19 @@ All notable changes to PaapeShopper are recorded here. The format follows
   which were not asked. A store that only misses a connection is named there,
   on the home page, under Lojas and in Fontes of paapeOS, with the button to
   connect it and, in the results, a link to the same search at the store.
+- Results answer the words that were typed. Words are compared whole, a number
+  and its unit are one word (`1 TB` and `1TB`), and a few products have two
+  names (`geladeira`, `refrigerador`). What has none of the words is left out
+  and counted (`excluded_other_words`); what has only part of them is one touch
+  away; when no store has any of them, the page says so and shows what the
+  stores answered. Monitors tell only of listings with every word.
+- By relevance the stores take turns, and first comes what can be bought, what
+  the title names as the product, and what has a picture. In an order by price
+  a lamp for a refrigerator is not the cheapest refrigerator, and the page says
+  what stands at the end of the list.
+- Filters by kind of product, as each store names it, and by kind of price.
+- `card_price` and `pix` in the manifest format tell a price that is only for
+  Pix, listing by listing.
 - A storefront. Results have a column of filters with the count of each
   (store, category, condition, price, delivery, place, seller, availability),
   a sheet on a phone, active filters that come off with one touch, order, grid
@@ -69,6 +82,11 @@ All notable changes to PaapeShopper are recorded here. The format follows
 - The storefront opens with the sign-in of paapeOS behind a reverse proxy that
   proves itself (`SHOPPER_TRUSTED_PROXIES`, `SHOPPER_PROXY_SECRET`,
   `SHOPPER_PAAPEOS_URL`). Off by default; ADR 0009.
+
+- A product of a VTEX store whose variants have different prices is told as
+  "a partir de" the lowest, and so is every listing of AliExpress.
+- When no store was reached in a whole search, the network of the server is to
+  blame and no store is left alone for it afterwards.
 
 - Source manifests may state a previous price, delivery, a gallery and their
   own tags. Nothing is derived: a discount needs a printed previous price, and
