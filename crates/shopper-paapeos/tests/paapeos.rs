@@ -45,6 +45,10 @@ fn brl(cents: i64) -> Money {
 }
 
 async fn harness() -> Harness {
+    harness_at(WEB_BASE).await
+}
+
+async fn harness_at(web_base: &str) -> Harness {
     let dir = tempdir().unwrap();
     let repo = Arc::new(
         SqliteStore::open(&dir.path().join("shopper.db"))
@@ -68,7 +72,7 @@ async fn harness() -> Harness {
     )
     .await
     .unwrap();
-    let app = PaapeosApp::new(engine.clone(), WEB_BASE).unwrap();
+    let app = PaapeosApp::new(engine.clone(), web_base).unwrap();
     let router = shopper_paapeos::router(Arc::new(app), Secret::Value(SECRET_VALUE.to_owned()));
     Harness {
         engine,
@@ -759,4 +763,78 @@ async fn portal_search_opens_store_results_and_keeps_people_separate() {
     let (_, view) = call(&h.router, Method::GET, path, &other, None).await;
     assert!(!view.to_string().contains("snes"));
     assert!(!view.to_string().contains("Produtos"));
+}
+
+#[tokio::test]
+async fn the_first_place_is_a_short_way_into_the_storefront() {
+    let h = harness_at("https://shopper.example.org").await;
+    let bearer = auth();
+    let headers = [
+        ("authorization", bearer.1.as_str()),
+        ("x-paapeos-person", "ana"),
+        ("x-paapeos-actor", "ana.souza"),
+        ("x-paapeos-role", "member"),
+        ("x-paapeos-version", "0.18.1"),
+    ];
+    let run = h.engine.open_search(&ana(), "snes original").await.unwrap();
+    h.engine
+        .wait_for_search(&run.id, std::time::Duration::from_secs(5))
+        .await
+        .unwrap();
+    let uri = "/paapeos/v1/screens/explore";
+    let (status, body) = call(&h.router, Method::GET, uri, &headers, None).await;
+    assert_eq!(status, StatusCode::OK);
+    let blocks = body["blocks"].as_array().unwrap();
+    assert_eq!(blocks[0]["type"], "cards");
+    assert_eq!(blocks[0]["cards"][0]["url"], "https://shopper.example.org/");
+    assert_eq!(blocks[1]["cards"][0]["title"], "snes original");
+    assert_eq!(
+        blocks[1]["cards"][0]["url"],
+        "https://shopper.example.org/search?q=snes+original"
+    );
+    assert_eq!(blocks.last().unwrap()["tone"], "empty");
+    // Every block is one the manifest declares for this place.
+    let manifest = Manifest::from_toml(shopper_paapeos::MANIFEST_TOML).unwrap();
+    let declared = serde_json::to_string(&manifest.widgets[0].blocks).unwrap();
+    for block in blocks {
+        assert!(declared.contains(block["type"].as_str().unwrap()));
+    }
+
+    // The name they sign in with now opens this same profile behind the proxy.
+    assert_eq!(
+        h.engine.paapeos_profile("ana.souza").await.unwrap(),
+        ana().person_id
+    );
+    assert_ne!(
+        h.engine.paapeos_profile("ana").await.unwrap(),
+        ana().person_id
+    );
+}
+
+#[tokio::test]
+async fn a_program_and_a_call_without_a_person_join_no_name() {
+    let h = harness().await;
+    let bearer = auth();
+    for headers in [
+        vec![
+            ("x-paapeos-person", "ana"),
+            ("x-paapeos-actor", "rui/phone"),
+        ],
+        vec![("x-paapeos-actor", "rui")],
+    ] {
+        let mut all = vec![("authorization", bearer.1.as_str())];
+        all.extend(headers);
+        let uri = "/paapeos/v1/screens/explore";
+        let (status, _) = call(&h.router, Method::GET, uri, &all, None).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+    for name in ["rui", "rui/phone"] {
+        assert!(h
+            .engine
+            .paapeos_profile(name)
+            .await
+            .unwrap()
+            .as_str()
+            .starts_with("paapeos:"));
+    }
 }

@@ -171,7 +171,12 @@ impl Engine {
         };
         let fixture = self.registry.is_fixture(&descriptor.id);
         let manifest_enabled = descriptor.policy.enabled;
-        let tags = tags_for(&descriptor.id);
+        let mut tags = tags_for(&descriptor.id);
+        for tag in &descriptor.tags {
+            if !tags.contains(tag) {
+                tags.push(tag.clone());
+            }
+        }
         Ok(SourceView {
             tags,
             descriptor,

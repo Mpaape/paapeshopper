@@ -1,0 +1,427 @@
+/* The liquid glass of the shop and its colours, all in one place. A theme is
+   one block below; style.css names no colour of its own. The keys and names
+   are listed in src/shell.rs. */
+:root {
+  --blur: 30px;
+  --saturate: 1.75;
+  --radius: 20px;
+  --radius-s: 12px;
+  /* Photos of any store read well on the same quiet light plate. */
+  --plate: #f2f2f0;
+  --plate-ink: #6a6b72;
+  /* How much of its tint the header and the menus keep: they sit over photos. */
+  --tint-top: .80;
+  --tint-pop: .78;
+}
+
+:root, [data-theme="cyberpunk"] {
+  color-scheme: dark;
+  --ground: #08070f;
+  --ground-2: #111020;
+  --glow-a: rgb(255 45 142/.30);
+  --glow-b: rgb(33 230 255/.22);
+  --glow-c: rgb(122 60 255/.26);
+  --ink: #f3f5ff;
+  --ink-2: #c3c8e4;
+  --ink-3: #979dc0;
+  --main: #ff2d8e;
+  --on-main: #12040c;
+  --line: #21e6ff;
+  --good: #6dfaa0;
+  --on-good: #08070f;
+  --warn: #ffc24b;
+  --bad: #ff8791;
+  --tint: 24 20 48;
+  --tint-alpha: .52;
+  --solid: #17142b;
+  --edge-hi: rgb(255 255 255/.42);
+  --edge-lo: rgb(255 255 255/.07);
+  --sheen: rgb(255 255 255/.10);
+  --shadow: rgb(2 1 10/.62);
+  --card: #141226;
+  --card-edge: rgb(255 255 255/.07);
+  --field: rgb(4 3 12/.46);
+  --hover: rgb(255 255 255/.08);
+}
+
+[data-theme="claro"] {
+  color-scheme: light;
+  --ground: #e8ecf6;
+  --ground-2: #f6f7fc;
+  --glow-a: rgb(255 105 170/.34);
+  --glow-b: rgb(60 196 236/.38);
+  --glow-c: rgb(150 130 255/.28);
+  --ink: #141629;
+  --ink-2: #3b4060;
+  --ink-3: #5a6080;
+  --main: #c1105f;
+  --on-main: #ffffff;
+  --line: #00677f;
+  --good: #0b6b3a;
+  --on-good: #ffffff;
+  --warn: #7a4a00;
+  --bad: #a8182c;
+  --tint: 255 255 255;
+  --tint-alpha: .50;
+  --solid: #f7f8fd;
+  --edge-hi: rgb(255 255 255/.98);
+  --edge-lo: rgb(255 255 255/.35);
+  --sheen: rgb(255 255 255/.60);
+  --shadow: rgb(42 50 92/.22);
+  --card: #ffffff;
+  --card-edge: rgb(20 22 41/.08);
+  --field: rgb(255 255 255/.72);
+  --hover: rgb(20 22 41/.07);
+}
+
+[data-theme="oceano"] {
+  color-scheme: dark;
+  --ground: #03121b;
+  --ground-2: #08202d;
+  --glow-a: rgb(0 190 200/.32);
+  --glow-b: rgb(40 120 255/.32);
+  --glow-c: rgb(120 240 210/.16);
+  --ink: #eefaff;
+  --ink-2: #b9d3df;
+  --ink-3: #8aabb9;
+  --main: #3fe0cf;
+  --on-main: #03201d;
+  --line: #8fd0ff;
+  --good: #7df0b0;
+  --on-good: #03121b;
+  --warn: #ffcb6b;
+  --bad: #ff9a93;
+  --tint: 8 40 56;
+  --tint-alpha: .50;
+  --solid: #0a2936;
+  --edge-hi: rgb(220 250 255/.46);
+  --edge-lo: rgb(220 250 255/.08);
+  --sheen: rgb(220 250 255/.11);
+  --shadow: rgb(0 8 14/.60);
+  --card: #0b2430;
+  --card-edge: rgb(220 250 255/.08);
+  --field: rgb(0 10 16/.46);
+  --hover: rgb(220 250 255/.08);
+}
+
+[data-theme="aurora"] {
+  color-scheme: dark;
+  --ground: #06120f;
+  --ground-2: #0d1f1c;
+  --glow-a: rgb(80 240 160/.26);
+  --glow-b: rgb(160 100 255/.32);
+  --glow-c: rgb(60 200 220/.18);
+  --ink: #f1fbf6;
+  --ink-2: #bdd5cb;
+  --ink-3: #8eaaa0;
+  --main: #c39bff;
+  --on-main: #170a2c;
+  --line: #7ff2b6;
+  --good: #7ff2b6;
+  --on-good: #06120f;
+  --warn: #ffd07a;
+  --bad: #ff9b9b;
+  --tint: 16 40 36;
+  --tint-alpha: .50;
+  --solid: #112a26;
+  --edge-hi: rgb(230 255 245/.44);
+  --edge-lo: rgb(230 255 245/.07);
+  --sheen: rgb(230 255 245/.10);
+  --shadow: rgb(0 8 6/.60);
+  --card: #10231f;
+  --card-edge: rgb(230 255 245/.08);
+  --field: rgb(0 10 8/.46);
+  --hover: rgb(230 255 245/.08);
+}
+
+[data-theme="rubi"] {
+  color-scheme: dark;
+  --ground: #14060a;
+  --ground-2: #210c12;
+  --glow-a: rgb(255 60 80/.34);
+  --glow-b: rgb(255 150 60/.24);
+  --glow-c: rgb(190 50 160/.26);
+  --ink: #fff3f2;
+  --ink-2: #e3c3c2;
+  --ink-3: #bd9494;
+  --main: #ff6b66;
+  --on-main: #240506;
+  --line: #ffc48c;
+  --good: #8fecaa;
+  --on-good: #14060a;
+  --warn: #ffd166;
+  --bad: #ffb0b0;
+  --tint: 58 18 28;
+  --tint-alpha: .48;
+  --solid: #30121a;
+  --edge-hi: rgb(255 232 228/.44);
+  --edge-lo: rgb(255 232 228/.07);
+  --sheen: rgb(255 232 228/.10);
+  --shadow: rgb(12 0 4/.60);
+  --card: #271017;
+  --card-edge: rgb(255 232 228/.08);
+  --field: rgb(14 2 5/.46);
+  --hover: rgb(255 232 228/.08);
+}
+
+[data-theme="grafite"] {
+  color-scheme: dark;
+  --ground: #0d0f12;
+  --ground-2: #16191e;
+  --glow-a: rgb(150 170 200/.22);
+  --glow-b: rgb(96 120 160/.26);
+  --glow-c: rgb(210 210 220/.10);
+  --ink: #f3f5f8;
+  --ink-2: #c5cbd4;
+  --ink-3: #979fab;
+  --main: #f1f3f6;
+  --on-main: #111418;
+  --line: #b9d2f2;
+  --good: #93e4b4;
+  --on-good: #0d0f12;
+  --warn: #f4c878;
+  --bad: #f6a3a3;
+  --tint: 44 50 60;
+  --tint-alpha: .46;
+  --solid: #23282f;
+  --edge-hi: rgb(255 255 255/.46);
+  --edge-lo: rgb(255 255 255/.08);
+  --sheen: rgb(255 255 255/.10);
+  --shadow: rgb(0 0 0/.58);
+  --card: #1a1e24;
+  --card-edge: rgb(255 255 255/.08);
+  --field: rgb(4 6 8/.44);
+  --hover: rgb(255 255 255/.08);
+}
+
+[data-theme="ametista"] {
+  color-scheme: dark;
+  --ground: #0c0716;
+  --ground-2: #170d2a;
+  --glow-a: rgb(190 90 255/.32);
+  --glow-b: rgb(255 80 200/.22);
+  --glow-c: rgb(90 110 255/.26);
+  --ink: #f6f1ff;
+  --ink-2: #cdc3e6;
+  --ink-3: #a096c0;
+  --main: #d58cff;
+  --on-main: #210733;
+  --line: #9fc1ff;
+  --good: #84efb4;
+  --on-good: #0c0716;
+  --warn: #ffcf70;
+  --bad: #ff9aa8;
+  --tint: 38 22 66;
+  --tint-alpha: .50;
+  --solid: #24153f;
+  --edge-hi: rgb(240 228 255/.46);
+  --edge-lo: rgb(240 228 255/.08);
+  --sheen: rgb(240 228 255/.11);
+  --shadow: rgb(6 0 14/.60);
+  --card: #190f2e;
+  --card-edge: rgb(240 228 255/.08);
+  --field: rgb(6 2 14/.46);
+  --hover: rgb(240 228 255/.08);
+}
+
+[data-theme="ambar"] {
+  color-scheme: dark;
+  --ground: #100b04;
+  --ground-2: #1c1407;
+  --glow-a: rgb(255 170 40/.30);
+  --glow-b: rgb(255 110 40/.22);
+  --glow-c: rgb(200 150 60/.20);
+  --ink: #fff7ea;
+  --ink-2: #e2d3b8;
+  --ink-3: #b5a383;
+  --main: #ffb224;
+  --on-main: #231400;
+  --line: #ffd98f;
+  --good: #9be8a0;
+  --on-good: #100b04;
+  --warn: #ffd166;
+  --bad: #ffa193;
+  --tint: 54 38 14;
+  --tint-alpha: .48;
+  --solid: #2c2010;
+  --edge-hi: rgb(255 240 214/.46);
+  --edge-lo: rgb(255 240 214/.08);
+  --sheen: rgb(255 240 214/.11);
+  --shadow: rgb(8 4 0/.60);
+  --card: #22190b;
+  --card-edge: rgb(255 240 214/.08);
+  --field: rgb(10 6 0/.46);
+  --hover: rgb(255 240 214/.08);
+}
+
+[data-theme="meianoite"] {
+  color-scheme: dark;
+  --ground: #050817;
+  --ground-2: #0b1230;
+  --glow-a: rgb(70 100 255/.34);
+  --glow-b: rgb(130 80 255/.26);
+  --glow-c: rgb(40 170 255/.20);
+  --ink: #f0f4ff;
+  --ink-2: #bcc7ea;
+  --ink-3: #8f9bc6;
+  --main: #7ea6ff;
+  --on-main: #04102e;
+  --line: #8fe0ff;
+  --good: #7cf0b4;
+  --on-good: #050817;
+  --warn: #ffcc66;
+  --bad: #ff9aa2;
+  --tint: 16 26 70;
+  --tint-alpha: .42;
+  --solid: #121b44;
+  --edge-hi: rgb(225 235 255/.46);
+  --edge-lo: rgb(225 235 255/.08);
+  --sheen: rgb(225 235 255/.11);
+  --shadow: rgb(0 2 12/.60);
+  --card: #0d1433;
+  --card-edge: rgb(225 235 255/.08);
+  --field: rgb(2 4 16/.46);
+  --hover: rgb(225 235 255/.08);
+  /* A clearer pane: less tint, less blur, more of what is behind. */
+  --blur: 22px;
+  --saturate: 2;
+  --tint-top: .70;
+  --tint-pop: .72;
+}
+
+[data-theme="poente"] {
+  color-scheme: dark;
+  --ground: #150810;
+  --ground-2: #24101a;
+  --glow-a: rgb(255 120 50/.34);
+  --glow-b: rgb(255 60 140/.28);
+  --glow-c: rgb(140 70 255/.26);
+  --ink: #fff4f0;
+  --ink-2: #e8c9c6;
+  --ink-3: #c09a9c;
+  --main: #ff8a4c;
+  --on-main: #2a0d00;
+  --line: #ffb0d0;
+  --good: #8eeeb0;
+  --on-good: #150810;
+  --warn: #ffd27a;
+  --bad: #ffaaaa;
+  --tint: 62 24 40;
+  --tint-alpha: .48;
+  --solid: #351724;
+  --edge-hi: rgb(255 232 226/.46);
+  --edge-lo: rgb(255 232 226/.08);
+  --sheen: rgb(255 232 226/.11);
+  --shadow: rgb(12 0 6/.60);
+  --card: #2a121d;
+  --card-edge: rgb(255 232 226/.08);
+  --field: rgb(14 2 8/.46);
+  --hover: rgb(255 232 226/.08);
+  --saturate: 2;
+}
+
+[data-theme="gelo"] {
+  color-scheme: light;
+  --ground: #dfeaf2;
+  --ground-2: #f2f7fb;
+  --glow-a: rgb(120 200 255/.40);
+  --glow-b: rgb(170 230 240/.42);
+  --glow-c: rgb(160 170 255/.26);
+  --ink: #0f1f2e;
+  --ink-2: #33485c;
+  --ink-3: #51667a;
+  --main: #0a5fc2;
+  --on-main: #ffffff;
+  --line: #005f78;
+  --good: #0a6a3c;
+  --on-good: #ffffff;
+  --warn: #7a4a00;
+  --bad: #a8182c;
+  --tint: 255 255 255;
+  --tint-alpha: .56;
+  --solid: #f4f8fb;
+  --edge-hi: rgb(255 255 255/.98);
+  --edge-lo: rgb(255 255 255/.38);
+  --sheen: rgb(255 255 255/.62);
+  --shadow: rgb(30 60 90/.22);
+  --card: #ffffff;
+  --card-edge: rgb(15 31 46/.08);
+  --field: rgb(255 255 255/.72);
+  --hover: rgb(15 31 46/.07);
+  /* Frosted: a deeper blur and quieter colours behind it. */
+  --blur: 40px;
+  --saturate: 1.4;
+}
+
+[data-theme="areia"] {
+  color-scheme: light;
+  --ground: #efe7db;
+  --ground-2: #faf6ef;
+  --glow-a: rgb(255 170 110/.34);
+  --glow-b: rgb(240 200 120/.36);
+  --glow-c: rgb(230 140 150/.22);
+  --ink: #2a1f14;
+  --ink-2: #54463a;
+  --ink-3: #6d5d4f;
+  --main: #a83e08;
+  --on-main: #ffffff;
+  --line: #0f5e63;
+  --good: #1d6a33;
+  --on-good: #ffffff;
+  --warn: #7a4a00;
+  --bad: #a31d2b;
+  --tint: 255 252 246;
+  --tint-alpha: .54;
+  --solid: #faf6ef;
+  --edge-hi: rgb(255 255 255/.98);
+  --edge-lo: rgb(255 255 255/.38);
+  --sheen: rgb(255 255 255/.62);
+  --shadow: rgb(90 60 30/.22);
+  --card: #fffdf9;
+  --card-edge: rgb(42 31 20/.08);
+  --field: rgb(255 255 255/.72);
+  --hover: rgb(42 31 20/.07);
+}
+
+/* The material: what is behind is blurred and bent towards the light, the
+   upper edge catches it, the body keeps a tint. It is drawn on ::before so
+   that a glass panel can open inside another one. */
+.glass {
+  isolation: isolate;
+  border-radius: var(--radius);
+}
+:where(.glass) { position: relative; }
+.glass::before,
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.glass::before {
+  z-index: -1;
+  background:
+    radial-gradient(120% 90% at 12% -20%, var(--sheen), transparent 60%),
+    linear-gradient(180deg, var(--sheen), transparent 38%),
+    rgb(var(--tint) / var(--tint-alpha));
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+  backdrop-filter: blur(var(--blur)) saturate(var(--saturate));
+  box-shadow:
+    0 24px 48px -20px var(--shadow),
+    0 2px 8px -2px var(--shadow),
+    inset 0 1px 0 var(--edge-lo),
+    inset 0 -18px 28px -24px var(--sheen);
+}
+.glass::after {
+  padding: 1px;
+  background: linear-gradient(150deg, var(--edge-hi), var(--edge-lo) 28%, transparent 52%, var(--edge-lo) 76%, var(--edge-hi));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass::before { background: linear-gradient(180deg, var(--sheen), transparent 38%), var(--solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass::before { background: var(--solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

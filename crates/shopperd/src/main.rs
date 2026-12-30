@@ -171,6 +171,47 @@ fn master_key_from_env() -> anyhow::Result<Option<shopper_engine::MasterKey>> {
     Ok(Some(key))
 }
 
+fn env_text(name: &str) -> Option<String> {
+    std::env::var(name)
+        .ok()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
+/// The sign-in of paapeOS through a reverse proxy. Off unless both the
+/// proxy's address and the secret it proves itself with are given; one without
+/// the other is a mistake that stops the start, never a weaker check.
+fn web_config_from_env() -> Result<shopper_web::WebConfig> {
+    let proxies = env_text("SHOPPER_TRUSTED_PROXIES");
+    let secret = match env_text("SHOPPER_PROXY_SECRET") {
+        Some(secret) => Some(secret),
+        None => match env_text("SHOPPER_PROXY_SECRET_FILE") {
+            Some(path) => Some(
+                std::fs::read_to_string(&path)
+                    .context("SHOPPER_PROXY_SECRET_FILE could not be read")?,
+            ),
+            None => None,
+        },
+    };
+    let trust = match (proxies, secret) {
+        (None, None) => None,
+        (Some(proxies), Some(secret)) => Some(
+            shopper_web::ProxyTrust::new(&proxies, &secret)
+                .map_err(|problem| anyhow!("SHOPPER_TRUSTED_PROXIES or its secret: {problem}"))?,
+        ),
+        (Some(_), None) => bail!(
+            "SHOPPER_TRUSTED_PROXIES needs SHOPPER_PROXY_SECRET (or _FILE): an address alone proves nothing"
+        ),
+        (None, Some(_)) => bail!("SHOPPER_PROXY_SECRET needs SHOPPER_TRUSTED_PROXIES"),
+    };
+    let paapeos_url = match env_text("SHOPPER_PAAPEOS_URL") {
+        Some(url) if url.starts_with("https://") || url.starts_with("http://") => Some(url),
+        Some(_) => bail!("SHOPPER_PAAPEOS_URL must start with https:// or http://"),
+        None => None,
+    };
+    Ok(shopper_web::WebConfig { trust, paapeos_url })
+}
+
 fn parse_scopes(text: &str) -> Result<Vec<Scope>> {
     let text = text.trim();
     if text.eq_ignore_ascii_case("all") {
@@ -325,6 +366,7 @@ async fn main() -> Result<()> {
                 paapeos_secret: None,
                 master_key: None,
                 browser_url: None,
+                web: Default::default(),
             })
             .await?;
             let principal = Principal {
@@ -427,7 +469,11 @@ async fn main() -> Result<()> {
                     .ok()
                     .map(|v| v.trim().to_owned())
                     .filter(|v| !v.is_empty()),
+                web: web_config_from_env()?,
             };
+            if config.web.trust.is_some() {
+                tracing::info!("the sign-in of paapeOS is accepted from the configured proxy");
+            }
             let running = shopperd::build(&config).await?;
             if admin_token.is_none() {
                 tracing::info!("no SHOPPER_ADMIN_TOKEN set: only database tokens can authenticate");
@@ -446,8 +492,8 @@ async fn main() -> Result<()> {
                 config.worker_interval_ms,
                 shutdown_rx,
             );
-            let serve =
-                axum::serve(listener, running.app.clone()).with_graceful_shutdown(async move {
+            let serve = axum::serve(listener, shopperd::service(running.app.clone()))
+                .with_graceful_shutdown(async move {
                     let _ = tokio::signal::ctrl_c().await;
                 });
             let result = serve.await;

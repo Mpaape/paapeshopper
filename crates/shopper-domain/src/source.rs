@@ -182,6 +182,9 @@ pub struct SourceDescriptor {
     pub domains: Vec<String>,
     pub policy: SourcePolicy,
     pub operations: Vec<OperationSpec>,
+    /// Departments the manifest itself declares; the catalog may name more.
+    #[serde(default)]
+    pub tags: Vec<String>,
 }
 
 impl SourceDescriptor {

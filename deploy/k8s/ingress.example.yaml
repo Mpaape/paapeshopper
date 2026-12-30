@@ -9,6 +9,8 @@
 #
 # Everything here is protected by authentication: the web UI requires a
 # personal token login (HttpOnly cookie) and /api /mcp require bearer tokens.
+# To open the web UI with the sign-in of paapeOS instead, see "Open the
+# storefront with the sign-in of paapeOS" in docs/operations.md.
 # Publish it only on the private LAN/VPN.
 apiVersion: networking.k8s.io/v1
 kind: Ingress

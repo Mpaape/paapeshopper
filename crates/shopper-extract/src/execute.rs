@@ -18,7 +18,7 @@ use shopper_domain::normalize::sanitize_text;
 use shopper_domain::source::{ResolvedNativeKey, SourcePage, SourceQuery};
 use shopper_domain::{
     Availability, Condition, ErrorCode, FieldProvenance, Installments, ListingDraft, Location,
-    Money, PriceKind, Seller, SourceError, ValidatedUrl,
+    Money, PriceKind, Seller, Shipping, SourceError, ValidatedUrl,
 };
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
@@ -380,6 +380,17 @@ fn extract_html_field_from(element: ElementRef<'_>, field: &CompiledField) -> Op
     let FieldSource::Css { selector, attr } = &field.source else {
         return None;
     };
+    if field.kind == FieldKind::Gallery {
+        let photos: Vec<String> = element
+            .select(selector)
+            .filter_map(|found| match attr {
+                Some(attr) => found.value().attr(attr).map(str::to_owned),
+                None => Some(found.text().collect::<String>()),
+            })
+            .map(|text| text.trim().to_owned())
+            .collect();
+        return (!photos.is_empty()).then(|| photos.join("\n"));
+    }
     // The item element itself can carry the field (for example `data-id` on
     // the item node), so it is checked before its descendants.
     let found = if selector.matches(&element) {
@@ -406,6 +417,10 @@ fn extract_json_field(value: &Json, field: &CompiledField) -> Option<String> {
             Json::Number(number) => return Some(number.to_string()),
             Json::Bool(flag) => return Some(flag.to_string()),
             Json::Null => continue,
+            Json::Array(items) if field.kind == FieldKind::Gallery => {
+                let photos: Vec<&str> = items.iter().filter_map(Json::as_str).collect();
+                return (!photos.is_empty()).then(|| photos.join("\n"));
+            }
             _ => return None,
         }
     }
@@ -444,6 +459,9 @@ fn build_draft(
     let mut description: Option<String> = None;
     let mut url: Option<ValidatedUrl> = None;
     let mut image_url: Option<ValidatedUrl> = None;
+    let mut gallery: Vec<ValidatedUrl> = Vec::new();
+    let mut previous_price: Option<Money> = None;
+    let mut shipping: Option<Shipping> = None;
     let mut price: Option<Money> = None;
     let mut price_kind = PriceKind::Unknown;
     let mut installments: Option<Installments> = None;
@@ -486,6 +504,22 @@ fn build_draft(
             path: Some(field.path.clone()),
             raw: Some(truncate_chars(&raw, 120)),
         });
+        if field.kind == FieldKind::Gallery {
+            // One photo per line; a photo that cannot be read, or on a host
+            // the manifest does not allow, is dropped by itself.
+            gallery = raw
+                .lines()
+                .filter_map(
+                    |line| match apply_pipeline(line, &field.transforms, request_url) {
+                        Ok(ExtractedValue::Url(parsed)) => Some(parsed),
+                        Ok(ExtractedValue::Text(text)) => ValidatedUrl::parse(&text).ok(),
+                        _ => None,
+                    },
+                )
+                .filter(|url| url.host().is_some_and(|h| source.image_host_allowed(&h)))
+                .collect();
+            continue;
+        }
         let value = match apply_pipeline(&raw, &field.transforms, request_url) {
             Ok(value) => value,
             Err(_) => {
@@ -544,6 +578,18 @@ fn build_draft(
                     price_kind = op.price_kind;
                 }
             }
+            FieldKind::PreviousPrice => {
+                if let ExtractedValue::Money(money) = value {
+                    previous_price = Some(money);
+                }
+            }
+            FieldKind::Shipping => {
+                if let ExtractedValue::Text(text) = value {
+                    shipping = Shipping::from_raw_label(&text);
+                }
+            }
+            // Handled above: it is the only field with several values.
+            FieldKind::Gallery => {}
             FieldKind::Installments => {
                 if let ExtractedValue::Installments(value) = value {
                     installments = Some(value);
@@ -638,6 +684,8 @@ fn build_draft(
         url,
         price,
         price_kind,
+        previous_price,
+        shipping,
         installments,
         condition,
         condition_raw,
@@ -645,6 +693,7 @@ fn build_draft(
         availability_raw,
         description,
         image_url,
+        gallery,
         seller: seller.map(|name| Seller {
             name: Some(name),
             public_id: None,
@@ -721,6 +770,11 @@ operations:
         css: ".installments"
         transform: { type: installments, locale: pt-BR, currency: BRL }
       image: { css: "img.thumb", attr: src, transform: absolute_url }
+      gallery: { css: "img.more", attr: src, transform: absolute_url }
+      shipping: { css: ".delivery", transform: trim }
+      previous_price:
+        css: ".was"
+        transform: { type: money, locale: pt-BR, currency: BRL }
       condition: { css: ".condition", transform: condition }
       description: { css: ".desc", transform: [trim, decode_html] }
       city: { css: ".city" }
@@ -840,7 +894,10 @@ operations:
         <a class="details" href="/item/snes-1"><span class="name">SNES Original &amp; caixa</span></a>
         <span class="price">R$ 1.099,90</span>
         <span class="installments">10x de R$ 109,99</span>
+        <span class="was">R$ 1.299,90</span>
+        <span class="delivery">Frete grátis</span>
         <img class="thumb" src="/img/snes.jpg">
+        <img class="more" src="/img/snes-2.jpg"><img class="more" src="https://other.invalid/x.jpg">
         <span class="condition">Usado</span>
         <p class="desc">  Console &amp; dois controles  </p>
         <span class="city">Rio de Janeiro</span><span class="state">RJ</span>
@@ -904,6 +961,13 @@ operations:
         let installments = first.installments.as_ref().unwrap();
         assert_eq!(installments.count, 10);
         assert_eq!(installments.amount.minor_units(), 10_999);
+        assert_eq!(
+            first.previous_price.as_ref().unwrap().minor_units(),
+            129_990
+        );
+        assert!(first.shipping.as_ref().unwrap().free);
+        // The photo on a host the manifest does not allow is dropped.
+        assert_eq!(first.gallery.len(), 1);
         assert_eq!(first.condition, Condition::Used);
         assert_eq!(
             first.description.as_deref(),
@@ -924,6 +988,8 @@ operations:
         // The second listing has no price: it stays valid with price unknown.
         let second = &page.listings[1];
         assert!(second.price.is_none());
+        assert!(second.previous_price.is_none());
+        assert!(second.shipping.is_none());
         assert_eq!(second.price_kind, PriceKind::Unknown);
         assert_eq!(second.condition, Condition::ForParts);
     }

@@ -11,7 +11,7 @@ use shopper_domain::accounts::{AccountState, EncryptedAccountSecret, SourceAccou
 use shopper_domain::auth::{Scope, TokenRecord};
 use shopper_domain::ports::{
     AlertView, AuditEntry, Collection, Favorite, FavoriteView, IdempotencyRecord, OutboxRow,
-    RecordedListing, Repository, SavedSearch, SearchHistoryEntry, SourceOutcome,
+    PriceDrop, RecordedListing, Repository, SavedSearch, SearchHistoryEntry, SourceOutcome,
 };
 use shopper_domain::search::{
     ListingCard, ListingDetail, SearchRequest, SearchRun, SearchState, SourceRunState, SourceStatus,
@@ -22,7 +22,7 @@ use shopper_domain::{
     AccountId, AuditId, Availability, CollectionId, Condition, Currency, DomainError, ErrorCode,
     FavoriteId, FieldProvenance, HistoryId, Installments, ListingDraft, ListingId,
     ListingObservation, Location, Money, ObservationId, OccurrenceId, Offer, OfferId, PersonId,
-    PriceKind, SavedSearchId, SearchId, Seller, SourceId, TokenId, ValidatedUrl, WatchId,
+    PriceKind, SavedSearchId, SearchId, Seller, Shipping, SourceId, TokenId, ValidatedUrl, WatchId,
 };
 use sqlx::sqlite::{
     SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteRow, SqliteSynchronous,
@@ -106,6 +106,8 @@ SELECT l.id AS listing_id, l.source_id AS source_id, l.native_id AS native_id,
        o.availability AS availability, o.category AS category, o.seller_name AS seller_name,
        o.seller_public_id AS seller_public_id, o.city AS city, o.state AS state,
        o.country AS country, o.postal_code AS postal_code, o.published_at AS published_at,
+       o.shipping_label AS shipping_label, o.gallery_json AS gallery_json,
+       f.previous_minor_units AS previous_minor_units,
        o.stale AS stale, f.price_kind AS price_kind, f.currency AS currency,
        f.minor_units AS minor_units, f.installments_count AS installments_count,
        f.installments_minor_units AS installments_minor_units,
@@ -218,6 +220,12 @@ fn row_to_card(row: &SqliteRow) -> Result<ListingCard, DomainError> {
         }),
         _ => None,
     };
+    let previous_units: Option<i64> = row.try_get("previous_minor_units").map_err(db)?;
+    let previous_price = match (previous_units, currency.as_deref()) {
+        (Some(units), Some(code)) => Some(Money::new(Currency::parse(code)?, units)?),
+        _ => None,
+    };
+    let shipping = get_opt("shipping_label")?.and_then(|label| Shipping::from_raw_label(&label));
     let image_url = get_opt("image_url")?
         .map(|raw| ValidatedUrl::parse(&raw))
         .transpose()?;
@@ -254,6 +262,8 @@ fn row_to_card(row: &SqliteRow) -> Result<ListingCard, DomainError> {
         url: ValidatedUrl::parse(&row.try_get::<String, _>("url").map_err(db)?)?,
         price,
         price_kind,
+        previous_price,
+        shipping,
         installments,
         condition: enum_from_str(&row.try_get::<String, _>("condition").map_err(db)?)?,
         condition_raw: get_opt("condition_raw")?,
@@ -267,6 +277,24 @@ fn row_to_card(row: &SqliteRow) -> Result<ListingCard, DomainError> {
         first_seen_at: from_rfc(&row.try_get::<String, _>("first_seen_at").map_err(db)?)?,
         last_seen_at: from_rfc(&row.try_get::<String, _>("last_seen_at").map_err(db)?)?,
         stale: row.try_get::<i64, _>("stale").map_err(db)? != 0,
+    })
+}
+
+fn run_from_row(row: &SqliteRow) -> Result<SearchRun, DomainError> {
+    Ok(SearchRun {
+        id: SearchId::parse(row.try_get::<String, _>("id").map_err(db)?)?,
+        person_id: PersonId::parse(row.try_get::<String, _>("person_id").map_err(db)?)?,
+        request: from_json(&row.try_get::<String, _>("request_json").map_err(db)?)?,
+        state: enum_from_str(&row.try_get::<String, _>("state").map_err(db)?)?,
+        created_at: from_rfc(&row.try_get::<String, _>("created_at").map_err(db)?)?,
+        deadline_at: from_rfc(&row.try_get::<String, _>("deadline_at").map_err(db)?)?,
+        finished_at: from_rfc_opt(
+            row.try_get::<Option<String>, _>("finished_at")
+                .map_err(db)?,
+        )?,
+        excluded: from_json(&row.try_get::<String, _>("excluded_json").map_err(db)?)?,
+        applied_filters: from_json(&row.try_get::<String, _>("applied_json").map_err(db)?)?,
+        unsupported_filters: from_json(&row.try_get::<String, _>("unsupported_json").map_err(db)?)?,
     })
 }
 
@@ -614,11 +642,11 @@ impl Repository for SqliteStore {
             None => (None, None, None, None),
         };
         sqlx::query(
-            "INSERT INTO listing_observations (id, listing_id, observed_at, title, url, image_url, description,
+            "INSERT INTO listing_observations (id, listing_id, observed_at, title, url, image_url, shipping_label, gallery_json, description,
                 condition, condition_raw, availability, availability_raw, seller_name, seller_public_id,
                 city, state, country, postal_code, category, published_at, variant_key, attributes_json,
                 extractor_version, provenance_json, stale, last_success_at, last_attempt_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
         )
         .bind(observation_id.as_str())
         .bind(listing_id.as_str())
@@ -626,6 +654,8 @@ impl Repository for SqliteStore {
         .bind(&draft.title)
         .bind(draft.url.as_str())
         .bind(draft.image_url.as_ref().map(|url| url.as_str()))
+        .bind(draft.shipping.as_ref().map(|shipping| &shipping.label))
+        .bind(to_json(&draft.gallery)?)
         .bind(&draft.description)
         .bind(&condition)
         .bind(&draft.condition_raw)
@@ -665,8 +695,9 @@ impl Repository for SqliteStore {
             };
             sqlx::query(
                 "INSERT INTO offers (id, listing_id, observation_id, variant_key, context, price_kind,
-                    currency, minor_units, installments_count, installments_minor_units, coupon_conditions, observed_at)
-                 VALUES (?, ?, ?, ?, 'public', ?, ?, ?, ?, ?, NULL, ?)",
+                    currency, minor_units, previous_minor_units, installments_count, installments_minor_units,
+                    coupon_conditions, observed_at)
+                 VALUES (?, ?, ?, ?, 'public', ?, ?, ?, ?, ?, ?, NULL, ?)",
             )
             .bind(new_id(OfferId::PREFIX))
             .bind(listing_id.as_str())
@@ -675,6 +706,13 @@ impl Repository for SqliteStore {
             .bind(&kind_text)
             .bind(price.currency().code())
             .bind(price.minor_units())
+            .bind(
+                draft
+                    .previous_price
+                    .as_ref()
+                    .filter(|previous| previous.currency() == price.currency())
+                    .map(Money::minor_units),
+            )
             .bind(inst_count)
             .bind(inst_amount)
             .bind(&observed)
@@ -726,6 +764,7 @@ impl Repository for SqliteStore {
         let variant_key: Option<String> = row.try_get("obs_variant_key").map_err(db)?;
         Ok(Some(ListingDetail {
             card,
+            gallery: from_json(&row.try_get::<String, _>("gallery_json").map_err(db)?)?,
             description: row
                 .try_get::<Option<String>, _>("description")
                 .map_err(db)?,
@@ -942,24 +981,76 @@ impl Repository for SqliteStore {
             .fetch_optional(&self.pool)
             .await
             .map_err(db)?;
-        let Some(row) = row else { return Ok(None) };
-        Ok(Some(SearchRun {
-            id: SearchId::parse(row.try_get::<String, _>("id").map_err(db)?)?,
-            person_id: PersonId::parse(row.try_get::<String, _>("person_id").map_err(db)?)?,
-            request: from_json(&row.try_get::<String, _>("request_json").map_err(db)?)?,
-            state: enum_from_str(&row.try_get::<String, _>("state").map_err(db)?)?,
-            created_at: from_rfc(&row.try_get::<String, _>("created_at").map_err(db)?)?,
-            deadline_at: from_rfc(&row.try_get::<String, _>("deadline_at").map_err(db)?)?,
-            finished_at: from_rfc_opt(
-                row.try_get::<Option<String>, _>("finished_at")
-                    .map_err(db)?,
-            )?,
-            excluded: from_json(&row.try_get::<String, _>("excluded_json").map_err(db)?)?,
-            applied_filters: from_json(&row.try_get::<String, _>("applied_json").map_err(db)?)?,
-            unsupported_filters: from_json(
-                &row.try_get::<String, _>("unsupported_json").map_err(db)?,
-            )?,
-        }))
+        row.as_ref().map(run_from_row).transpose()
+    }
+
+    async fn recent_search_runs(
+        &self,
+        person: &PersonId,
+        limit: u16,
+    ) -> Result<Vec<SearchRun>, DomainError> {
+        let rows = sqlx::query(
+            "SELECT * FROM search_runs WHERE person_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+        )
+        .bind(person.as_str())
+        .bind(i64::from(limit.clamp(1, 200)))
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
+        rows.iter().map(run_from_row).collect()
+    }
+
+    async fn price_drops(
+        &self,
+        person: &PersonId,
+        limit: u16,
+    ) -> Result<Vec<PriceDrop>, DomainError> {
+        let sql = format!(
+            "WITH mine AS (
+                SELECT listing_id FROM favorites WHERE person_id = ?1
+                UNION SELECT listing_id FROM watches WHERE person_id = ?1 AND listing_id IS NOT NULL
+                UNION SELECT listing_id FROM search_results WHERE search_id IN (
+                    SELECT id FROM search_runs WHERE person_id = ?1 ORDER BY created_at DESC LIMIT 20)
+             ), seen AS (
+                SELECT listing_id, minor_units, currency, price_kind, variant_key, observed_at,
+                       ROW_NUMBER() OVER (PARTITION BY listing_id ORDER BY observed_at DESC, rowid DESC) AS n
+                FROM offers WHERE listing_id IN (SELECT listing_id FROM mine)
+             ), drops AS (
+                SELECT cur.listing_id AS listing_id, was.minor_units AS before_units,
+                       was.observed_at AS before_at, cur.minor_units AS now_units
+                FROM seen cur JOIN seen was ON was.listing_id = cur.listing_id AND was.n = (
+                    SELECT MIN(p.n) FROM seen p WHERE p.listing_id = cur.listing_id
+                    AND p.minor_units <> cur.minor_units AND p.currency = cur.currency
+                    AND p.price_kind = cur.price_kind AND p.variant_key IS cur.variant_key)
+                WHERE cur.n = 1 AND was.minor_units > cur.minor_units
+             )
+             {CARD_COLUMNS}, d.before_units AS before_units, d.before_at AS before_at
+             {CARD_FROM} JOIN drops d ON d.listing_id = l.id
+             ORDER BY (d.before_units - d.now_units) * 1.0 / d.before_units DESC, l.id LIMIT ?2"
+        );
+        let rows = sqlx::query(&sql)
+            .bind(person.as_str())
+            .bind(i64::from(limit.clamp(1, 100)))
+            .fetch_all(&self.pool)
+            .await
+            .map_err(db)?;
+        let mut drops = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let card = row_to_card(row)?;
+            let Some(price) = card.price.as_ref() else {
+                continue;
+            };
+            let before = Money::new(
+                price.currency().clone(),
+                row.try_get("before_units").map_err(db)?,
+            )?;
+            drops.push(PriceDrop {
+                before,
+                before_at: from_rfc(&row.try_get::<String, _>("before_at").map_err(db)?)?,
+                card,
+            });
+        }
+        Ok(drops)
     }
 
     async fn update_source_status(
@@ -2188,6 +2279,63 @@ impl Repository for SqliteStore {
             .map_err(db)?;
         tx.commit().await.map_err(db)?;
         Ok(true)
+    }
+
+    async fn paapeos_person(&self, name: &str) -> Result<Option<PersonId>, DomainError> {
+        sqlx::query("SELECT person_id FROM paapeos_people WHERE name = ?")
+            .bind(name)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(db)?
+            .map(|row| PersonId::parse(row.try_get::<String, _>("person_id").map_err(db)?))
+            .transpose()
+    }
+
+    async fn link_paapeos_person(
+        &self,
+        name: &str,
+        person: &PersonId,
+        provisional: &PersonId,
+        now: OffsetDateTime,
+    ) -> Result<(), DomainError> {
+        let mut tx = self.begin().await?;
+        sqlx::query(
+            "INSERT INTO paapeos_people (name, person_id, linked_at) VALUES (?, ?, ?)
+             ON CONFLICT (name) DO UPDATE SET person_id = excluded.person_id, linked_at = excluded.linked_at",
+        )
+        .bind(name)
+        .bind(person.as_str())
+        .bind(to_rfc(now))
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
+        // Accounts stay: their secrets are sealed for the profile that made
+        // them. A favorite the profile already has is not written twice.
+        for sql in [
+            "UPDATE OR IGNORE favorites SET person_id = ? WHERE person_id = ?",
+            "UPDATE collections SET person_id = ? WHERE person_id = ?",
+            "UPDATE collection_items SET person_id = ? WHERE person_id = ?",
+            "UPDATE watches SET person_id = ? WHERE person_id = ?",
+            "UPDATE watch_occurrences SET person_id = ? WHERE person_id = ?",
+            "UPDATE outbox SET owner_person_id = ? WHERE owner_person_id = ?",
+            "UPDATE search_runs SET person_id = ? WHERE person_id = ?",
+            "UPDATE search_history SET person_id = ? WHERE person_id = ?",
+            "UPDATE saved_searches SET person_id = ? WHERE person_id = ?",
+        ] {
+            sqlx::query(sql)
+                .bind(person.as_str())
+                .bind(provisional.as_str())
+                .execute(&mut *tx)
+                .await
+                .map_err(db)?;
+        }
+        sqlx::query("DELETE FROM favorites WHERE person_id = ?")
+            .bind(provisional.as_str())
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
+        tx.commit().await.map_err(db)?;
+        Ok(())
     }
 
     async fn create_token(&self, record: &TokenRecord) -> Result<(), DomainError> {

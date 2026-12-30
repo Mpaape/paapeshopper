@@ -554,6 +554,9 @@ async fn failed_refresh_marks_stale_and_never_marks_sold() {
         availability_raw: Some("Disponível".into()),
         description: None,
         image_url: None,
+        gallery: Vec::new(),
+        previous_price: None,
+        shipping: None,
         seller: None,
         location: None,
         category: None,
@@ -1141,6 +1144,7 @@ async fn cancel_frees_slots_and_leaves_no_running_state() {
     // no pending/running status behind; the service keeps working.
     let h = harness().await;
     let slow_descriptor = SourceDescriptor {
+        tags: Vec::new(),
         id: source("fonte-lenta"),
         name: "Fonte Lenta".into(),
         version: "0.1.0".into(),
@@ -1209,4 +1213,71 @@ async fn cancel_frees_slots_and_leaves_no_running_state() {
     assert_eq!(page.status, SearchState::Complete);
     let _ = HealthState::Unknown;
     let _: Option<ListingCard> = None;
+}
+
+// ---------------------------------------------------------------------------
+// Storefront
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn a_page_and_its_refresh_are_one_search_and_each_person_has_their_own() {
+    let h = harness().await;
+    let (ana, bia) = (principal("ana"), principal("bia"));
+    let first = h.engine.open_search(&ana, "snes").await.unwrap();
+    let again = h.engine.open_search(&ana, "  SNES ").await.unwrap();
+    assert_eq!(first.id, again.id);
+    assert_eq!(h.engine.list_history(&ana, 10).await.unwrap().len(), 1);
+
+    let theirs = h.engine.open_search(&bia, "snes").await.unwrap();
+    assert_ne!(first.id, theirs.id);
+    assert!(h.engine.search_run(&bia, &first.id).await.is_err());
+
+    let renewed = h.engine.renew_search(&ana, "snes").await.unwrap();
+    assert_ne!(first.id, renewed.id);
+}
+
+#[tokio::test]
+async fn results_are_narrowed_and_counted_without_asking_the_stores_again() {
+    use shopper_domain::facets::{Facet, Refinement};
+    let h = harness().await;
+    let (ana, bia) = (principal("ana"), principal("bia"));
+    let run = h.engine.open_search(&ana, "snes").await.unwrap();
+    h.engine
+        .wait_for_search(&run.id, std::time::Duration::from_secs(10))
+        .await
+        .unwrap();
+    let all = h
+        .engine
+        .results(&ana, &run, &Refinement::default(), SortOrder::Relevance, 1)
+        .await
+        .unwrap();
+    assert!(all.total > 3);
+    assert_eq!(all.total, all.collected);
+    let conditions = all
+        .groups
+        .iter()
+        .find(|group| group.facet == Facet::Condition)
+        .unwrap();
+    let used = conditions
+        .choices
+        .iter()
+        .find(|choice| choice.value == "used")
+        .unwrap()
+        .count as usize;
+
+    let mut chosen = Refinement::default();
+    chosen.toggle(Facet::Condition, "used");
+    chosen.max_price = Some(brl(100_000_000));
+    let narrowed = h
+        .engine
+        .results(&ana, &run, &chosen, SortOrder::PriceAsc, 99)
+        .await
+        .unwrap();
+    // The count of a choice is what choosing it leaves, but for the listings
+    // without a price, which the range names instead of taking for zero.
+    assert_eq!(narrowed.total + narrowed.without_price, used);
+    assert_eq!(narrowed.page, narrowed.pages);
+    assert_eq!(h.engine.list_history(&ana, 10).await.unwrap().len(), 1);
+    assert_eq!(h.engine.past_searches(&ana, 5).await.unwrap().len(), 1);
+    assert!(h.engine.past_searches(&bia, 5).await.unwrap().is_empty());
 }

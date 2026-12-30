@@ -15,6 +15,7 @@ use crate::validated_url::ValidatedUrl;
 pub const MAX_TITLE_CHARS: usize = 512;
 pub const MAX_DESCRIPTION_CHARS: usize = 20_000;
 pub const MAX_ATTRIBUTE_CHARS: usize = 512;
+pub const MAX_GALLERY_IMAGES: usize = 12;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -186,6 +187,29 @@ impl Location {
     }
 }
 
+/// What the origin prints about delivery. `free` is true only when it prints
+/// one of the known labels for free delivery; every other text is kept as
+/// stated and is never read as free.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shipping {
+    pub free: bool,
+    pub label: String,
+}
+
+impl Shipping {
+    pub fn from_raw_label(raw: &str) -> Option<Self> {
+        let label = sanitize_text(raw, 120);
+        if label.is_empty() {
+            return None;
+        }
+        let free = matches!(
+            crate::normalize::matching_key(&label).as_str(),
+            "frete gratis" | "entrega gratis" | "envio gratis" | "free shipping" | "free delivery"
+        );
+        Some(Self { free, label })
+    }
+}
+
 /// Where a critical field came from: extraction method, extractor version,
 /// structural path and a bounded sanitized raw fragment.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -210,6 +234,11 @@ pub struct ListingDraft {
     pub price: Option<Money>,
     #[serde(default)]
     pub price_kind: PriceKind,
+    /// The price before a reduction, only when the origin prints one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_price: Option<Money>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shipping: Option<Shipping>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub installments: Option<Installments>,
     #[serde(default)]
@@ -224,6 +253,9 @@ pub struct ListingDraft {
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_url: Option<ValidatedUrl>,
+    /// Further photos of the same listing, in the origin's order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gallery: Vec<ValidatedUrl>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seller: Option<Seller>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -308,6 +340,13 @@ impl ListingDraft {
             };
             self.location = (!clean.is_empty()).then_some(clean);
         }
+        let mut gallery: Vec<ValidatedUrl> = Vec::new();
+        for image in std::mem::take(&mut self.gallery) {
+            if gallery.len() < MAX_GALLERY_IMAGES && !gallery.contains(&image) {
+                gallery.push(image);
+            }
+        }
+        self.gallery = gallery;
         let attributes = std::mem::take(&mut self.attributes);
         self.attributes = attributes
             .into_iter()
@@ -387,6 +426,8 @@ mod tests {
             url: ValidatedUrl::parse("https://example.invalid/item/42").unwrap(),
             price: None,
             price_kind: PriceKind::Fixed,
+            previous_price: None,
+            shipping: None,
             installments: None,
             condition: Condition::Used,
             condition_raw: Some("Usado".into()),
@@ -394,6 +435,7 @@ mod tests {
             availability_raw: None,
             description: Some("  Descrição\u{0007} original ".into()),
             image_url: None,
+            gallery: Vec::new(),
             seller: Some(Seller {
                 name: Some("  ".into()),
                 public_id: Some("seller-1".into()),
@@ -410,6 +452,21 @@ mod tests {
             variant_key: None,
             provenance: vec![],
         }
+    }
+
+    #[test]
+    fn shipping_is_free_only_with_an_explicit_label() {
+        assert!(Shipping::from_raw_label(" Frete grátis ").unwrap().free);
+        let paid = Shipping::from_raw_label("Frete R$ 19,90").unwrap();
+        assert!(!paid.free);
+        assert_eq!(paid.label, "Frete R$ 19,90");
+        // A condition attached to it is not a promise of free delivery.
+        assert!(
+            !Shipping::from_raw_label("Frete grátis acima de R$ 199")
+                .unwrap()
+                .free
+        );
+        assert_eq!(Shipping::from_raw_label("  "), None);
     }
 
     #[test]

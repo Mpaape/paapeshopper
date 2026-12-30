@@ -1,4 +1,4 @@
-﻿# Manifest of the PaapeShopper app for paapeOS (manifest_version 1).
+# Manifest of the PaapeShopper app for paapeOS (manifest_version 1).
 # The paapeOS installation must declare a `shopping` section ([[sections]] in
 # its configuration) and the operator installs this app from its internal
 # address. Validate with: paapeos app validate .  (or `paapeos app check`).
@@ -11,11 +11,12 @@ version = "0.2.2"
 name = "PaapeShopper"
 names = { pt = "PaapeShopper", es = "PaapeShopper" }
 summary = "Deterministic marketplace search, favorites and price monitors."
-summaries = { pt = "Busca determinÃ­stica em marketplaces, favoritos e monitores de preÃ§o.", es = "BÃºsqueda determinista en mercados, favoritos y monitores de precio." }
+summaries = { pt = "Busca determinística em marketplaces, favoritos e monitores de preço.", es = "Búsqueda determinista en mercados, favoritos y monitores de precio." }
 section = "shopping"
 icon = "search"
 levels = ["shortcut", "health", "screen", "actions", "notifications", "search"]
-# The four places, in the order of the bar; the first is where the app opens.
+# The four places, in the order of the bar; the first is the way into the
+# storefront, with the last searches and alerts.
 places = ["explore", "favorites", "monitors", "sources"]
 paapeos = ">=0.18.0, <0.19"
 license = "Apache-2.0"
@@ -77,7 +78,7 @@ labels = { pt = "Buscar", es = "Buscar" }
 role = "member"
 personal = true
 confirm = "Search the enabled stores?"
-confirms = { pt = "Pesquisar nas lojas habilitadas?", es = "Â¿Buscar en las tiendas habilitadas?" }
+confirms = { pt = "Pesquisar nas lojas habilitadas?", es = "¿Buscar en las tiendas habilitadas?" }
 audit = { verb = "shopper.search", target = "marketplace search" }
 
 [[actions.params]]
@@ -89,7 +90,7 @@ max_length = 256
 [[actions]]
 id = "favorite_add"
 label = "Add to favorites"
-labels = { pt = "Favoritar", es = "AÃ±adir a favoritos" }
+labels = { pt = "Favoritar", es = "Añadir a favoritos" }
 role = "member"
 personal = true
 undo = "favorite_remove"
@@ -107,7 +108,7 @@ labels = { pt = "Remover dos favoritos", es = "Quitar de favoritos" }
 role = "member"
 personal = true
 confirm = "Remove {listing_id} from favorites?"
-confirms = { pt = "Remover {listing_id} dos favoritos?", es = "Â¿Quitar {listing_id} de favoritos?" }
+confirms = { pt = "Remover {listing_id} dos favoritos?", es = "¿Quitar {listing_id} de favoritos?" }
 audit = { verb = "shopper.favorite_remove", target = "listing {listing_id}" }
 
 [[actions.params]]
@@ -147,7 +148,7 @@ max_length = 64
 [[events]]
 id = "alert_created"
 title = "An alert matched a watch"
-titles = { pt = "Um alerta correspondeu a um monitor", es = "Una alerta coincidiÃ³ con un monitor" }
+titles = { pt = "Um alerta correspondeu a um monitor", es = "Una alerta coincidió con un monitor" }
 severity = "info"
 notify = "opt_in"
 

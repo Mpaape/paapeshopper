@@ -16,6 +16,7 @@ pub mod portal;
 pub mod search;
 pub mod secrets;
 pub mod sources;
+pub mod storefront;
 pub mod watches;
 
 use std::collections::HashMap;
@@ -89,6 +90,8 @@ pub struct Engine {
     pub(crate) events: broadcast::Sender<SearchEvent>,
     /// Cancellation signals for searches running in this process.
     pub(crate) running: Mutex<HashMap<shopper_domain::SearchId, watch::Sender<bool>>>,
+    /// Held while a search is looked up or started, so one page is one search.
+    pub(crate) opening: Mutex<()>,
     pub(crate) vault: Arc<AccountVault>,
     pub(crate) portal: Mutex<portal::PortalState>,
     pub(crate) browser_logins: Mutex<browser::BrowserState>,
@@ -128,6 +131,7 @@ impl Engine {
             cursor_secret,
             events,
             running: Mutex::new(HashMap::new()),
+            opening: Mutex::new(()),
             vault,
             portal: Mutex::new(portal::PortalState::default()),
             browser_logins: Mutex::new(browser::BrowserState::default()),

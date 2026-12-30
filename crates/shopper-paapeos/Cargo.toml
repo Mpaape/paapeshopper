@@ -15,6 +15,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "json",
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 serde_json.workspace = true
 time.workspace = true
+tracing = "0.1"
 url.workspace = true
 
 [dev-dependencies]

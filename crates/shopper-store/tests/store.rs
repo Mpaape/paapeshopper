@@ -51,6 +51,9 @@ fn draft(native_id: &str, price: Option<i64>) -> ListingDraft {
         availability_raw: Some("Disponível".into()),
         description: Some("Descrição".into()),
         image_url: None,
+        gallery: Vec::new(),
+        previous_price: None,
+        shipping: None,
         seller: Some(shopper_domain::Seller {
             name: Some("Loja Exemplo".into()),
             public_id: None,
@@ -886,4 +889,115 @@ async fn secrets_are_initialized_once() {
     let other = store.get_or_init_secret("another", 16).await.unwrap();
     assert_eq!(other.len(), 16);
     assert_ne!(a[..16], other[..]);
+}
+
+#[tokio::test]
+async fn a_price_drop_is_a_fall_since_the_price_before_and_only_among_ones_own() {
+    let (_dir, store) = open().await;
+    let shop = SourceId::parse("loja-exemplo").unwrap();
+    let at = datetime!(2026-12-27 12:00 UTC);
+    let mut ids = Vec::new();
+    for (native, prices) in [
+        ("fell", vec![20_000, 15_000, 15_000]),
+        ("rose", vec![15_000, 20_000]),
+        ("still", vec![9_000, 9_000]),
+    ] {
+        let mut id = None;
+        for (step, price) in prices.into_iter().enumerate() {
+            let recorded = store
+                .record_listing(
+                    &shop,
+                    "public",
+                    &draft(native, Some(price)),
+                    at + time::Duration::hours(step as i64),
+                    "loja-exemplo@0.1.0",
+                )
+                .await
+                .unwrap();
+            id = Some(recorded.listing_id);
+        }
+        ids.push(id.unwrap());
+    }
+    for id in &ids {
+        store
+            .add_favorite(&person("ana"), id, None, at)
+            .await
+            .unwrap();
+    }
+    let drops = store.price_drops(&person("ana"), 10).await.unwrap();
+    assert_eq!(drops.len(), 1);
+    assert_eq!(drops[0].card.listing_id, ids[0]);
+    assert_eq!(drops[0].before.minor_units(), 20_000);
+    assert_eq!(drops[0].before_at, at);
+    assert!(store
+        .price_drops(&person("bia"), 10)
+        .await
+        .unwrap()
+        .is_empty());
+}
+
+#[tokio::test]
+async fn what_the_origin_states_about_price_delivery_and_photos_survives_the_store() {
+    let (_dir, store) = open().await;
+    let shop = SourceId::parse("loja-exemplo").unwrap();
+    let mut stated = draft("stated", Some(7_500));
+    stated.previous_price = Some(brl(10_000));
+    stated.shipping = shopper_domain::Shipping::from_raw_label("Frete grátis");
+    stated.gallery = vec![ValidatedUrl::parse("https://example.invalid/2.jpg").unwrap()];
+    let recorded = store
+        .record_listing(
+            &shop,
+            "public",
+            &stated,
+            datetime!(2026-12-27 12:00 UTC),
+            "v",
+        )
+        .await
+        .unwrap();
+    assert_eq!(recorded.card.discount_percent(), Some(25));
+    assert!(recorded.card.shipping.unwrap().free);
+    let detail = store
+        .get_listing_detail(&recorded.listing_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(detail.gallery, stated.gallery);
+}
+
+#[tokio::test]
+async fn linking_a_name_moves_what_was_kept_before_and_nothing_of_anybody_else() {
+    let (_dir, store) = open().await;
+    let shop = SourceId::parse("loja-exemplo").unwrap();
+    let at = datetime!(2026-12-27 12:00 UTC);
+    let mut ids = Vec::new();
+    for native in ["a", "b"] {
+        ids.push(
+            store
+                .record_listing(&shop, "public", &draft(native, Some(100)), at, "v")
+                .await
+                .unwrap()
+                .listing_id,
+        );
+    }
+    let (early, key, bia) = (person("paapeos:early"), person("key-of-ana"), person("bia"));
+    for (who, id) in [
+        (&early, &ids[0]),
+        (&early, &ids[1]),
+        (&key, &ids[0]),
+        (&bia, &ids[1]),
+    ] {
+        store.add_favorite(who, id, None, at).await.unwrap();
+    }
+    assert_eq!(store.paapeos_person("ana").await.unwrap(), None);
+    store
+        .link_paapeos_person("ana", &key, &early, at)
+        .await
+        .unwrap();
+    assert_eq!(
+        store.paapeos_person("ana").await.unwrap(),
+        Some(key.clone())
+    );
+    assert_eq!(store.list_favorites(&key).await.unwrap().len(), 2);
+    assert!(store.list_favorites(&early).await.unwrap().is_empty());
+    assert_eq!(store.list_favorites(&bia).await.unwrap().len(), 1);
 }

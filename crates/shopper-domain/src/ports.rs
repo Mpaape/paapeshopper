@@ -15,6 +15,7 @@ use crate::ids::{
     SavedSearchId, SearchId, SourceId, TokenId, WatchId,
 };
 use crate::listing::{ListingDraft, ListingObservation, Offer};
+use crate::money::Money;
 use crate::search::{
     ListingCard, ListingDetail, SearchRequest, SearchRun, SearchState, SourceStatus,
 };
@@ -81,6 +82,14 @@ pub struct Collection {
     pub title: String,
     pub created_at: OffsetDateTime,
     pub updated_at: OffsetDateTime,
+}
+
+/// A listing whose latest price is below the one observed before it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PriceDrop {
+    pub card: ListingCard,
+    pub before: Money,
+    pub before_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -193,6 +202,19 @@ pub trait Repository: Send + Sync {
         statuses: &[SourceStatus],
     ) -> Result<(), DomainError>;
     async fn get_search_run(&self, id: &SearchId) -> Result<Option<SearchRun>, DomainError>;
+    /// The person's own runs, newest first.
+    async fn recent_search_runs(
+        &self,
+        person: &PersonId,
+        limit: u16,
+    ) -> Result<Vec<SearchRun>, DomainError>;
+    /// Reductions among the person's favorites, watched listings and recent
+    /// results; same currency, price kind and variant only.
+    async fn price_drops(
+        &self,
+        person: &PersonId,
+        limit: u16,
+    ) -> Result<Vec<PriceDrop>, DomainError>;
     async fn update_source_status(
         &self,
         search_id: &SearchId,
@@ -414,6 +436,18 @@ pub trait Repository: Send + Sync {
         id: &AccountId,
         now: OffsetDateTime,
     ) -> Result<bool, DomainError>;
+
+    // ---- people of paapeOS -----------------------------------------------
+    async fn paapeos_person(&self, name: &str) -> Result<Option<PersonId>, DomainError>;
+    /// Links a name to a profile. What was kept under `provisional` before
+    /// the link existed moves to the profile in the same transaction.
+    async fn link_paapeos_person(
+        &self,
+        name: &str,
+        person: &PersonId,
+        provisional: &PersonId,
+        now: OffsetDateTime,
+    ) -> Result<(), DomainError>;
 
     // ---- tokens ----------------------------------------------------------
     async fn create_token(&self, record: &TokenRecord) -> Result<(), DomainError>;

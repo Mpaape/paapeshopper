@@ -2,13 +2,21 @@
 //! listing content is always escaped by Maud, writes are protected by a
 //! session cookie (HttpOnly, SameSite=Strict) and a per-session CSRF token.
 
+mod ask;
+pub mod caller;
+mod home;
+mod offer;
 mod pages;
+mod results;
+mod shell;
 
 use std::sync::Arc;
 
 use axum::body::Bytes;
-use axum::extract::{Path, Query, State};
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, LOCATION, SET_COOKIE};
+use axum::extract::{Path, Query, RawQuery, State};
+use axum::http::header::{
+    CACHE_CONTROL, CONTENT_TYPE, COOKIE, HOST, LOCATION, REFERER, SET_COOKIE, VARY,
+};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
@@ -16,37 +24,56 @@ use axum::Router;
 use maud::Html as Page;
 use serde::Deserialize;
 use shopper_domain::auth::{Principal, Scope};
-use shopper_domain::search::{SearchFilters, SearchRequest, SearchState, SortOrder};
+use shopper_domain::facets::Facet;
+use shopper_domain::search::{SearchFilters, SearchRequest, SortOrder};
+use shopper_domain::source::OperationName;
 use shopper_domain::watch::{NewWatch, WatchKind, WatchPatch, WatchRule, WatchState};
 use shopper_domain::{
-    parse_localized, CollectionId, Condition, Currency, ListingId, OccurrenceId, SavedSearchId,
-    SourceId, WatchId,
+    parse_localized, CollectionId, Currency, ListingId, OccurrenceId, SourceId, WatchId,
 };
+use shopper_engine::sources::SourceView;
 use shopper_engine::Engine;
+
+use crate::ask::Ask;
+use crate::caller::{session, vouch, Caller};
+pub use crate::caller::{ProxyTrust, WebConfig};
+use crate::shell::Shell;
 
 pub type EngineState = Arc<Engine>;
 
 const SESSION_COOKIE: &str = "shopper_session";
 const PORTAL_COOKIE: &str = "shopper_portal";
-const APP_JS: &str = include_str!("../static/app.js");
-const APP_CSS: &str = include_str!("../static/style.css");
+const THEME_COOKIE: &str = "shopper_theme";
+/// How long the first page of a search waits for the stores.
+const FIRST_PAGE_WAIT: std::time::Duration = std::time::Duration::from_millis(350);
 
 /// The web routes with their HTML 404 fallback (standalone use and tests).
 pub fn router() -> Router<EngineState> {
     routes().fallback(not_found)
 }
 
-/// The web routes without a fallback, for merging into the daemon.
+/// The web routes without a fallback, for merging into the daemon. No
+/// identity header is read.
 pub fn routes() -> Router<EngineState> {
+    routes_with(WebConfig::default())
+}
+
+/// The web routes as this installation stands behind its proxy.
+pub fn routes_with(web: WebConfig) -> Router<EngineState> {
     Router::new()
-        .route("/", get(explore))
+        .route("/", get(home_page))
         .route("/login", get(login_page).post(login_submit))
         .route("/logout", post(logout))
         .route("/static/app.js", get(static_js))
+        .route("/static/theme.css", get(static_theme))
         .route("/static/style.css", get(static_css))
-        .route("/ui/search", post(ui_search))
-        .route("/search/{id}", get(search_page))
-        .route("/ui/search/{id}/fragment", get(search_fragment))
+        .route("/static/archivo.woff2", get(static_font))
+        .route("/static/archivo-OFL.txt", get(static_font_license))
+        .route("/ui/theme", post(ui_theme))
+        .route("/search", get(search_page))
+        .route("/search/{id}", get(search_by_id))
+        .route("/ui/search/renew", post(ui_renew_search))
+        .route("/ui/saved", post(ui_saved))
         .route("/listings/{id}", get(listing_page))
         .route("/ui/listings/{id}/refresh", post(ui_refresh_listing))
         .route("/favorites", get(favorites_page))
@@ -70,6 +97,7 @@ pub fn routes() -> Router<EngineState> {
         .route("/ui/accounts/{id}/verify", post(ui_account_verify))
         .route("/ui/accounts/{id}/revoke", post(ui_account_revoke))
         .route("/admin", get(admin_page))
+        .layer(axum::middleware::from_fn_with_state(Arc::new(web), vouch))
         .layer(axum::middleware::map_response(security_headers))
 }
 
@@ -87,7 +115,8 @@ async fn security_headers(mut response: Response) -> Response {
         "x-content-type-options",
         HeaderValue::from_static("nosniff"),
     );
-    headers.insert("referrer-policy", HeaderValue::from_static("no-referrer"));
+    // No other site is told where a person comes from.
+    headers.insert("referrer-policy", HeaderValue::from_static("same-origin"));
     headers.insert("x-frame-options", HeaderValue::from_static("DENY"));
     response
 }
@@ -126,28 +155,13 @@ fn cookie_token(headers: &HeaderMap, name: &str) -> Option<String> {
     None
 }
 
-fn session_token(headers: &HeaderMap) -> Option<String> {
-    cookie_token(headers, SESSION_COOKIE)
-}
-
-async fn session(engine: &Arc<Engine>, headers: &HeaderMap) -> Option<(Principal, String)> {
-    let token = session_token(headers)?;
-    match engine.authenticate(&token).await {
-        Ok(Some(principal)) => Some((principal, token)),
-        _ => None,
-    }
-}
-
 /// Accounts also accept the short-lived portal session created by a
 /// one-time paapeOS ticket, with only the account-management scope.
-async fn accounts_session(
-    engine: &Arc<Engine>,
-    headers: &HeaderMap,
-) -> Option<(Principal, String)> {
-    if let Some(found) = session(engine, headers).await {
+async fn accounts_session(engine: &Arc<Engine>, caller: &Caller) -> Option<(Principal, String)> {
+    if let Some(found) = session(engine, caller).await {
         return Some(found);
     }
-    let token = cookie_token(headers, PORTAL_COOKIE)?;
+    let token = caller.cookie(PORTAL_COOKIE)?;
     let principal = engine.portal_principal(&token).await?;
     Some((principal, token))
 }
@@ -204,8 +218,7 @@ impl FormData {
     }
 }
 
-fn verify_csrf(principal_headers: &HeaderMap, token: &str, form: &FormData) -> bool {
-    let _ = principal_headers;
+fn verify_csrf(token: &str, form: &FormData) -> bool {
     let supplied = form.get("_csrf").unwrap_or("");
     constant_time_eq(supplied, &csrf_for(token))
 }
@@ -226,12 +239,6 @@ fn parse_interval(text: &str) -> u32 {
 }
 
 #[derive(Debug, Deserialize, Default)]
-struct CursorQuery {
-    #[serde(default)]
-    cursor: Option<String>,
-}
-
-#[derive(Debug, Deserialize, Default)]
 struct AlertsQuery {
     #[serde(default)]
     unread: Option<String>,
@@ -245,41 +252,63 @@ fn principal_can(principal: &Principal, scope: Scope) -> bool {
 // Static assets and login
 // ---------------------------------------------------------------------------
 
-async fn static_js() -> Response {
+fn asset(kind: &'static str, body: impl IntoResponse) -> Response {
+    // The page names each file with its version, so it never goes stale.
     (
         [
-            (CONTENT_TYPE, "application/javascript; charset=utf-8"),
-            (CACHE_CONTROL, "no-cache"),
+            (CONTENT_TYPE, kind),
+            (CACHE_CONTROL, "public, max-age=31536000, immutable"),
         ],
-        APP_JS,
+        body,
     )
         .into_response()
+}
+
+async fn static_js() -> Response {
+    asset("application/javascript; charset=utf-8", shell::APP_JS)
+}
+
+async fn static_theme() -> Response {
+    asset("text/css; charset=utf-8", shell::THEME_CSS)
 }
 
 async fn static_css() -> Response {
-    (
-        [
-            (CONTENT_TYPE, "text/css; charset=utf-8"),
-            (CACHE_CONTROL, "no-cache"),
-        ],
-        APP_CSS,
-    )
-        .into_response()
+    asset("text/css; charset=utf-8", shell::APP_CSS)
 }
 
-async fn login_page(State(engine): State<EngineState>, headers: HeaderMap) -> Response {
-    if session(&engine, &headers).await.is_some() {
-        return redirect("/");
+async fn static_font() -> Response {
+    asset("font/woff2", shell::FONT)
+}
+
+async fn static_font_license() -> Response {
+    asset("text/plain; charset=utf-8", shell::FONT_LICENSE)
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct NextQuery {
+    #[serde(default)]
+    next: Option<String>,
+}
+
+async fn login_page(
+    State(engine): State<EngineState>,
+    caller: Caller,
+    Query(query): Query<NextQuery>,
+) -> Response {
+    let next = query.next.as_deref().and_then(local_path).unwrap_or("/");
+    if session(&engine, &caller).await.is_some() {
+        return redirect(next);
     }
-    html_response(StatusCode::OK, pages::login(None))
+    html_response(StatusCode::OK, pages::login(None, next))
 }
 
 async fn login_submit(State(engine): State<EngineState>, body: Bytes) -> Response {
     let form = FormData::parse(&body);
     let token = form.get("token").unwrap_or("").trim();
+    let next = form.get("next").and_then(local_path).unwrap_or("/");
     match engine.authenticate(token).await {
         Ok(Some(_)) => {
-            let mut response = redirect("/");
+            let mut response = redirect(next);
             let cookie = format!(
                 "{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000"
             );
@@ -290,194 +319,384 @@ async fn login_submit(State(engine): State<EngineState>, body: Bytes) -> Respons
         }
         _ => html_response(
             StatusCode::UNAUTHORIZED,
-            pages::login(Some("Token inválido ou revogado.")),
+            pages::login(Some("Token inválido ou revogado."), next),
         ),
     }
 }
 
-async fn logout() -> Response {
-    let mut response = redirect("/login");
-    let cookie = format!("{SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
-    if let Ok(value) = HeaderValue::from_str(&cookie) {
-        response.headers_mut().insert(SET_COOKIE, value);
+async fn logout(State(engine): State<EngineState>, caller: Caller) -> Response {
+    let mut response = match (&caller.vouched, session(&engine, &caller).await) {
+        // The next request would open again: the way out is paapeOS's.
+        (Some(_), Some((principal, token))) => {
+            let shell = shell_for(&engine, &caller, &principal, &token).await;
+            html_response(StatusCode::OK, pages::signed_in_by_paapeos(&shell))
+        }
+        _ => redirect("/login"),
+    };
+    for name in [SESSION_COOKIE, PORTAL_COOKIE] {
+        let cookie = format!("{name}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
+        if let Ok(value) = HeaderValue::from_str(&cookie) {
+            response.headers_mut().append(SET_COOKIE, value);
+        }
     }
     response
 }
 
 // ---------------------------------------------------------------------------
-// Explore and search
+// The frame and the way to it
 // ---------------------------------------------------------------------------
 
-async fn explore(State(engine): State<EngineState>, headers: HeaderMap) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+/// What the frame of a page needs. Each part is read only for who may read
+/// it: a session for accounts alone sees no searches and no favorites.
+async fn shell_for(
+    engine: &Arc<Engine>,
+    caller: &Caller,
+    principal: &Principal,
+    token: &str,
+) -> Shell {
+    let sources = engine.sources_for(principal).await.unwrap_or_default();
+    let mut recent: Vec<String> = Vec::new();
+    let mut saved = Vec::new();
+    if principal.has(Scope::HistoryRead) {
+        for entry in engine.list_history(principal, 30).await.unwrap_or_default() {
+            if recent.len() < 8 && !recent.contains(&entry.request.query) {
+                recent.push(entry.request.query);
+            }
+        }
+        saved = engine
+            .list_saved_searches(principal)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|search| (search.title, Ask::from_request(&search.request).href()))
+            .collect();
+    }
+    let favorites = if principal.has(Scope::FavoritesRead) {
+        engine
+            .list_favorites(principal)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|view| view.favorite.listing_id)
+            .collect()
+    } else {
+        Default::default()
+    };
+    let unread = if principal.has(Scope::WatchesRead) {
+        engine.unread_alert_count(principal).await.ok()
+    } else {
+        None
+    };
+    Shell {
+        principal: principal.clone(),
+        csrf: csrf_for(token),
+        theme: caller
+            .cookie(THEME_COOKIE)
+            .and_then(|key| shell::known_theme(&key))
+            .unwrap_or(shell::THEMES[0].0),
+        now: engine.now(),
+        unread,
+        departments: departments(&sources)
+            .into_iter()
+            .map(|(tag, _)| tag)
+            .collect(),
+        recent,
+        saved,
+        names: sources
+            .into_iter()
+            .map(|view| (view.descriptor.id, view.descriptor.name))
+            .collect(),
+        favorites,
+        vouched: caller.vouched.as_ref().map(|person| person.name.clone()),
+        paapeos_url: caller.web.paapeos_url.clone(),
+    }
+}
+
+fn searchable(view: &SourceView) -> bool {
+    view.enabled && view.executable_operations.contains(&OperationName::Search)
+}
+
+/// The categories of the stores that can be searched, with those stores.
+fn departments(sources: &[SourceView]) -> Vec<(String, Vec<String>)> {
+    let mut tags: std::collections::BTreeMap<&str, Vec<String>> = Default::default();
+    for view in sources.iter().filter(|view| searchable(view)) {
+        for tag in &view.tags {
+            tags.entry(tag)
+                .or_default()
+                .push(view.descriptor.name.clone());
+        }
+    }
+    tags.into_iter()
+        .map(|(tag, stores)| (tag.to_owned(), stores))
+        .collect()
+}
+
+/// Where a form goes back to: a path of this server and nothing else.
+fn local_path(path: &str) -> Option<&str> {
+    let plain = path.starts_with('/')
+        && !path.starts_with("//")
+        && path.len() <= 4096
+        && !path.chars().any(|c| c == '\\' || c.is_control());
+    plain.then_some(path)
+}
+
+/// Sends who is not signed in to do it, and back to the page they asked for.
+fn to_login(caller: &Caller) -> Response {
+    if caller.wants_part() {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let asked = caller
+        .uri
+        .path_and_query()
+        .map(|path| path.as_str())
+        .filter(|path| *path != "/" && !path.starts_with("/ui/") && !path.starts_with("/logout"));
+    match asked {
+        Some(path) => {
+            let next: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
+            redirect(&format!("/login?next={next}"))
+        }
+        None => redirect("/login"),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Home and search
+// ---------------------------------------------------------------------------
+
+async fn home_page(State(engine): State<EngineState>, caller: Caller) -> Response {
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let sources = engine.sources_for(&principal).await.unwrap_or_default();
-    let history = engine
-        .list_history(&principal, 10)
-        .await
-        .unwrap_or_default();
-    let csrf = csrf_for(&token);
-    html_response(
-        StatusCode::OK,
-        pages::explore(&principal, &csrf, &sources, &history, None),
-    )
+    let mut shelves = home::Shelves {
+        past: Vec::new(),
+        alerts: Vec::new(),
+        drops: Vec::new(),
+        favorites: Vec::new(),
+        stores: departments(&sources),
+        searchable: sources.iter().filter(|view| searchable(view)).count(),
+        fixtures: sources
+            .iter()
+            .filter(|view| view.fixture)
+            .map(|view| view.descriptor.name.clone())
+            .collect(),
+    };
+    if principal.has(Scope::HistoryRead) {
+        shelves.past = engine
+            .past_searches(&principal, 10)
+            .await
+            .unwrap_or_default();
+        shelves.drops = engine.price_drops(&principal, 12).await.unwrap_or_default();
+    }
+    if principal.has(Scope::WatchesRead) {
+        shelves.alerts = engine
+            .list_alerts(&principal, false, 12)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|alert| alert.card.is_some())
+            .collect();
+    }
+    if principal.has(Scope::FavoritesRead) {
+        shelves.favorites = engine
+            .list_favorites(&principal)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .take(12)
+            .collect();
+    }
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
+    html_response(StatusCode::OK, home::page(&shell, &shelves))
 }
 
-async fn ui_search(State(engine): State<EngineState>, headers: HeaderMap, body: Bytes) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
-    };
-    let form = FormData::parse(&body);
-    let render_error = |message: &str| {
-        let sources = Vec::new();
-        let history = Vec::new();
-        html_response(
-            StatusCode::BAD_REQUEST,
-            pages::explore(
-                &principal,
-                &csrf_for(&token),
-                &sources,
-                &history,
-                Some(message),
-            ),
-        )
-    };
-    if !verify_csrf(&headers, &token, &form) {
-        return render_error("Sessão expirada ou formulário inválido; recarregue a página.");
-    }
-    let query = form.get("query").unwrap_or("").trim().to_owned();
-    let max_price = match parse_brl(form.get("max_price").unwrap_or("")) {
-        Ok(value) => value,
-        Err(message) => return render_error(&message),
-    };
-    let conditions = match form.get("condition").unwrap_or("") {
-        "new" => vec![Condition::New],
-        "used" => vec![Condition::Used],
-        "refurbished" => vec![Condition::Refurbished],
-        "for_parts" => vec![Condition::ForParts],
-        _ => Vec::new(),
-    };
-    let order = match form.get("order").unwrap_or("relevance") {
-        "price_asc" => SortOrder::PriceAsc,
-        "price_desc" => SortOrder::PriceDesc,
-        "newest" => SortOrder::Newest,
-        _ => SortOrder::Relevance,
-    };
-    let mut sources: Vec<SourceId> = form
-        .all("source")
-        .into_iter()
-        .filter_map(|s| SourceId::parse(s).ok())
-        .collect();
-    let tags = form.all("tag");
-    let tags: Vec<_> = tags.iter().map(String::as_str).collect();
-    if !tags.is_empty() {
-        sources =
-            match engine.tagged_sources(&principal, &sources, &tags).await {
-                Ok(matches) if !matches.is_empty() => matches,
-                Ok(_) => return render_error(
-                    "Nenhuma loja selecionada corresponde às tags. Escolha outras tags ou lojas.",
-                ),
-                Err(_) => return render_error("Não foi possível consultar as lojas."),
-            };
-    }
-    let request = SearchRequest {
-        query,
-        sources,
-        filters: SearchFilters {
-            max_price,
-            conditions,
-            ..Default::default()
-        },
-        order,
-        limit: Some(25),
-    };
-    match engine.start_search(&principal, request).await {
-        Ok(run) => redirect(&format!("/search/{}", run.id)),
-        Err(error) => render_error(&error.message()),
-    }
-}
-
+/// The results page. Its address is the whole of it, so the same address
+/// serves a person without a script, one with it (`X-Part`) and a shared link.
 async fn search_page(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
-    Path(id): Path<String>,
-    Query(query): Query<CursorQuery>,
+    caller: Caller,
+    RawQuery(raw): RawQuery,
 ) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
-    let Ok(search_id) = shopper_domain::SearchId::parse(&id) else {
-        return not_found_page("Busca não encontrada.");
+    let ask = Ask::parse(raw.as_deref().unwrap_or(""));
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
+    if ask.query.is_empty() {
+        let sources = engine.sources_for(&principal).await.unwrap_or_default();
+        let stores = departments(&sources)
+            .into_iter()
+            .filter(|(tag, _)| ask.refinement.is_chosen(Facet::Tag, tag))
+            .flat_map(|(_, names)| names)
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        return html_response(StatusCode::OK, results::start(&shell, &ask, &stores));
+    }
+    let run = match engine.open_search(&principal, &ask.query).await {
+        Ok(run) => run,
+        Err(error) => return search_failed(&shell, &error),
     };
-    let page = match engine
-        .search_page(&principal, &search_id, query.cursor.as_deref(), Some(25))
+    // A store that answers at once is on the first page already.
+    let _ = engine.wait_for_search(&run.id, FIRST_PAGE_WAIT).await;
+    let found = match engine
+        .results(&principal, &run, &ask.refinement, ask.order, ask.page)
         .await
     {
-        Ok(page) => page,
-        Err(error) if error.code() == shopper_domain::ErrorCode::InvalidCursor => {
-            return html_response(
-                StatusCode::BAD_REQUEST,
-                pages::message_page(
-                    &principal,
-                    &csrf_for(&token),
-                    "Cursor inválido ou expirado. Volte à exploração.",
-                ),
-            )
-        }
-        Err(_) => return not_found_page("Busca não encontrada."),
+        Ok(found) => found,
+        Err(error) => return search_failed(&shell, &error),
     };
-    let names = source_names(&engine).await;
-    let csrf = csrf_for(&token);
-    html_response(
-        StatusCode::OK,
-        pages::search(
-            &principal,
-            &csrf,
-            &page,
-            &names,
-            &search_id,
-            query.cursor.as_deref(),
-        ),
-    )
+    let markup = if caller.wants_part() {
+        results::part(&shell, &ask, &found)
+    } else {
+        results::page(&shell, &ask, &found)
+    };
+    let mut response = html_response(StatusCode::OK, markup);
+    response
+        .headers_mut()
+        .insert(VARY, HeaderValue::from_static("x-part"));
+    response
 }
 
-async fn search_fragment(
+fn search_failed(shell: &Shell, error: &shopper_engine::EngineError) -> Response {
+    let (status, message) = match error.code() {
+        shopper_domain::ErrorCode::InvalidRequest => (
+            StatusCode::BAD_REQUEST,
+            "A busca não pôde começar: nenhuma loja está ativa para busca, ou o texto é longo demais. Veja Lojas no menu da conta.",
+        ),
+        shopper_domain::ErrorCode::Forbidden => (
+            StatusCode::FORBIDDEN,
+            "Este acesso não permite buscar anúncios.",
+        ),
+        _ => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "A busca falhou neste servidor. Tente de novo em instantes.",
+        ),
+    };
+    html_response(status, pages::message_page(shell, message))
+}
+
+/// The address a search had by its number: goes to the one by its words.
+async fn search_by_id(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
-    Query(query): Query<CursorQuery>,
 ) -> Response {
-    let Some((principal, _token)) = session(&engine, &headers).await else {
-        return (StatusCode::UNAUTHORIZED, "sessão expirada").into_response();
+    let Some((principal, _)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
-    let Ok(search_id) = shopper_domain::SearchId::parse(&id) else {
-        return (StatusCode::NOT_FOUND, "não encontrada").into_response();
+    let Ok(id) = shopper_domain::SearchId::parse(&id) else {
+        return not_found_page("Busca não encontrada.");
     };
-    match engine
-        .search_page(&principal, &search_id, query.cursor.as_deref(), Some(25))
-        .await
-    {
-        Ok(page) => {
-            let names = source_names(&engine).await;
-            Html(
-                pages::search_fragment(&page, &names, &search_id, query.cursor.as_deref())
-                    .into_string(),
-            )
-            .into_response()
-        }
-        Err(_) => (StatusCode::NOT_FOUND, "não encontrada").into_response(),
+    match engine.search_run(&principal, &id).await {
+        Ok(run) => redirect(&Ask::from_request(&run.request).href()),
+        Err(_) => not_found_page("Busca não encontrada."),
     }
 }
 
-async fn source_names(engine: &Arc<Engine>) -> Vec<(SourceId, String)> {
-    engine
-        .list_sources()
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|view| (view.descriptor.id.clone(), view.descriptor.name.clone()))
-        .collect()
+async fn ui_renew_search(
+    State(engine): State<EngineState>,
+    caller: Caller,
+    body: Bytes,
+) -> Response {
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
+    };
+    let form = FormData::parse(&body);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
+    }
+    let query = form.get("q").unwrap_or("");
+    if let Err(error) = engine.renew_search(&principal, query).await {
+        let shell = shell_for(&engine, &caller, &principal, &token).await;
+        return search_failed(&shell, &error);
+    }
+    let back = form.get("back").and_then(local_path).map(str::to_owned);
+    redirect(&back.unwrap_or_else(|| Ask::new(query).href()))
+}
+
+/// Keeps a search, or lets it go, by the address of its results.
+async fn ui_saved(State(engine): State<EngineState>, caller: Caller, body: Bytes) -> Response {
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
+    };
+    let form = FormData::parse(&body);
+    if !verify_csrf(&token, &form) || !principal.has(Scope::HistoryRead) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
+    }
+    let back = form
+        .get("back")
+        .and_then(local_path)
+        .unwrap_or("/")
+        .to_owned();
+    let ask = Ask::parse(back.split_once('?').map_or("", |(_, query)| query));
+    let wanted = ask.keepable().href();
+    if form.get("action") == Some("remove") {
+        for search in engine
+            .list_saved_searches(&principal)
+            .await
+            .unwrap_or_default()
+        {
+            if Ask::from_request(&search.request).href() == wanted {
+                let _ = engine.delete_saved_search(&principal, &search.id).await;
+            }
+        }
+    } else if !ask.query.is_empty() {
+        let extra = ask.keepable().refinement.len();
+        let title: String = if extra == 0 {
+            ask.query.chars().take(80).collect()
+        } else {
+            let query: String = ask.query.chars().take(60).collect();
+            format!("{query} · {}", shell::count(extra, "filtro", "filtros"))
+        };
+        let _ = engine
+            .create_saved_search(&principal, title, ask.to_request())
+            .await;
+    }
+    redirect(&back)
+}
+
+/// The theme of this browser; it is no secret and says nothing of a person.
+async fn ui_theme(State(engine): State<EngineState>, caller: Caller, body: Bytes) -> Response {
+    let Some((principal, token)) = accounts_session(&engine, &caller).await else {
+        return to_login(&caller);
+    };
+    let form = FormData::parse(&body);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
+    }
+    // A script already changed the page: it needs the cookie and no page.
+    let mut response = if caller.wants_part() {
+        StatusCode::NO_CONTENT.into_response()
+    } else {
+        redirect(&came_from(&caller).unwrap_or_else(|| "/".to_owned()))
+    };
+    if let Some(theme) = form.get("theme").and_then(shell::known_theme) {
+        let cookie =
+            format!("{THEME_COOKIE}={theme}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000");
+        if let Ok(value) = HeaderValue::from_str(&cookie) {
+            response.headers_mut().insert(SET_COOKIE, value);
+        }
+    }
+    response
+}
+
+/// The path of the page of this server that led here, when the browser says.
+fn came_from(caller: &Caller) -> Option<String> {
+    let referer = url::Url::parse(caller.headers.get(REFERER)?.to_str().ok()?).ok()?;
+    let host = caller.headers.get(HOST)?.to_str().ok()?;
+    let authority = match referer.port() {
+        Some(port) => format!("{}:{port}", referer.host_str()?),
+        None => referer.host_str()?.to_owned(),
+    };
+    if authority != host {
+        return None;
+    }
+    let path = match referer.query() {
+        Some(query) => format!("{}?{query}", referer.path()),
+        None => referer.path().to_owned(),
+    };
+    local_path(&path).map(str::to_owned)
 }
 
 // ---------------------------------------------------------------------------
@@ -486,11 +705,11 @@ async fn source_names(engine: &Arc<Engine>) -> Vec<(SourceId, String)> {
 
 async fn listing_page(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
 ) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let Ok(listing_id) = ListingId::parse(&id) else {
         return not_found_page("Anúncio não encontrado.");
@@ -503,44 +722,43 @@ async fn listing_page(
         .listing_prices(&principal, &listing_id)
         .await
         .unwrap_or_default();
-    let favorite = engine
-        .list_favorites(&principal)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .any(|view| view.favorite.listing_id == listing_id);
     let collections = engine
         .list_collections(&principal)
         .await
         .unwrap_or_default();
-    let names = source_names(&engine).await;
-    let csrf = csrf_for(&token);
+    let elsewhere = engine
+        .same_title_elsewhere(&principal, &detail.card)
+        .await
+        .unwrap_or_default();
+    let back = came_from(&caller).filter(|path| path.starts_with("/search?"));
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
     html_response(
         StatusCode::OK,
-        pages::listing(
-            &principal,
-            &csrf,
-            &detail,
-            &prices,
-            favorite,
-            &collections,
-            &names,
+        offer::page(
+            &shell,
+            &offer::OfferPage {
+                detail: &detail,
+                prices: &prices,
+                collections: &collections,
+                elsewhere: &elsewhere,
+                back: back.as_deref(),
+            },
         ),
     )
 }
 
 async fn ui_refresh_listing(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let Ok(listing_id) = ListingId::parse(&id) else {
         return not_found_page("Anúncio não encontrado.");
@@ -553,46 +771,39 @@ async fn ui_refresh_listing(
 // Favorites and collections
 // ---------------------------------------------------------------------------
 
-async fn favorites_page(State(engine): State<EngineState>, headers: HeaderMap) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+async fn favorites_page(State(engine): State<EngineState>, caller: Caller) -> Response {
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let favorites = engine.list_favorites(&principal).await.unwrap_or_default();
     let collections = engine
         .list_collections(&principal)
         .await
         .unwrap_or_default();
-    let csrf = csrf_for(&token);
-    let names = source_names(&engine).await;
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
     html_response(
         StatusCode::OK,
-        pages::favorites(&principal, &csrf, &favorites, &collections, &names),
+        pages::favorites(&shell, &favorites, &collections),
     )
 }
 
-async fn ui_favorites(
-    State(engine): State<EngineState>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+async fn ui_favorites(State(engine): State<EngineState>, caller: Caller, body: Bytes) -> Response {
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let action = form.get("action").unwrap_or("add");
     let Ok(listing_id) = ListingId::parse(form.get("listing_id").unwrap_or("")) else {
         return not_found_page("Anúncio não encontrado.");
     };
-    let back = form.get("back").unwrap_or("/favorites").to_owned();
-    let back = if back.starts_with('/') && !back.starts_with("//") {
-        back
-    } else {
-        "/favorites".to_owned()
-    };
-    let _ = principal_can(&principal, Scope::FavoritesWrite);
+    let back = form
+        .get("back")
+        .and_then(local_path)
+        .unwrap_or("/favorites")
+        .to_owned();
     match action {
         "remove" => {
             let _ = engine.remove_favorite(&principal, &listing_id).await;
@@ -618,20 +829,23 @@ async fn ui_favorites(
             }
         }
     }
+    if caller.wants_part() {
+        return StatusCode::NO_CONTENT.into_response();
+    }
     redirect(&back)
 }
 
 async fn ui_collections(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     match form.get("action").unwrap_or("create") {
         "delete" => {
@@ -661,9 +875,9 @@ async fn ui_collections(
 // Monitors (watches) and alerts
 // ---------------------------------------------------------------------------
 
-async fn monitors_page(State(engine): State<EngineState>, headers: HeaderMap) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+async fn monitors_page(State(engine): State<EngineState>, caller: Caller) -> Response {
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let watches = engine.list_watches(&principal).await.unwrap_or_default();
     let mut titles = std::collections::BTreeMap::new();
@@ -676,27 +890,39 @@ async fn monitors_page(State(engine): State<EngineState>, headers: HeaderMap) ->
             }
         }
     }
-    let csrf = csrf_for(&token);
-    html_response(
-        StatusCode::OK,
-        pages::monitors(&principal, &csrf, &watches, &titles),
-    )
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
+    html_response(StatusCode::OK, pages::monitors(&shell, &watches, &titles))
 }
 
 async fn ui_create_watch(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let interval = parse_interval(form.get("interval_seconds").unwrap_or("3600"));
-    let spec = if form.get("kind").unwrap_or("") == "query" {
+    let spec = if let Some(ask) = form.get("ask") {
+        let ask = Ask::parse(ask.split_once('?').map_or("", |(_, query)| query));
+        NewWatch {
+            kind: WatchKind::Query,
+            listing_id: None,
+            query: Some(SearchRequest {
+                order: SortOrder::Relevance,
+                limit: Some(50),
+                ..ask.to_request()
+            }),
+            rule: WatchRule::NewResults {
+                notify_existing: false,
+            },
+            interval_seconds: Some(interval),
+        }
+    } else if form.get("kind").unwrap_or("") == "query" {
         let sources: Vec<SourceId> = form
             .all("source")
             .into_iter()
@@ -751,16 +977,16 @@ async fn ui_create_watch(
 
 async fn ui_watch_action(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let Ok(watch_id) = WatchId::parse(&id) else {
         return not_found_page("Monitor não encontrado.");
@@ -803,38 +1029,33 @@ async fn ui_watch_action(
 
 async fn alerts_page(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Query(query): Query<AlertsQuery>,
 ) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let unread_only = query.unread.as_deref() == Some("1");
     let alerts = engine
         .list_alerts(&principal, unread_only, 100)
         .await
         .unwrap_or_default();
-    let unread = engine.unread_alert_count(&principal).await.unwrap_or(0);
-    let names = source_names(&engine).await;
-    let csrf = csrf_for(&token);
-    html_response(
-        StatusCode::OK,
-        pages::alerts(&principal, &csrf, &alerts, unread, unread_only, &names),
-    )
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
+    html_response(StatusCode::OK, pages::alerts(&shell, &alerts, unread_only))
 }
 
 async fn ui_alert_read(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     if let Ok(id) = OccurrenceId::parse(&id) {
         let _ = engine.mark_alert_read(&principal, &id).await;
@@ -853,22 +1074,21 @@ struct SourceQuery {
 
 async fn sources_page(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Query(filter): Query<SourceQuery>,
 ) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let sources = engine.list_sources().await.unwrap_or_default();
     let catalog: serde_json::Value =
         serde_json::from_str(include_str!("../../../catalog/candidates.json"))
             .unwrap_or(serde_json::Value::Null);
-    let csrf = csrf_for(&token);
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
     html_response(
         StatusCode::OK,
         pages::sources(
-            &principal,
-            &csrf,
+            &shell,
             &sources,
             &catalog,
             filter.tag.as_deref().filter(|tag| !tag.is_empty()),
@@ -878,16 +1098,16 @@ async fn sources_page(
 
 async fn ui_source_action(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     if let Ok(source_id) = SourceId::parse(&id) {
         match form.get("action").unwrap_or("") {
@@ -938,6 +1158,7 @@ async fn api_key_sources(engine: &Arc<Engine>) -> Vec<(String, String)> {
 
 async fn render_accounts(
     engine: &Arc<Engine>,
+    caller: &Caller,
     principal: &Principal,
     token: &str,
     message: Option<&str>,
@@ -950,25 +1171,18 @@ async fn render_accounts(
     let sources = api_key_sources(engine).await;
     let browser_sources =
         sources_with_auth(engine, shopper_domain::source::AuthKind::WebSession).await;
-    let csrf = csrf_for(token);
+    let shell = shell_for(engine, caller, principal, token).await;
     html_response(
         StatusCode::OK,
-        pages::accounts(
-            principal,
-            &csrf,
-            &accounts,
-            &sources,
-            &browser_sources,
-            message,
-        ),
+        pages::accounts(&shell, &accounts, &sources, &browser_sources, message),
     )
 }
 
-async fn accounts_page(State(engine): State<EngineState>, headers: HeaderMap) -> Response {
-    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
-        return redirect("/login");
+async fn accounts_page(State(engine): State<EngineState>, caller: Caller) -> Response {
+    let Some((principal, token)) = accounts_session(&engine, &caller).await else {
+        return to_login(&caller);
     };
-    render_accounts(&engine, &principal, &token, None).await
+    render_accounts(&engine, &caller, &principal, &token, None).await
 }
 
 async fn accounts_connect_ticket(
@@ -980,7 +1194,7 @@ async fn accounts_connect_ticket(
             StatusCode::UNAUTHORIZED,
             pages::login(Some(
                 "Link de conexão expirado ou já usado. Abra o PaapeShopper no paapeOS e gere um novo.",
-            )),
+            ), "/"),
         );
     };
     let mut location = "/accounts".to_owned();
@@ -1004,18 +1218,18 @@ async fn accounts_connect_ticket(
 
 async fn ui_account_connect(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = accounts_session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     if !principal_can(&principal, Scope::AccountsManage) {
-        return forbidden_page(&principal, &token);
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let source_id = form.get("source_id").unwrap_or("").trim();
     let api_key = form.get("api_key").unwrap_or("");
@@ -1025,6 +1239,7 @@ async fn ui_account_connect(
         Err(_) => {
             return render_accounts(
                 &engine,
+                &caller,
                 &principal,
                 &token,
                 Some("Escolha uma origem válida."),
@@ -1054,29 +1269,36 @@ async fn ui_account_connect(
                 }
                 _ => "Não foi possível conectar a conta. Tente novamente.",
             };
-            render_accounts(&engine, &principal, &token, Some(message)).await
+            render_accounts(&engine, &caller, &principal, &token, Some(message)).await
         }
     }
 }
 
 async fn ui_account_verify(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = accounts_session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     if !principal_can(&principal, Scope::AccountsManage) {
-        return forbidden_page(&principal, &token);
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let Ok(id) = shopper_domain::AccountId::parse(&id) else {
-        return render_accounts(&engine, &principal, &token, Some("Conta inválida.")).await;
+        return render_accounts(
+            &engine,
+            &caller,
+            &principal,
+            &token,
+            Some("Conta inválida."),
+        )
+        .await;
     };
     match engine.verify_account(&principal, &id).await {
         Ok(_) => redirect("/accounts"),
@@ -1092,23 +1314,23 @@ async fn ui_account_verify(
                 shopper_domain::ErrorCode::NotFound => "Conta não encontrada.",
                 _ => "Não foi possível testar a conta agora.",
             };
-            render_accounts(&engine, &principal, &token, Some(message)).await
+            render_accounts(&engine, &caller, &principal, &token, Some(message)).await
         }
     }
 }
 
 async fn ui_account_revoke(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = accounts_session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     if let Ok(id) = shopper_domain::AccountId::parse(&id) {
         let _ = engine.revoke_account(&principal, &id).await;
@@ -1118,23 +1340,30 @@ async fn ui_account_revoke(
 
 async fn ui_account_login_start(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = accounts_session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     if !principal_can(&principal, Scope::AccountsManage) {
-        return forbidden_page(&principal, &token);
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let source = match SourceId::parse(form.get("source_id").unwrap_or("")) {
         Ok(id) => id,
         Err(_) => {
-            return render_accounts(&engine, &principal, &token, Some("Origem inválida.")).await
+            return render_accounts(
+                &engine,
+                &caller,
+                &principal,
+                &token,
+                Some("Origem inválida."),
+            )
+            .await
         }
     };
     match engine.start_browser_login(&principal, &source).await {
@@ -1146,39 +1375,40 @@ async fn ui_account_login_start(
                 }
                 _ => "Não foi possível abrir o navegador agora.",
             };
-            render_accounts(&engine, &principal, &token, Some(message)).await
+            render_accounts(&engine, &caller, &principal, &token, Some(message)).await
         }
     }
 }
 
 async fn account_login_page(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
 ) -> Response {
-    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = accounts_session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     if engine.browser_screenshot(&principal, &id).await.is_err() {
         return render_accounts(
             &engine,
+            &caller,
             &principal,
             &token,
             Some("Sessão de login expirada ou inválida."),
         )
         .await;
     }
-    let csrf = csrf_for(&token);
-    html_response(StatusCode::OK, pages::account_login(&principal, &csrf, &id))
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
+    html_response(StatusCode::OK, pages::account_login(&shell, &id))
 }
 
 async fn account_login_screen(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
 ) -> Response {
-    let Some((principal, _)) = accounts_session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, _)) = accounts_session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     match engine.browser_screenshot(&principal, &id).await {
         Ok(bytes) => {
@@ -1197,19 +1427,19 @@ async fn account_login_screen(
 
 async fn account_login_action(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = accounts_session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     if !principal_can(&principal, Scope::AccountsManage) {
-        return forbidden_page(&principal, &token);
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let action = form.get("action").unwrap_or("");
     let result = match action {
@@ -1283,6 +1513,7 @@ async fn account_login_action(
         Err(_) => {
             render_accounts(
                 &engine,
+                &caller,
                 &principal,
                 &token,
                 Some("A ação no navegador falhou; tente novamente."),
@@ -1294,30 +1525,34 @@ async fn account_login_action(
 
 async fn ui_account_query(
     State(engine): State<EngineState>,
-    headers: HeaderMap,
+    caller: Caller,
     Path(id): Path<String>,
     body: Bytes,
 ) -> Response {
-    let Some((principal, token)) = accounts_session(&engine, &headers).await else {
-        return redirect("/login");
+    let Some((principal, token)) = accounts_session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let form = FormData::parse(&body);
-    if !verify_csrf(&headers, &token, &form) {
-        return forbidden_page(&principal, &token);
+    if !verify_csrf(&token, &form) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     if !principal_can(&principal, Scope::AccountsManage) {
-        return forbidden_page(&principal, &token);
+        return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let Ok(id) = shopper_domain::AccountId::parse(&id) else {
-        return render_accounts(&engine, &principal, &token, Some("Conta inválida.")).await;
+        return render_accounts(
+            &engine,
+            &caller,
+            &principal,
+            &token,
+            Some("Conta inválida."),
+        )
+        .await;
     };
     match engine.read_account_data(&principal, &id).await {
         Ok(data) => {
-            let csrf = csrf_for(&token);
-            html_response(
-                StatusCode::OK,
-                pages::account_data(&principal, &csrf, &data),
-            )
+            let shell = shell_for(&engine, &caller, &principal, &token).await;
+            html_response(StatusCode::OK, pages::account_data(&shell, &data))
         }
         Err(error) => {
             let message = match error.code() {
@@ -1330,14 +1565,14 @@ async fn ui_account_query(
                 }
                 _ => "Não foi possível consultar os dados agora.",
             };
-            render_accounts(&engine, &principal, &token, Some(message)).await
+            render_accounts(&engine, &caller, &principal, &token, Some(message)).await
         }
     }
 }
 
-async fn admin_page(State(engine): State<EngineState>, headers: HeaderMap) -> Response {
-    let Some((principal, token)) = session(&engine, &headers).await else {
-        return redirect("/login");
+async fn admin_page(State(engine): State<EngineState>, caller: Caller) -> Response {
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
     };
     let audit = if principal_can(&principal, Scope::AdminSources) {
         engine.list_audit(&principal, 100).await.unwrap_or_default()
@@ -1345,11 +1580,8 @@ async fn admin_page(State(engine): State<EngineState>, headers: HeaderMap) -> Re
         Vec::new()
     };
     let sources = engine.list_sources().await.unwrap_or_default();
-    let csrf = csrf_for(&token);
-    html_response(
-        StatusCode::OK,
-        pages::admin(&principal, &csrf, &audit, &sources),
-    )
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
+    html_response(StatusCode::OK, pages::admin(&shell, &audit, &sources))
 }
 
 // ---------------------------------------------------------------------------
@@ -1368,17 +1600,18 @@ fn not_found_page(message: &str) -> Response {
     )
 }
 
-fn forbidden_page(principal: &Principal, token: &str) -> Response {
+async fn forbidden_page(
+    engine: &Arc<Engine>,
+    caller: &Caller,
+    principal: &Principal,
+    token: &str,
+) -> Response {
+    let shell = shell_for(engine, caller, principal, token).await;
     html_response(
         StatusCode::FORBIDDEN,
         pages::message_page(
-            principal,
-            &csrf_for(token),
-            "Ação recusada: sessão expirada ou formulário inválido.",
+            &shell,
+            "Nada foi alterado: o formulário expirou ou este acesso não permite a ação. Recarregue a página e tente de novo.",
         ),
     )
 }
-
-// Keep imports used in doc builds.
-#[allow(dead_code)]
-fn _anchors(_: SearchState, _: SavedSearchId) {}
