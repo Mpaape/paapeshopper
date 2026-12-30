@@ -254,13 +254,14 @@ impl Engine {
             .registry
             .descriptor(&source_id)
             .ok_or_else(|| source_not_found(&source_id))?;
-        if !self.effective_enabled(&descriptor).await? {
+        let official = self.official_ready(&principal.person_id, &source_id).await;
+        if !official && !self.reads_openly(&descriptor).await? {
             return Err(EngineError::coded(
                 ErrorCode::PolicyBlocked,
                 "the source of this listing is not authorized or is disabled",
             ));
         }
-        if !descriptor.supports(OperationName::GetListing) {
+        if !official && !descriptor.supports(OperationName::GetListing) {
             return Err(EngineError::coded(
                 ErrorCode::UnsupportedOperation,
                 "the source does not support refreshing a listing",
@@ -277,7 +278,13 @@ impl Engine {
             deadline: Some(now + time::Duration::seconds(20)),
         };
         let started = std::time::Instant::now();
-        match adapter.get_listing(&ctx, &detail.card.native_id).await {
+        let read = if official {
+            self.official_listing(&principal.person_id, &source_id, &detail.card.native_id)
+                .await
+        } else {
+            adapter.get_listing(&ctx, &detail.card.native_id).await
+        };
+        match read {
             Ok(draft) => {
                 let version = format!("{}@{}", descriptor.id, descriptor.version);
                 match self

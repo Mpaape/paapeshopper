@@ -8,7 +8,8 @@ or current operation; `status` says what is known:
 | Status | Origins | Meaning |
 |---|---|---|
 | `certified` | 70 | searched, with the evidence of the [certification matrix](certification-matrix.md) |
-| `blocked` | 80 | the store refuses programs, closes the search in robots.txt or asks for a sign-in |
+| `blocked` | 79 | the store refuses programs, closes the search in robots.txt or asks for a sign-in |
+| `awaiting_authorization` | 1 | Mercado Livre: read by its official API only under a written permission (ADR 0011) |
 | `candidate` | 39 | no readable answer was found, or nobody looked |
 
 Machine-readable source: [`candidates.json`](../catalog/candidates.json).

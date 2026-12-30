@@ -124,6 +124,24 @@ the API-key test origin `loja-api-key` and the deliberately failing
 `fonte-expirada` on `example.invalid`. They are labelled
 as fixtures everywhere and never count as coverage.
 
+## Connect Mercado Livre
+
+The steps are on the page **Conectar Mercado Livre** (home, Lojas, results, or
+Fontes in paapeOS). Before opening it:
+
+1. Set `SHOPPER_MASTER_KEY`; without it no application or account is kept.
+2. Set `SHOPPER_WEB_BASE_URL` to the `https://` address people use. The return
+   address registered at the store is that address plus
+   `/connect/mercado-livre/callback`, exactly.
+3. Get the written permission of Mercado Livre for this use (ADR 0011). The
+   page has the text of the request. Record it only when it was received:
+   without it no call is made.
+
+"Retirar autorização" on the same page stops every call at once, and disabling
+the store under Lojas does the same without losing the record. After
+`SHOPPER_MASTER_KEY` changes, the application and the accounts are entered
+again.
+
 ## Backup and restore
 
 - **Online backup**: `paapeshopperd --db data/shopper.db backup --to backup-YYYYMMDD.db`
@@ -131,7 +149,7 @@ as fixtures everywhere and never count as coverage.
   runs. Existing destination files are refused. The backup contains
   favorites, collections, saved searches, history, watches, occurrences,
   outbox, accounts, tokens (hashes only) and the ciphertext rows of
-  `account_secrets`. The master key is never in the database or backup: keep
+  `account_secrets` and `source_apps`. The master key is never in the database or backup: keep
   `SHOPPER_MASTER_KEY` and `SHOPPER_MASTER_KEY_VERSION` in a separate
   Kubernetes Secret (and your password vault). Restoring without the matching
   key leaves account credentials unreadable and use fails closed.

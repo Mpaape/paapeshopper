@@ -155,7 +155,7 @@ asked again after a refusal, and no challenge was answered.
 | answered with a block | DigiKey, Sodré Santoro, Gigantec, Cassol |
 | a challenge before the search is shown | SHEIN, Loja do Mecânico |
 | robots.txt closes the search; product pages are open, so a known listing can still be read | Carrefour, Havan |
-| the search asks for a sign-in; it is available through a hosted Android profile (ADR 0008) | Mercado Livre |
+| `awaiting_authorization`: read only by the official API, under a written permission nobody has yet (terms 2.1 and 5.2, ADR 0011); its reader was tested with recorded answers only | Mercado Livre |
 | robots.txt closes the search; the official API needs a developer key | eBay |
 | the search page has no products and robots.txt closes the address they come from | Renner |
 | a challenge on the home page | JBL |

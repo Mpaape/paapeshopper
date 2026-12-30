@@ -28,7 +28,18 @@ All notable changes to PaapeShopper are recorded here. The format follows
 - `paapeshopperd source ask` puts one real search to every store and says which
   ones changed; `source read` reads a kept answer again without the network.
 - The catalogue has 189 origins, with the reason of each one not searched.
-
+- "Conectar Mercado Livre", step by step: what the store allows, the
+  application, the request for a written permission, the keys and the person's
+  own account, with a button to copy each text. The reader of the official API
+  (OAuth 2 with PKCE, renewal, encrypted tokens) brings products of the
+  catalogue into the results with picture, price, condition, seller, delivery
+  and link. The terms of the store allow its API only for managing sellers'
+  accounts, so no call is made until an operator records the written permission
+  of Mercado Livre. ADR 0011.
+- The results say in one line which stores answered, which did not and why, and
+  which were not asked. A store that only misses a connection is named there,
+  on the home page, under Lojas and in Fontes of paapeOS, with the button to
+  connect it and, in the results, a link to the same search at the store.
 - A storefront. Results have a column of filters with the count of each
   (store, category, condition, price, delivery, place, seller, availability),
   a sheet on a phone, active filters that come off with one touch, order, grid

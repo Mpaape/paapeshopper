@@ -11,10 +11,12 @@ use shopper_domain::ports::{AlertView, AuditEntry, Collection, FavoriteView};
 use shopper_domain::search::SourceRunState;
 use shopper_domain::source::OperationName;
 use shopper_domain::watch::{Watch, WatchKind, WatchRule, WatchState};
-use shopper_domain::ListingId;
+use shopper_domain::{AccountId, ListingId, SourceId};
+use shopper_engine::official::Connection;
 use shopper_engine::sources::{catalog, catalog_entry, catalog_groups, SourceView};
 
 use crate::ask::Ask;
+use crate::connect;
 use crate::offer::interval_select;
 use crate::results::store_state;
 use crate::shell::{
@@ -51,6 +53,7 @@ fn plain(word: &str) -> &str {
         "b2b" => "atacado",
         "specialized" => "especializada",
         "candidate" => "candidata",
+        "awaiting_authorization" => "espera autorização da loja",
         "certified" => "certificada",
         "healthy" => "respondendo",
         "degraded" => "com falhas",
@@ -419,7 +422,12 @@ pub fn can_switch(view: &SourceView) -> bool {
 
 /// The stores by group: the ones that are searched, with a switch each and one
 /// for the group, and why the others are not.
-pub fn sources(shell: &Shell, sources: &[SourceView], tag: Option<&str>) -> Html {
+pub fn sources(
+    shell: &Shell,
+    sources: &[SourceView],
+    tag: Option<&str>,
+    connections: &[(SourceId, Connection)],
+) -> Html {
     let can_admin = shell
         .principal
         .has(shopper_domain::auth::Scope::AdminSources);
@@ -429,7 +437,11 @@ pub fn sources(shell: &Shell, sources: &[SourceView], tag: Option<&str>) -> Html
     let searched: Vec<&SourceView> = sources
         .iter()
         .filter(|view| {
-            view.enabled && view.descriptor.supports(OperationName::Search) || can_switch(view)
+            view.enabled && view.descriptor.supports(OperationName::Search)
+                || can_switch(view)
+                || connections.iter().any(|(id, state)| {
+                    *id == view.descriptor.id && *state == Connection::SwitchedOff
+                })
         })
         .collect();
     let on = searched.iter().filter(|view| view.enabled).count();
@@ -454,6 +466,15 @@ pub fn sources(shell: &Shell, sources: &[SourceView], tag: Option<&str>) -> Html
             }
             @if searched.is_empty() {
                 div.nothing { h2 { "Nenhuma loja carregada" } p { "Inicie o servidor com a pasta de lojas (" code { "--sources" } ")." } }
+            }
+            @for (id, connection) in connections {
+                @if sources.iter().any(|view| view.descriptor.id == *id && of_tag(&view.tags)) {
+                    @let name = shell.store(id);
+                    section.unconnected.glass aria-label=(name) {
+                        p { b { (name) } ": " (connection.missing().unwrap_or("conectado à sua conta")) "." }
+                        (connect::button(id, &name))
+                    }
+                }
             }
             div.store-groups {
                 @for group in catalog_groups() {
@@ -511,6 +532,7 @@ pub fn accounts(
     accounts: &[SourceAccount],
     api_sources: &[(String, String)],
     browser_sources: &[(String, String)],
+    official: &[AccountId],
     message: Option<&str>,
 ) -> Html {
     layout(
@@ -582,7 +604,9 @@ pub fn accounts(
                                     td { (short_time(account.last_validated_at)) }
                                     td {
                                         @if account.state != shopper_domain::accounts::AccountState::Revoked && shell.principal.has(shopper_domain::auth::Scope::AccountsManage) {
-                                            @if browser_sources.iter().any(|(id, _)| id == account.source_id.as_str()) {
+                                            @if official.contains(&account.id) {
+                                                a href=(connect::href(&account.source_id)) { "ver conexão" } " "
+                                            } @else if browser_sources.iter().any(|(id, _)| id == account.source_id.as_str()) {
                                                 form.inline method="post" action=(format!("/ui/accounts/{}/query", account.id)) {
                                                     input type="hidden" name="_csrf" value=(shell.csrf);
                                                     button.link type="submit" { "consultar dados" }

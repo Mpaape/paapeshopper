@@ -16,6 +16,7 @@ use shopper_domain::watch::{
 use shopper_domain::{ErrorCode, ListingId, OccurrenceId, SourceError, SourceId, WatchId};
 
 use crate::error::EngineError;
+use crate::official::is_personal;
 use crate::Engine;
 
 /// Stores one monitor asks at the same time. Fewer than a search a person
@@ -265,7 +266,7 @@ impl Engine {
                 "source is not registered",
             ));
         };
-        let enabled = self.effective_enabled(&descriptor).await?;
+        let official = self.official_ready(&watch.person_id, &source_id).await;
         let Some(adapter) = self.registry.adapter(&source_id) else {
             self.reschedule_failed(watch, now).await?;
             return Err(EngineError::coded(
@@ -273,7 +274,8 @@ impl Engine {
                 "source is not registered",
             ));
         };
-        if !enabled || !descriptor.supports(OperationName::GetListing) {
+        let open = self.reads_openly(&descriptor).await?;
+        if !official && !(open && descriptor.supports(OperationName::GetListing)) {
             self.reschedule_failed(watch, now).await?;
             return Err(EngineError::coded(
                 ErrorCode::PolicyBlocked,
@@ -282,7 +284,13 @@ impl Engine {
         }
         let ctx = self.read_context(watch, now);
         let started = std::time::Instant::now();
-        match adapter.get_listing(&ctx, &card.native_id).await {
+        let read = if official {
+            self.official_listing(&watch.person_id, &source_id, &card.native_id)
+                .await
+        } else {
+            adapter.get_listing(&ctx, &card.native_id).await
+        };
+        match read {
             Ok(draft) => {
                 let version = format!("{}@{}", descriptor.id, descriptor.version);
                 let recorded = self
@@ -367,17 +375,19 @@ impl Engine {
                     .repo
                     .mark_listing_refresh_failed(&listing_id, now)
                     .await;
-                let outcome = SourceOutcome {
-                    at: now,
-                    ok: false,
-                    error: Some(error.clone()),
-                    latency_ms: Some(started.elapsed().as_millis() as u64),
-                    circuit_cooldown_seconds: self.config.circuit_cooldown_seconds,
-                };
-                let _ = self
-                    .repo
-                    .record_source_outcome(&source_id, OperationName::GetListing, &outcome)
-                    .await;
+                if !(official && is_personal(&error)) {
+                    let outcome = SourceOutcome {
+                        at: now,
+                        ok: false,
+                        error: Some(error.clone()),
+                        latency_ms: Some(started.elapsed().as_millis() as u64),
+                        circuit_cooldown_seconds: self.config.circuit_cooldown_seconds,
+                    };
+                    let _ = self
+                        .repo
+                        .record_source_outcome(&source_id, OperationName::GetListing, &outcome)
+                        .await;
+                }
                 self.reschedule_failed(watch, now).await?;
                 Err(EngineError::Source(error))
             }
@@ -401,11 +411,9 @@ impl Engine {
             .registry
             .adapter(source_id)
             .ok_or_else(not_registered)?;
-        let enabled = self.effective_enabled(&descriptor).await.unwrap_or(false);
-        let Some(operation) = descriptor
-            .operation(OperationName::Search)
-            .filter(|_| enabled)
-        else {
+        let official = self.official_ready(&watch.person_id, source_id).await;
+        let open = official || self.reads_openly(&descriptor).await.unwrap_or(false);
+        let Some(operation) = descriptor.operation(OperationName::Search).filter(|_| open) else {
             return Err(SourceError::new(
                 ErrorCode::PolicyBlocked,
                 "a source of this watch is disabled or not authorized",
@@ -443,7 +451,13 @@ impl Engine {
             limit: 50,
         };
         let failed = loop {
-            let page = match adapter.search(&ctx, &query).await {
+            let read = if official {
+                self.official_search(&watch.person_id, source_id, &query)
+                    .await
+            } else {
+                adapter.search(&ctx, &query).await
+            };
+            let page = match read {
                 Ok(page) => page,
                 Err(error) => break Some(error),
             };
@@ -467,17 +481,19 @@ impl Engine {
                 _ => break None,
             }
         };
-        let outcome = SourceOutcome {
-            at: now,
-            ok: failed.is_none(),
-            error: failed.clone(),
-            latency_ms: Some(started.elapsed().as_millis() as u64),
-            circuit_cooldown_seconds: self.config.circuit_cooldown_seconds,
-        };
-        let _ = self
-            .repo
-            .record_source_outcome(source_id, OperationName::Search, &outcome)
-            .await;
+        if !(official && failed.as_ref().is_some_and(is_personal)) {
+            let outcome = SourceOutcome {
+                at: now,
+                ok: failed.is_none(),
+                error: failed.clone(),
+                latency_ms: Some(started.elapsed().as_millis() as u64),
+                circuit_cooldown_seconds: self.config.circuit_cooldown_seconds,
+            };
+            let _ = self
+                .repo
+                .record_source_outcome(source_id, OperationName::Search, &outcome)
+                .await;
+        }
         failed.map_or(Ok(found), Err)
     }
 
@@ -499,7 +515,8 @@ impl Engine {
             let mut ids = Vec::new();
             for descriptor in self.registry.descriptors() {
                 if descriptor.supports(OperationName::Search)
-                    && self.effective_enabled(&descriptor).await?
+                    && (self.reads_openly(&descriptor).await?
+                        || self.official_ready(&watch.person_id, &descriptor.id).await)
                 {
                     ids.push(descriptor.id);
                 }

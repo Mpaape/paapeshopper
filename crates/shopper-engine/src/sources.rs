@@ -3,10 +3,14 @@
 use serde::{Deserialize, Serialize};
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::ports::{AuditEntry, SourceOutcome};
-use shopper_domain::source::{OperationName, ReadContext, SourceDescriptor, SourceHealth};
+use shopper_domain::search::SortOrder;
+use shopper_domain::source::{
+    OperationName, ReadContext, SourceDescriptor, SourceHealth, SourceQuery,
+};
 use shopper_domain::{AuditId, ErrorCode, SourceId};
 
 use crate::error::EngineError;
+use crate::official::{is_personal, Connection};
 use crate::{source_not_found, Engine};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,7 +45,7 @@ pub struct CatalogEntry {
     #[serde(default)]
     pub tags: Vec<String>,
     pub group: String,
-    /// `certified`, `blocked` or `candidate`.
+    /// `certified`, `blocked`, `candidate` or `awaiting_authorization`.
     pub status: String,
     #[serde(default)]
     pub certified_operations: Vec<String>,
@@ -141,11 +145,25 @@ impl Engine {
         Ok(override_value.unwrap_or(descriptor.policy.enabled))
     }
 
+    /// Whether anybody may read this store by its manifest. A store with an
+    /// official API here has no other way in than a person's connection.
+    pub(crate) async fn reads_openly(
+        &self,
+        descriptor: &SourceDescriptor,
+    ) -> Result<bool, EngineError> {
+        Ok(self.official_source().as_ref() != Some(&descriptor.id)
+            && self.effective_enabled(descriptor).await?)
+    }
+
     pub(crate) async fn effective_search_enabled(
         &self,
         descriptor: &SourceDescriptor,
         person: &shopper_domain::PersonId,
     ) -> Result<bool, EngineError> {
+        let connection = self.official_connection(person, &descriptor.id).await;
+        if connection == Some(Connection::Connected) {
+            return Ok(true);
+        }
         if self
             .device
             .as_ref()
@@ -159,7 +177,8 @@ impl Engine {
                     .map_err(EngineError::from)?
                     != Some(false));
         }
-        self.effective_enabled(descriptor).await
+        // Without a connection there is no other way into this store.
+        Ok(connection.is_none() && self.effective_enabled(descriptor).await?)
     }
 
     /// Only the owner can inspect the assigned Android. Health checks do not
@@ -175,17 +194,20 @@ impl Engine {
     pub async fn sources_for(&self, principal: &Principal) -> Result<Vec<SourceView>, EngineError> {
         let mut views = self.list_sources().await?;
         for view in &mut views {
-            if self
-                .device
-                .as_ref()
-                .is_some_and(|d| d.permits(&principal.person_id, view.descriptor.id.as_str()))
+            if self.official_source().as_ref() == Some(&view.descriptor.id)
+                || self
+                    .device
+                    .as_ref()
+                    .is_some_and(|d| d.permits(&principal.person_id, view.descriptor.id.as_str()))
             {
                 view.enabled = self
                     .effective_search_enabled(&view.descriptor, &principal.person_id)
                     .await?;
-                if view.enabled {
-                    view.executable_operations = vec![OperationName::Search];
-                }
+                view.executable_operations = if view.enabled {
+                    vec![OperationName::Search]
+                } else {
+                    Vec::new()
+                };
             }
         }
         Ok(views)
@@ -361,10 +383,12 @@ impl Engine {
                 "this source is not authorized for collection",
             ));
         }
-        if !self.effective_enabled(&descriptor).await? {
+        // The official API is asked with the person's own connection.
+        let official = self.official_ready(&principal.person_id, id).await;
+        if !official && !self.reads_openly(&descriptor).await? {
             return Err(EngineError::coded(
                 ErrorCode::PolicyBlocked,
-                "enable the source before probing it",
+                "enable or connect the source before probing it",
             ));
         }
         let adapter = self
@@ -380,8 +404,26 @@ impl Engine {
             deadline: Some(now + time::Duration::seconds(20)),
         };
         let started = std::time::Instant::now();
-        match adapter.probe(&ctx).await {
-            Ok(mut health) => {
+        let probed = if official {
+            let query = SourceQuery {
+                text: "notebook".to_owned(),
+                page: 1,
+                min_price: None,
+                max_price: None,
+                condition: None,
+                category: None,
+                location: None,
+                order: SortOrder::Relevance,
+                limit: 1,
+            };
+            self.official_search(&principal.person_id, id, &query)
+                .await
+                .map(|_| ())
+        } else {
+            adapter.probe(&ctx).await.map(|_| ())
+        };
+        match probed {
+            Ok(()) => {
                 let outcome = SourceOutcome {
                     at: now,
                     ok: true,
@@ -394,9 +436,9 @@ impl Engine {
                     .record_source_outcome(id, OperationName::Search, &outcome)
                     .await
                     .map_err(EngineError::from)?;
-                health.last_attempt_at = stored.last_attempt_at;
                 Ok(stored)
             }
+            Err(error) if official && is_personal(&error) => Err(EngineError::Source(error)),
             Err(error) => {
                 let outcome = SourceOutcome {
                     at: now,

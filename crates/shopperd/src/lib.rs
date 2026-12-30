@@ -13,7 +13,7 @@ use paapeos_app_sdk::Secret;
 use shopper_engine::{AccountVault, Engine, EngineConfig, MasterKey, SystemClock};
 use shopper_paapeos::PaapeosApp;
 use shopper_sources::fixture::FixtureFetcher;
-use shopper_sources::{HttpFetcher, Registry};
+use shopper_sources::{HttpFetcher, MercadoLivre, Registry};
 use shopper_store::SqliteStore;
 
 #[derive(Debug, Clone)]
@@ -78,6 +78,10 @@ pub async fn build(config: &ServeConfig) -> Result<Running> {
     let engine_config = EngineConfig {
         admin_token: config.admin_token.clone(),
         browser_url: config.browser_url.clone(),
+        official_api: Some(Arc::new(
+            MercadoLivre::new().map_err(|e| anyhow!(e.message))?,
+        )),
+        public_url: Some(config.web_base_url.clone()),
         ..Default::default()
     };
     let engine = Engine::with_vault(

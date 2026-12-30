@@ -214,7 +214,7 @@ pub async fn ensure_target_allowed(url: &ValidatedUrl) -> Result<(), SourceError
 
 /// Resolver used by the HTTP client itself, so a second DNS answer at connect
 /// time cannot point to a forbidden address (DNS rebinding).
-struct GuardedResolver;
+pub(crate) struct GuardedResolver;
 
 impl Resolve for GuardedResolver {
     fn resolve(&self, name: Name) -> Resolving {

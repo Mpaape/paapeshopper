@@ -16,12 +16,14 @@ use shopper_domain::ports::PriceDrop;
 use shopper_domain::search::{
     ListingCard, SearchPage, SearchRequest, SearchRun, SearchState, SortOrder, MAX_LIMIT,
 };
+use shopper_domain::source::OperationName;
 use shopper_domain::{
-    Availability, Condition, Currency, ErrorCode, PersonId, SearchId, ValidatedUrl,
+    Availability, Condition, Currency, ErrorCode, PersonId, SearchId, SourceId, ValidatedUrl,
 };
 use time::OffsetDateTime;
 
 use crate::error::EngineError;
+use crate::official::Connection;
 use crate::Engine;
 
 /// How long a finished search answers the same words before the stores are
@@ -79,12 +81,35 @@ fn together(cards: Vec<ListingCard>, currency: &Currency) -> Vec<Together> {
         .collect()
 }
 
+/// Why a store took no part in a search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AbsentWhy {
+    /// It has an official API and something is still missing for this person.
+    Connect(Connection),
+    /// Its access basis does not authorize reading it.
+    NotAuthorized,
+    SwitchedOff,
+    /// It was turned on after the search.
+    NotAskedYet,
+}
+
+#[derive(Debug, Clone)]
+pub struct Absent {
+    pub source_id: SourceId,
+    pub name: String,
+    pub why: AbsentWhy,
+}
+
 /// One page of a narrowed result set, with the counts of every choice.
 #[derive(Debug, Clone)]
 pub struct Results {
     /// Status of the run and of each store; `items` is empty.
     pub status: SearchPage,
     pub started_at: OffsetDateTime,
+    /// Stores of this server that were not asked, and why.
+    pub absent: Vec<Absent>,
+    /// Stores a person can connect an account of, asked or not.
+    pub connectable: Vec<SourceId>,
     pub cards: Vec<Together>,
     pub groups: Vec<FacetGroup>,
     pub bands: Vec<PriceBand>,
@@ -190,6 +215,39 @@ impl Engine {
             .ok_or_else(|| EngineError::coded(ErrorCode::NotFound, "search not found"))
     }
 
+    /// The stores of this server that are not among `asked`, those that only
+    /// miss a connection first. Synthetic test origins are not stores.
+    pub async fn absent_stores(
+        &self,
+        principal: &Principal,
+        asked: &[SourceId],
+    ) -> Result<Vec<Absent>, EngineError> {
+        let mut absent = Vec::new();
+        for view in self.sources_for(principal).await? {
+            let id = &view.descriptor.id;
+            if view.fixture
+                || asked.contains(id)
+                || !view.descriptor.supports(OperationName::Search)
+            {
+                continue;
+            }
+            let connection = self.official_connection(&principal.person_id, id).await;
+            let why = match connection {
+                _ if view.enabled => AbsentWhy::NotAskedYet,
+                Some(connection) => AbsentWhy::Connect(connection),
+                None if !view.authorized => AbsentWhy::NotAuthorized,
+                None => AbsentWhy::SwitchedOff,
+            };
+            absent.push(Absent {
+                source_id: view.descriptor.id,
+                name: view.descriptor.name,
+                why,
+            });
+        }
+        absent.sort_by_key(|store| !matches!(store.why, AbsentWhy::Connect(_)));
+        Ok(absent)
+    }
+
     pub async fn store_tags(&self) -> Result<StoreTags, EngineError> {
         Ok(self
             .list_sources()
@@ -214,6 +272,13 @@ impl Engine {
             .search_cards(&run.id)
             .await
             .map_err(EngineError::from)?;
+        let asked: Vec<SourceId> = status
+            .sources
+            .iter()
+            .map(|source| source.source_id.clone())
+            .collect();
+        let absent = self.absent_stores(principal, &asked).await?;
+        let connectable = self.official_source().into_iter().collect();
         let tags = self.store_tags().await?;
         let groups = facet_groups(&cards, refinement, &tags);
         let bands = price_bands(&cards, refinement, &tags);
@@ -245,6 +310,8 @@ impl Engine {
         Ok(Results {
             status,
             started_at: run.created_at,
+            absent,
+            connectable,
             cards: kept
                 .into_iter()
                 .skip((page - 1) * RESULTS_PER_PAGE)

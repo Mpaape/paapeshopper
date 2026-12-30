@@ -10,6 +10,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use shopper_domain::accounts::{AccountState, EncryptedAccountSecret, SourceAccount};
 use shopper_domain::auth::{Scope, TokenRecord};
+use shopper_domain::official::{SourceApp, WrittenPermission};
 use shopper_domain::ports::{
     AlertView, AuditEntry, Collection, Favorite, FavoriteView, IdempotencyRecord, OutboxRow,
     PriceDrop, RecordedListing, Repository, SavedSearch, SearchHistoryEntry, SourceOutcome,
@@ -29,7 +30,7 @@ use sqlx::sqlite::{
     SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteRow, SqliteSynchronous,
 };
 use sqlx::{Row, SqlitePool};
-use time::format_description::well_known::Rfc3339;
+use time::format_description::well_known::{Iso8601, Rfc3339};
 use time::OffsetDateTime;
 use ulid::Ulid;
 
@@ -2318,6 +2319,99 @@ impl Repository for SqliteStore {
             nonce: row.try_get("nonce").map_err(db)?,
             key_version: row.try_get("key_version").map_err(db)?,
         }))
+    }
+
+    async fn replace_account_secret(
+        &self,
+        person: &PersonId,
+        id: &AccountId,
+        secret: &EncryptedAccountSecret,
+        now: OffsetDateTime,
+    ) -> Result<bool, DomainError> {
+        let result = sqlx::query(
+            "UPDATE account_secrets SET ciphertext = ?, nonce = ?, key_version = ?, updated_at = ?
+             WHERE account_id = ?
+               AND account_id IN (SELECT id FROM source_accounts WHERE person_id = ?)",
+        )
+        .bind(&secret.ciphertext)
+        .bind(&secret.nonce)
+        .bind(&secret.key_version)
+        .bind(to_rfc(now))
+        .bind(id.as_str())
+        .bind(person.as_str())
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(result.rows_affected() == 1)
+    }
+
+    async fn get_source_app(&self, source_id: &SourceId) -> Result<Option<SourceApp>, DomainError> {
+        let row = sqlx::query("SELECT * FROM source_apps WHERE source_id = ?")
+            .bind(source_id.as_str())
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(db)?;
+        let Some(row) = row else { return Ok(None) };
+        let ciphertext: Option<Vec<u8>> = row.try_get("secret_ciphertext").map_err(db)?;
+        let nonce: Option<Vec<u8>> = row.try_get("secret_nonce").map_err(db)?;
+        let key_version: Option<String> = row.try_get("secret_key_version").map_err(db)?;
+        let reference: Option<String> = row.try_get("permission_reference").map_err(db)?;
+        let granted_on: Option<String> = row.try_get("permission_granted_on").map_err(db)?;
+        Ok(Some(SourceApp {
+            source_id: source_id.clone(),
+            client_id: row.try_get("client_id").map_err(db)?,
+            client_secret: match (ciphertext, nonce, key_version) {
+                (Some(ciphertext), Some(nonce), Some(key_version)) => {
+                    Some(EncryptedAccountSecret {
+                        ciphertext,
+                        nonce,
+                        key_version,
+                    })
+                }
+                _ => None,
+            },
+            permission: match (reference, granted_on) {
+                (Some(reference), Some(day)) => Some(WrittenPermission {
+                    reference,
+                    granted_on: time::Date::parse(&day, &Iso8601::DATE)
+                        .map_err(|e| storage(format!("invalid permission date: {e}")))?,
+                }),
+                _ => None,
+            },
+        }))
+    }
+
+    async fn put_source_app(
+        &self,
+        app: &SourceApp,
+        actor: &PersonId,
+        now: OffsetDateTime,
+    ) -> Result<(), DomainError> {
+        let granted_on = app
+            .permission
+            .as_ref()
+            .map(|permission| permission.granted_on.format(&Iso8601::DATE))
+            .transpose()
+            .map_err(|e| storage(format!("invalid permission date: {e}")))?;
+        sqlx::query(
+            "INSERT OR REPLACE INTO source_apps (source_id, client_id, secret_ciphertext,
+                secret_nonce, secret_key_version, permission_reference, permission_granted_on,
+                updated_by, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(app.source_id.as_str())
+        .bind(&app.client_id)
+        .bind(app.client_secret.as_ref().map(|s| &s.ciphertext))
+        .bind(app.client_secret.as_ref().map(|s| &s.nonce))
+        .bind(app.client_secret.as_ref().map(|s| &s.key_version))
+        .bind(app.permission.as_ref().map(|p| &p.reference))
+        .bind(granted_on)
+        .bind(actor.as_str())
+        .bind(to_rfc(now))
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(())
     }
 
     async fn list_accounts(&self, person: &PersonId) -> Result<Vec<SourceAccount>, DomainError> {
