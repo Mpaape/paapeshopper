@@ -1,0 +1,84 @@
+{
+ "products": [
+  {
+   "productId": "859",
+   "productName": "Ventilador de Coluna 40cm Arno X-TREME 9, 9 PÁS, 160W, 4 velocidades VE98",
+   "brand": "Arno",
+   "linkText": "ventilador-de-coluna-40cm-arno-x-treme-9-9-pas-160w-4-velocidades-ve98-2720018065",
+   "categories": [
+    "/Arno/Ventilação/Ventilador de Coluna/"
+   ],
+   "items": [
+    {
+     "itemId": "1078",
+     "ean": "7895500765091",
+     "images": [
+      {
+       "imageUrl": "https://lojaarno.vtexassets.com/arquivos/ids/178499/7895500765091_1.jpg?v=639077221642770000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 504.99,
+        "ListPrice": 679.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 50.49,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "American Express"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "846",
+   "productName": "Ventilador de Teto Ultimate Bivolt, 6 PÁS, 58W VX26",
+   "brand": "Arno",
+   "linkText": "ventilador-de-teto-ultimate-bivolt-6-pas-58w-vx26-2720018677",
+   "categories": [
+    "/Arno/Ventilação/Ventilador de Teto/"
+   ],
+   "items": [
+    {
+     "itemId": "1061",
+     "ean": "7895500766845",
+     "images": [
+      {
+       "imageUrl": "https://lojaarno.vtexassets.com/arquivos/ids/178341/7895500766845_0.jpg?v=638937133655970000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 1229.99,
+        "ListPrice": 2119.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 122.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "American Express"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

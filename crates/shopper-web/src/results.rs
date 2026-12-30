@@ -359,7 +359,7 @@ fn phone_bar(ask: &Ask) -> Html {
 // Stores and offers
 // ---------------------------------------------------------------------------
 
-fn store_state(state: SourceRunState) -> (&'static str, &'static str) {
+pub fn store_state(state: SourceRunState) -> (&'static str, &'static str) {
     use SourceRunState::*;
     match state {
         Pending => ("wait", "Na fila"),

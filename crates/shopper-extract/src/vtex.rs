@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use shopper_domain::{
-    Availability, Condition, Currency, ErrorCode, FieldProvenance, Installments, ListingDraft,
-    Money, PriceKind, Seller, SourceError, ValidatedUrl,
+    Availability, Currency, ErrorCode, FieldProvenance, Installments, ListingDraft, Money,
+    PriceKind, Seller, SourceError, ValidatedUrl,
 };
 
 use crate::execute::{html_text, item_url};
@@ -300,7 +300,7 @@ fn draft(
         previous_price,
         shipping: None,
         installments: offer.and_then(|offer| offer.plan(currency)),
-        condition: Condition::Unknown,
+        condition: source.condition,
         condition_raw: None,
         availability,
         availability_raw: None,

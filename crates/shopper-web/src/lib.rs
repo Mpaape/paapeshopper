@@ -85,6 +85,7 @@ pub fn routes_with(web: WebConfig) -> Router<EngineState> {
         .route("/alerts", get(alerts_page))
         .route("/ui/alerts/{id}/read", post(ui_alert_read))
         .route("/sources", get(sources_page))
+        .route("/ui/sources", post(ui_source_group))
         .route("/ui/sources/{id}/action", post(ui_source_action))
         .route("/accounts", get(accounts_page))
         .route("/accounts/connect", get(accounts_connect_ticket))
@@ -1090,19 +1091,47 @@ async fn sources_page(
         return to_login(&caller);
     };
     let sources = engine.list_sources().await.unwrap_or_default();
-    let catalog: serde_json::Value =
-        serde_json::from_str(include_str!("../../../catalog/candidates.json"))
-            .unwrap_or(serde_json::Value::Null);
     let shell = shell_for(&engine, &caller, &principal, &token).await;
     html_response(
         StatusCode::OK,
         pages::sources(
             &shell,
             &sources,
-            &catalog,
             filter.tag.as_deref().filter(|tag| !tag.is_empty()),
         ),
     )
+}
+
+/// Turns every store of a group on or off.
+async fn ui_source_group(
+    State(engine): State<EngineState>,
+    caller: Caller,
+    body: Bytes,
+) -> Response {
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
+    };
+    let form = FormData::parse(&body);
+    if !verify_csrf(&token, &form) || !principal.has(Scope::AdminSources) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
+    }
+    let (group, tag) = (form.get("group").unwrap_or(""), form.get("tag"));
+    let enabled = match form.get("action") {
+        Some("enable") => true,
+        Some("disable") => false,
+        _ => return redirect("/sources"),
+    };
+    let ids: Vec<SourceId> = engine
+        .list_sources()
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|view| pages::group_of(view) == group && (!enabled || pages::can_switch(view)))
+        .filter(|view| view.matches_tags(tag.as_slice()))
+        .map(|view| view.descriptor.id)
+        .collect();
+    let _ = engine.set_sources_enabled(&principal, &ids, enabled).await;
+    redirect("/sources")
 }
 
 async fn ui_source_action(

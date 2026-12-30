@@ -311,6 +311,39 @@ mod tests {
         }
     }
 
+    /// The catalogue is what people read; the manifests are what runs.
+    #[test]
+    fn the_catalogue_says_what_the_manifests_do() {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog/candidates.json");
+        let catalog: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
+        let entries = catalog["candidates"].as_array().unwrap();
+        let mut certified: Vec<&str> = entries
+            .iter()
+            .filter(|entry| entry["status"] == "certified")
+            .map(|entry| entry["id"].as_str().unwrap())
+            .collect();
+        let manifests = real_manifests();
+        for source in &manifests {
+            let id = source.descriptor.id.as_str();
+            let entry = entries
+                .iter()
+                .find(|entry| entry["id"] == id)
+                .unwrap_or_else(|| panic!("{id} is not in the catalogue"));
+            let open = source
+                .descriptor
+                .operation(OperationName::Search)
+                .is_some_and(|op| op.auth == shopper_domain::source::AuthKind::None);
+            assert_eq!(entry["status"] == "certified", open, "{id}");
+            // One that comes turned off tells people why.
+            if open && !source.descriptor.policy.enabled {
+                assert!(!entry["reason"].as_str().unwrap().is_empty(), "{id}");
+            }
+            certified.retain(|known| *known != id);
+        }
+        assert!(certified.is_empty(), "without a manifest: {certified:?}");
+    }
+
     fn ask(text: &str) -> shopper_domain::source::SourceQuery {
         shopper_domain::source::SourceQuery {
             text: text.to_owned(),

@@ -689,7 +689,7 @@ fn build_draft(
     let mut price: Option<Money> = None;
     let mut price_kind = PriceKind::Unknown;
     let mut installments: Option<Installments> = None;
-    let mut condition = Condition::Unknown;
+    let mut condition = source.condition;
     let mut condition_raw: Option<String> = None;
     let mut availability = Availability::Unknown;
     let mut availability_raw: Option<String> = None;
@@ -822,11 +822,14 @@ fn build_draft(
             FieldKind::Condition => {
                 let raw_trimmed = truncate_chars(&raw, 60);
                 condition_raw = (!raw_trimmed.is_empty()).then_some(raw_trimmed);
-                condition = match value {
+                let stated = match value {
                     ExtractedValue::Condition(c) => c,
                     ExtractedValue::Text(text) => crate::transforms::parse_condition(&text),
                     _ => Condition::Unknown,
                 };
+                if stated != Condition::Unknown {
+                    condition = stated;
+                }
             }
             FieldKind::Availability => {
                 let raw_trimmed = truncate_chars(&raw, 60);

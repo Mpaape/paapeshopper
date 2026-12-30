@@ -59,6 +59,30 @@
   "code": "07908737301380",
   "availability": "available"
  },
+ "arno": {
+  "listings": 2,
+  "native_id": "ventilador-de-coluna-40cm-arno-x-treme-9-9-pas-160w-4-velocidades-ve98-2720018065",
+  "title": "Ventilador de Coluna 40cm Arno X-TREME 9, 9 PÁS, 160W, 4 velocidades VE98",
+  "url": "https://www.arno.com.br/ventilador-de-coluna-40cm-arno-x-treme-9-9-pas-160w-4-velocidades-ve98-2720018065/p",
+  "price": 50499,
+  "previous_price": 67999,
+  "installments": "10x5049",
+  "picture": "https://lojaarno.vtexassets.com/arquivos/ids/178499/7895500765091_1.jpg?v=639077221642770000",
+  "code": "07895500765091",
+  "availability": "available"
+ },
+ "asics": {
+  "listings": 2,
+  "native_id": "1011c197-020",
+  "title": "Tênis ASICS GEL-Shogun 8 - Masculino - CINZA/AMARELO",
+  "url": "https://www.asics.com.br/1011c197-020/p",
+  "price": 29999,
+  "previous_price": 54999,
+  "installments": "5x5999",
+  "picture": "https://asicsbr.vtexassets.com/arquivos/ids/4056412/1011C197_020_SR_RT_ALA.jpg?v=639236868220330000",
+  "code": "07908744933604",
+  "availability": "available"
+ },
  "atacadao": {
   "listings": 2,
   "native_id": "cafe-em-capsula-l-or-espresso-hazelnut-4015",
@@ -419,6 +443,18 @@
   "code": "07899650173638",
   "availability": "available"
  },
+ "lego": {
+  "listings": 2,
+  "native_id": "75457-lego-starwars-executor-super-star-destroyer",
+  "title": "LEGO® Star Wars™ - Executor Super Star Destroyer™",
+  "url": "https://www.lego.com.br/75457-lego-starwars-executor-super-star-destroyer/p",
+  "price": 799999,
+  "previous_price": null,
+  "installments": "10x79999",
+  "picture": "https://legobrasil.vtexassets.com/arquivos/ids/195623/75457-lego-starwars-executor-super-star-destroyer%20-12-.jpg?v=639253771108400000",
+  "code": null,
+  "availability": "available"
+ },
  "leveros": {
   "listings": 2,
   "native_id": "avl_5000007586-painel-ms-k7-1v-9k-a-12k-springer-midea-avulso",
@@ -717,6 +753,18 @@
   "installments": "2x11495",
   "picture": "https://trackfield.vteximg.com.br/arquivos/ids/311518/vestido_camiseta_feminino_preto_para_praia_001_TF860243_0003.jpg?v=638605563948900000",
   "code": "07909563148286",
+  "availability": "available"
+ },
+ "trocafone": {
+  "listings": 2,
+  "native_id": "iphone-14-128gb",
+  "title": "iPhone 14 128GB",
+  "url": "https://www.trocafone.com.br/iphone-14-128gb/p",
+  "price": 257900,
+  "previous_price": 316900,
+  "installments": "10x25790",
+  "picture": "https://trocafone.vtexassets.com/arquivos/ids/440986/smpapl0033meno-p.jpg?v=639094496053600000",
+  "code": "00194253488071",
   "availability": "available"
  },
  "under-armour": {

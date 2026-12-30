@@ -122,6 +122,10 @@ pub struct RawManifest {
     /// manifest of such a store says only what is its own.
     #[serde(default)]
     pub platform: Option<RawPlatform>,
+    /// What the store says of everything it sells, such as one that sells only
+    /// used phones. A listing that says otherwise is believed.
+    #[serde(default)]
+    pub condition: Option<shopper_domain::Condition>,
     /// A word this store certainly sells, asked by probes and by
     /// `source ask`.
     #[serde(default)]
@@ -502,6 +506,8 @@ pub struct CompiledSource {
     pub image_domains: Vec<String>,
     /// A word this store certainly sells.
     pub ask: Option<String>,
+    /// What the store says of everything it sells.
+    pub condition: shopper_domain::Condition,
     pub operations: Vec<CompiledOperation>,
 }
 
@@ -715,6 +721,7 @@ pub fn compile_manifest(raw: RawManifest) -> Result<CompiledSource, ManifestErro
         base_url,
         image_domains,
         ask,
+        condition: raw.condition.unwrap_or_default(),
         operations,
     })
 }

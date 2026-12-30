@@ -33,27 +33,44 @@ fn new_ulid(prefix: &str) -> String {
     )
 }
 
-fn tags_for(id: &SourceId) -> Vec<String> {
-    use std::collections::HashMap;
+/// What the catalogue says of a store, loaded or not.
+#[derive(Debug, Clone, Deserialize)]
+pub struct CatalogEntry {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    pub group: String,
+    /// `certified`, `blocked` or `candidate`.
+    pub status: String,
+    #[serde(default)]
+    pub certified_operations: Vec<String>,
+    /// Why the store is not searched or comes turned off, for people.
+    #[serde(default)]
+    pub reason: String,
+}
+
+/// The catalogue, in the order its groups are shown.
+pub fn catalog() -> &'static [CatalogEntry] {
     use std::sync::OnceLock;
-    static TAGS: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
-    TAGS.get_or_init(|| {
+    static CATALOG: OnceLock<Vec<CatalogEntry>> = OnceLock::new();
+    CATALOG.get_or_init(|| {
         #[derive(Deserialize)]
-        struct Candidate {
-            id: String,
-            #[serde(default)]
-            tags: Vec<String>,
+        struct File {
+            candidates: Vec<CatalogEntry>,
         }
-        let catalog: serde_json::Value =
-            serde_json::from_str(include_str!("../../../catalog/candidates.json"))
-                .expect("valid embedded catalog");
-        let candidates: Vec<Candidate> =
-            serde_json::from_value(catalog["candidates"].clone()).expect("valid candidate tags");
-        candidates.into_iter().map(|c| (c.id, c.tags)).collect()
+        let file: File = serde_json::from_str(include_str!("../../../catalog/candidates.json"))
+            .expect("valid embedded catalog");
+        file.candidates
     })
-    .get(id.as_str())
-    .cloned()
-    .unwrap_or_default()
+}
+
+pub fn catalog_entry(id: &str) -> Option<&'static CatalogEntry> {
+    catalog().iter().find(|entry| entry.id == id)
+}
+
+fn tags_for(id: &SourceId) -> Vec<String> {
+    catalog_entry(id.as_str()).map_or_else(Vec::new, |entry| entry.tags.clone())
 }
 
 impl SourceView {
@@ -271,6 +288,33 @@ impl Engine {
         self.get_source(id).await
     }
 
+    /// Turns several stores on or off at once. The ones that may not be read
+    /// stay as they are. Returns how many changed.
+    pub async fn set_sources_enabled(
+        &self,
+        principal: &Principal,
+        ids: &[SourceId],
+        enabled: bool,
+    ) -> Result<usize, EngineError> {
+        principal
+            .require(Scope::AdminSources)
+            .map_err(EngineError::from)?;
+        let mut changed = 0;
+        for id in ids {
+            let Some(descriptor) = self.registry.descriptor(id) else {
+                continue;
+            };
+            if !descriptor.policy.access_basis.permits_collection()
+                || self.effective_enabled(&descriptor).await? == enabled
+            {
+                continue;
+            }
+            self.set_source_enabled(principal, id, enabled).await?;
+            changed += 1;
+        }
+        Ok(changed)
+    }
+
     /// Controlled test of a source with the configured transport. Records the
     /// outcome in source health.
     pub async fn probe_source(
@@ -351,10 +395,8 @@ mod tag_tests {
 
     #[test]
     fn every_candidate_has_tags_and_known_stores_are_classified() {
-        let data: serde_json::Value =
-            serde_json::from_str(include_str!("../../../catalog/candidates.json")).unwrap();
-        for candidate in data["candidates"].as_array().unwrap() {
-            let id = SourceId::parse(candidate["id"].as_str().unwrap()).unwrap();
+        for entry in catalog() {
+            let id = SourceId::parse(&entry.id).unwrap();
             let tags = tags_for(&id);
             assert!(!tags.is_empty(), "{id}");
             assert!(tags.iter().all(|tag| !tag.contains('?')));

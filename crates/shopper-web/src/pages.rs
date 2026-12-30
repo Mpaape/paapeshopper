@@ -8,12 +8,15 @@ use maud::{html, Html};
 use shopper_domain::accounts::SourceAccount;
 use shopper_domain::facets::Facet;
 use shopper_domain::ports::{AlertView, AuditEntry, Collection, FavoriteView};
+use shopper_domain::search::SourceRunState;
+use shopper_domain::source::OperationName;
 use shopper_domain::watch::{Watch, WatchKind, WatchRule, WatchState};
 use shopper_domain::ListingId;
-use shopper_engine::sources::SourceView;
+use shopper_engine::sources::{catalog, catalog_entry, SourceView};
 
 use crate::ask::Ask;
 use crate::offer::interval_select;
+use crate::results::store_state;
 use crate::shell::{
     ago, bare, condition_name, count, icon, layout, moment as short_time, money, offer, offer_card,
     until, Frame, Shell,
@@ -343,157 +346,174 @@ pub fn alerts(shell: &Shell, alerts: &[AlertView], unread_only: bool) -> Html {
 // Sources, accounts, administration
 // ---------------------------------------------------------------------------
 
-pub fn sources(
-    shell: &Shell,
-    sources: &[SourceView],
-    catalog: &serde_json::Value,
-    selected: Option<&str>,
-) -> Html {
+/// How a store of the page stands, told in a few words.
+fn store_words(shell: &Shell, view: &SourceView) -> (&'static str, String) {
+    if !view.authorized {
+        return ("off", "Não pode ser lida".to_owned());
+    }
+    if !view.enabled {
+        return ("off", "Desligada".to_owned());
+    }
+    let Some(health) = view
+        .health
+        .iter()
+        .find(|health| health.operation == OperationName::Search)
+    else {
+        return ("wait", "Ainda não foi buscada".to_owned());
+    };
+    let last = health
+        .last_success_at
+        .map(|at| format!("última resposta {}", ago(shell.now, at)));
+    match health.last_error_code {
+        None => match last {
+            Some(last) => ("good", format!("Respondendo, {last}")),
+            None => ("wait", "Ainda não foi buscada".to_owned()),
+        },
+        Some(code) => {
+            let (_, text) = store_state(SourceRunState::from_error_code(code));
+            let last = last.map(|last| format!(", {last}")).unwrap_or_default();
+            ("bad", format!("{text}{last}"))
+        }
+    }
+}
+
+fn store_row(shell: &Shell, view: &SourceView, can_admin: bool) -> Html {
+    let (tone, words) = store_words(shell, view);
+    let id = &view.descriptor.id;
+    let reason = catalog_entry(id.as_str()).map_or("", |entry| entry.reason.as_str());
+    html! {
+        li.store-row {
+            i.dot data-tone=(tone) {}
+            div {
+                b { (view.descriptor.name) }
+                @if view.fixture { " " span.tag { "teste" } }
+                span { (words) }
+                @if !reason.is_empty() { span { (reason) } }
+            }
+            @if can_admin && view.authorized {
+                @if view.enabled {
+                    form method="post" action=(format!("/ui/sources/{id}/action")) {
+                        input type="hidden" name="_csrf" value=(shell.csrf);
+                        input type="hidden" name="action" value="probe";
+                        button.link type="submit" aria-label=(format!("Testar {}", view.descriptor.name)) { "Testar" }
+                    }
+                }
+                form method="post" action=(format!("/ui/sources/{id}/action")) {
+                    input type="hidden" name="_csrf" value=(shell.csrf);
+                    input type="hidden" name="action" value=(if view.enabled { "disable" } else { "enable" });
+                    button.switch type="submit" role="switch" aria-checked=(view.enabled) aria-label=(view.descriptor.name) { i {} }
+                }
+            }
+        }
+    }
+}
+
+/// Group of the stores the catalogue does not know.
+const OTHERS: &str = "Outras";
+
+pub fn group_of(view: &SourceView) -> &'static str {
+    catalog_entry(view.descriptor.id.as_str()).map_or(OTHERS, |entry| entry.group.as_str())
+}
+
+/// Whether turning the store on is enough for it to be searched.
+pub fn can_switch(view: &SourceView) -> bool {
+    view.authorized
+        && view
+            .descriptor
+            .operation(OperationName::Search)
+            .is_some_and(|search| !search.auth.requires_account())
+}
+
+/// The stores by group: the ones that are searched, with a switch each and one
+/// for the group, and why the others are not.
+pub fn sources(shell: &Shell, sources: &[SourceView], tag: Option<&str>) -> Html {
     let can_admin = shell
         .principal
         .has(shopper_domain::auth::Scope::AdminSources);
-    let filtered: Vec<_> = sources
+    let of_tag = |tags: &[String]| tag.is_none_or(|tag| tags.iter().any(|known| known == tag));
+    // A store that is only followed, or that asks for a sign-in nobody made, is
+    // told beside the ones that are not searched.
+    let searched: Vec<&SourceView> = sources
         .iter()
-        .filter(|view| selected.is_none_or(|tag| view.matches_tags(&[tag])))
-        .collect();
-    let candidates = catalog["candidates"].as_array();
-    let tags: std::collections::BTreeSet<_> = candidates
-        .into_iter()
-        .flatten()
-        .filter_map(|candidate| candidate["tags"].as_array())
-        .flatten()
-        .filter_map(|tag| tag.as_str())
-        .collect();
-    let total = candidates.map_or(0, Vec::len);
-    let certified_for = |operation: &str| -> usize {
-        candidates.map_or(0, |list| {
-            list.iter()
-                .filter(|c| {
-                    c["certified_operations"]
-                        .as_array()
-                        .is_some_and(|ops| ops.iter().any(|o| o == operation))
-                })
-                .count()
+        .filter(|view| {
+            view.enabled && view.descriptor.supports(OperationName::Search) || can_switch(view)
         })
-    };
-    let certified_search = certified_for("search");
-    let certified_detail = certified_for("get_listing");
-    let blocked = candidates.map_or(0, |list| {
-        list.iter().filter(|c| c["status"] == "blocked").count()
-    });
+        .collect();
+    let on = searched.iter().filter(|view| view.enabled).count();
+    let mut groups: Vec<&str> = Vec::new();
+    for entry in catalog() {
+        if !groups.contains(&entry.group.as_str()) {
+            groups.push(&entry.group);
+        }
+    }
+    groups.push(OTHERS);
+    let tags: std::collections::BTreeSet<&str> = catalog()
+        .iter()
+        .flat_map(|entry| entry.tags.iter().map(String::as_str))
+        .collect();
     layout(
         &frame("Lojas", "sources"),
         shell,
         html! {
-            section.panel.glass {
+            div.page-head {
                 h1 { "Lojas" }
-                form.row method="get" action="/sources" {
-                    label for="tag" { "Filtrar lojas por tag" }
-                    select #tag name="tag" {
-                        option value="" { "Todas" }
-                        @for tag in tags { option value=(tag) selected[selected == Some(tag)] { (tag) } }
+                p.tally { b { (on) } " de " (count(searched.len(), "loja ligada", "lojas ligadas")) }
+                form.tag-form method="get" action="/sources" {
+                    select name="tag" aria-label="Mostrar só uma categoria" {
+                        option value="" { "Todas as categorias" }
+                        @for known in tags { option value=(known) selected[tag == Some(known)] { (known) } }
                     }
-                    button type="submit" { "Filtrar" }
+                    button.quiet-button type="submit" { "Mostrar" }
                 }
-                p.muted {
-                    "Candidatas no catálogo: " (total)
-                    " · certificadas para busca: " (certified_search)
-                    " · certificadas para detalhe: " (certified_detail)
-                    " · bloqueadas: " (blocked)
-                    ". Certificação exige manifesto, testes, robots/termos revisados e execução real registrada."
-                }
-                @if filtered.is_empty() && selected.is_some() {
-                    p { "Nenhuma loja integrada com esta tag." }
-                } @else if sources.is_empty() {
-                    p { "Nenhuma fonte carregada. Inicie com --fixtures para as origens sintéticas ou instale manifestos em sources/." }
-                } @else {
-                    div.scroll { table.data {
-                        thead { tr { th { "Loja" } th { "Tipo" } th { "Versão" } th { "Estado" } th { "Operações" } th { "Saúde" } th { "Ações" } } }
-                        tbody {
-                            @for view in filtered {
-                                tr {
-                                    td {
-                                        strong { (view.descriptor.name) }
-                                        @for tag in &view.tags { " " span.tag { (tag) } }
-                                        br;
-                                        code { (view.descriptor.id) }
-                                        @if view.fixture { " " span.tag { "teste" } }
+            }
+            @if searched.is_empty() {
+                div.nothing { h2 { "Nenhuma loja carregada" } p { "Inicie o servidor com a pasta de lojas (" code { "--sources" } ")." } }
+            }
+            div.store-groups {
+                @for group in groups {
+                    @let here: Vec<&&SourceView> = searched.iter().filter(|view| group_of(view) == group && of_tag(&view.tags)).collect();
+                    @let away: Vec<_> = catalog().iter()
+                        .filter(|entry| entry.group == group && of_tag(&entry.tags))
+                        .filter(|entry| !searched.iter().any(|view| view.descriptor.id.as_str() == entry.id))
+                        .collect();
+                    @if !here.is_empty() || !away.is_empty() {
+                        @let lit = here.iter().filter(|view| view.enabled).count();
+                        section.store-group.glass aria-label=(group) {
+                            header {
+                                div {
+                                    h2 { (group) }
+                                    @if here.is_empty() { p { "Nenhuma pode ser buscada" } }
+                                    @else { p { (lit) " de " (here.len()) " ligadas" } }
+                                }
+                                @if can_admin && !here.is_empty() {
+                                    form method="post" action="/ui/sources" {
+                                        input type="hidden" name="_csrf" value=(shell.csrf);
+                                        input type="hidden" name="group" value=(group);
+                                        @if let Some(tag) = tag { input type="hidden" name="tag" value=(tag); }
+                                        @if lit < here.len() { button.quiet-button type="submit" name="action" value="enable" { "Ligar todas" } }
+                                        @if lit > 0 { button.quiet-button type="submit" name="action" value="disable" { "Desligar todas" } }
                                     }
-                                    td { (plain(&word(view.descriptor.kind))) }
-                                    td { (view.descriptor.version) }
-                                    td {
-                                        @if view.enabled { "habilitada" } @else if !view.authorized { "bloqueada pela política" } @else { "desabilitada" }
-                                    }
-                                    td {
-                                        @for op in &view.descriptor.operations {
-                                            div {
-                                                (plain(op.operation.as_str()))
-                                                @if !op.filters.is_empty() {
-                                                    span.muted { " · filtros: " (op.filters.iter().map(|f| f.as_str()).collect::<Vec<_>>().join(", ")) }
+                                }
+                            }
+                            @if !here.is_empty() { ul { @for view in here { (store_row(shell, view, can_admin)) } } }
+                            @if !away.is_empty() {
+                                details {
+                                    summary { (count(away.len(), "loja não é buscada", "lojas não são buscadas")) }
+                                    ul {
+                                        @for entry in away {
+                                            li.store-row {
+                                                i.dot data-tone="off" {}
+                                                div {
+                                                    b { (entry.name) }
+                                                    span { @if entry.reason.is_empty() { "Ninguém conferiu ainda se esta loja pode ser lida." } @else { (entry.reason) } }
                                                 }
-                                            }
-                                        }
-                                    }
-                                    td {
-                                        @if view.health.is_empty() { span.muted { "sem medição" } }
-                                        @for h in &view.health {
-                                            div {
-                                                (plain(h.operation.as_str())) ": " (plain(&word(h.state)))
-                                                @if let Some(code) = h.last_error_code { " (" (code.as_str()) ")" }
-                                                @if let Some(at) = h.last_success_at { " · último sucesso " (short_time(Some(at))) }
-                                            }
-                                        }
-                                    }
-                                    td.actions-cell {
-                                        @if can_admin {
-                                            @if view.authorized {
-                                                form.inline method="post" action=(format!("/ui/sources/{}/action", view.descriptor.id)) {
-                                                    input type="hidden" name="_csrf" value=(shell.csrf);
-                                                    @if view.enabled {
-                                                        input type="hidden" name="action" value="disable";
-                                                        button.link type="submit" { "desabilitar" }
-                                                    } @else {
-                                                        input type="hidden" name="action" value="enable";
-                                                        button.link type="submit" { "habilitar" }
-                                                    }
-                                                }
-                                                @if view.enabled {
-                                                    " "
-                                                    form.inline method="post" action=(format!("/ui/sources/{}/action", view.descriptor.id)) {
-                                                        input type="hidden" name="_csrf" value=(shell.csrf);
-                                                        input type="hidden" name="action" value="probe";
-                                                        button.link type="submit" { "testar" }
-                                                    }
-                                                }
-                                            } @else {
-                                                span.muted { "somente leitura" }
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-                    } }
-                }
-                h2 { "Lojas do catálogo" }
-                p.muted { "Candidata quer dizer que ninguém verificou ainda se a loja permite a leitura." }
-                @if let Some(candidates) = catalog["candidates"].as_array() {
-                    div.scroll { table.data {
-                        thead { tr { th { "Nome" } th { "Tags" } th { "Estado" } } }
-                        tbody {
-                            @for candidate in candidates.iter().filter(|c| selected.is_none_or(|tag| c["tags"].as_array().is_some_and(|tags| tags.iter().any(|t| t == tag)))) {
-                                tr {
-                                    td { (candidate["name"].as_str().unwrap_or("")) }
-                                    td {
-                                        @for tag in candidate["tags"].as_array().into_iter().flatten().filter_map(|t| t.as_str()) {
-                                            a.tag href=(format!("/sources?tag={tag}")) { (tag) } " "
-                                        }
-                                    }
-                                    td { (plain(candidate["status"].as_str().unwrap_or(""))) }
-                                }
-                            }
-                        }
-                    } }
+                    }
                 }
             }
         },

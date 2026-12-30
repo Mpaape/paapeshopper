@@ -16,7 +16,9 @@ use shopper_domain::ports::PriceDrop;
 use shopper_domain::search::{
     ListingCard, SearchPage, SearchRequest, SearchRun, SearchState, SortOrder, MAX_LIMIT,
 };
-use shopper_domain::{Availability, Currency, ErrorCode, PersonId, SearchId, ValidatedUrl};
+use shopper_domain::{
+    Availability, Condition, Currency, ErrorCode, PersonId, SearchId, ValidatedUrl,
+};
 use time::OffsetDateTime;
 
 use crate::error::EngineError;
@@ -40,12 +42,15 @@ pub struct Together {
 
 /// Puts the offers of one product where the first of them stood.
 fn together(cards: Vec<ListingCard>, currency: &Currency) -> Vec<Together> {
-    let mut places: HashMap<String, usize> = HashMap::new();
+    // A used one is not the same offer as a new one, nor as one whose store
+    // does not say: only like condition stands together.
+    let mut places: HashMap<(String, Condition), usize> = HashMap::new();
     let mut groups: Vec<Vec<ListingCard>> = Vec::with_capacity(cards.len());
     for card in cards {
+        let condition = card.condition;
         match card.gtin.clone().and_then(|code| {
             let next = groups.len();
-            match places.entry(code) {
+            match places.entry((code, condition)) {
                 Entry::Occupied(place) => Some(*place.get()),
                 Entry::Vacant(place) => {
                     place.insert(next);
@@ -413,7 +418,7 @@ fn title_words(title: &str) -> BTreeSet<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use shopper_domain::{Condition, ListingId, Money, PriceKind, SourceId};
+    use shopper_domain::{ListingId, Money, PriceKind, SourceId};
     use time::macros::datetime;
 
     fn card(n: u8, store: &str, cents: i64, code: Option<&str>) -> ListingCard {
@@ -463,6 +468,13 @@ mod tests {
         let ids = |cards: &[ListingCard]| -> Vec<String> {
             cards.iter().map(|card| card.native_id.clone()).collect()
         };
+        let mut used = card(6, "loja-f", 50, code);
+        used.condition = Condition::Used;
+        let apart = together(
+            vec![card(1, "loja-a", 500, code), used],
+            &Currency::parse("BRL").unwrap(),
+        );
+        assert_eq!(apart.len(), 2, "a used one is another offer");
         // Without a code nothing is put together, even with the same title.
         assert_eq!(found.len(), 3);
         assert_eq!(found[0].best.native_id, "3");
