@@ -5,6 +5,7 @@ pub mod fixture;
 pub mod manifest_adapter;
 pub mod policy;
 pub mod registry;
+pub mod robots;
 pub mod transport;
 
 pub use manifest_adapter::ManifestAdapter;

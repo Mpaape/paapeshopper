@@ -18,26 +18,26 @@ use shopper_domain::normalize::sanitize_text;
 use shopper_domain::source::{ResolvedNativeKey, SourcePage, SourceQuery};
 use shopper_domain::{
     Availability, Condition, ErrorCode, FieldProvenance, Installments, ListingDraft, Location,
-    Money, PriceKind, Seller, Shipping, SourceError, ValidatedUrl,
+    Money, PriceKind, Seller, Shipping, SourceError, ValidatedUrl, MAX_NATIVE_ID_CHARS,
 };
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
 use crate::manifest::{
     Binding, CompiledField, CompiledOperation, CompiledSource, FieldKind, FieldSource, Locator,
-    Transport,
+    Script, Transport,
 };
 use crate::money::plain_decimal;
 use crate::transforms::{apply_pipeline, ExtractedValue};
-
-pub const MAX_ITEMS_PER_PAGE: usize = 200;
+use crate::vtex;
 
 fn source_err(code: ErrorCode, message: impl Into<String>) -> SourceError {
     SourceError::new(code, message)
 }
 
-fn binding_value(binding: Binding, query: &SourceQuery) -> Option<String> {
+fn binding_value(binding: &Binding, query: &SourceQuery) -> Option<String> {
     match binding {
+        Binding::Fixed(value) => Some(value.clone()),
         Binding::QueryText => Some(query.text.clone()),
         Binding::Page => Some(query.page.to_string()),
         Binding::MinPrice => query
@@ -99,7 +99,7 @@ pub fn build_search_request(
     {
         let mut pairs = parsed.query_pairs_mut();
         for (name, binding) in &op.query {
-            if let Some(value) = binding_value(*binding, query) {
+            if let Some(value) = binding_value(binding, query) {
                 pairs.append_pair(name, &value);
             }
         }
@@ -118,7 +118,10 @@ pub fn build_listing_request(
     native_id: &str,
 ) -> Result<ValidatedUrl, SourceError> {
     let native_id = native_id.trim();
-    if native_id.is_empty() || native_id.len() > 128 || native_id.chars().any(|c| c.is_control()) {
+    if native_id.is_empty()
+        || native_id.chars().count() > MAX_NATIVE_ID_CHARS
+        || native_id.chars().any(|c| c.is_control())
+    {
         return Err(source_err(ErrorCode::InvalidRequest, "invalid native id"));
     }
     let encoded = utf8_percent_encode(native_id, PATH_SEGMENT).to_string();
@@ -141,19 +144,30 @@ pub fn resolve_native_from_url(
         return None;
     }
     let op = source.operation(shopper_domain::source::OperationName::GetListing)?;
-    let (prefix, suffix) = op.path.split_once("{native_id}")?;
     let parsed = url::Url::parse(url.as_str()).ok()?;
     let path = parsed.path();
-    let rest = path.strip_prefix(prefix)?;
-    let raw_native = rest.strip_suffix(suffix)?;
-    if raw_native.is_empty() || raw_native.contains('/') {
-        return None;
-    }
+    // The page a person sees is told by item_url; the one that is read may be
+    // another.
+    let raw_native = [op.item_url.as_ref(), Some(&op.path)]
+        .into_iter()
+        .flatten()
+        .filter_map(|template| {
+            let page = match template.strip_prefix("https://") {
+                Some(rest) => rest.find('/').map(|at| &rest[at..])?,
+                None => template.as_str(),
+            };
+            let (prefix, suffix) = page.split_once("{native_id}")?;
+            path.strip_prefix(prefix)?.strip_suffix(suffix)
+        })
+        .find(|raw| !raw.is_empty() && !raw.contains('/'))?;
     let native_id = percent_decode_str(raw_native)
         .decode_utf8()
         .ok()?
         .to_string();
-    if native_id.is_empty() || native_id.len() > 128 || native_id.chars().any(|c| c.is_control()) {
+    if native_id.is_empty()
+        || native_id.chars().count() > MAX_NATIVE_ID_CHARS
+        || native_id.chars().any(|c| c.is_control())
+    {
         return None;
     }
     Some(ResolvedNativeKey {
@@ -166,27 +180,131 @@ fn truncate_chars(text: &str, max: usize) -> String {
     sanitize_text(text, max)
 }
 
-fn extract_embedded_json(op: &CompiledOperation, body: &str) -> Result<Json, SourceError> {
-    let selector = op.script.as_ref().ok_or_else(|| {
+/// The JSON value that starts right after `marker`. What follows the value is
+/// left alone, so a page of megabytes costs only what is read.
+fn json_after(text: &str, marker: &str) -> Result<Json, SourceError> {
+    let start = text.find(marker).ok_or_else(|| {
         source_err(
-            ErrorCode::InternalError,
-            "compiled plan has no script selector",
+            ErrorCode::SelectorDrift,
+            "the text before the page's data was not found",
         )
-    })?;
-    let document = Html::parse_document(body);
-    let script = document.select(selector).next().ok_or_else(|| {
+    })? + marker.len();
+    serde_json::Deserializer::from_str(&text[start..])
+        .into_iter::<Json>()
+        .next()
+        .and_then(Result::ok)
+        .ok_or_else(|| {
+            source_err(
+                ErrorCode::InvalidPayload,
+                "the page's data is not valid JSON",
+            )
+        })
+}
+
+/// The text of `<script id="...">`. A script ends at its closing tag whatever
+/// is inside, so the page around it does not have to be built.
+fn script_by_id<'a>(body: &'a str, id: &str) -> Option<&'a str> {
+    let mut rest = body;
+    while let Some(at) = rest.find("<script") {
+        let tag = &rest[at + "<script".len()..];
+        let end = tag.find('>')?;
+        let (head, content) = (&tag[..end], &tag[end + 1..]);
+        let close = content.find("</script")?;
+        if [
+            format!("id=\"{id}\""),
+            format!("id='{id}'"),
+            format!("id={id}"),
+        ]
+        .iter()
+        .any(|wanted| head.contains(wanted.as_str()))
+        {
+            return Some(&content[..close]);
+        }
+        rest = &content[close..];
+    }
+    None
+}
+
+/// The text a Next.js page streams in pieces: `self.__next_f.push([1,"..."])`.
+fn next_flight(body: &str) -> String {
+    const PUSH: &str = "self.__next_f.push(";
+    let mut joined = String::new();
+    for piece in body.split(PUSH).skip(1) {
+        let value = serde_json::Deserializer::from_str(piece)
+            .into_iter::<(u8, String)>()
+            .next();
+        if let Some(Ok((_, text))) = value {
+            joined.push_str(&text);
+        }
+    }
+    joined
+}
+
+/// Text of a fragment of HTML, without its tags.
+pub(crate) fn html_text(fragment: &str) -> String {
+    let parsed = Html::parse_fragment(fragment);
+    let words: Vec<&str> = parsed
+        .root_element()
+        .text()
+        .flat_map(str::split_whitespace)
+        .collect();
+    words.join(" ")
+}
+
+fn read_document(op: &CompiledOperation, body: &str) -> Result<Json, SourceError> {
+    match op.transport {
+        Transport::Json => serde_json::from_str(body)
+            .map_err(|_| source_err(ErrorCode::InvalidPayload, "response is not valid JSON")),
+        Transport::NextFlight | Transport::EmbeddedJson => extract_embedded_json(op, body),
+        Transport::Html | Transport::Vtex => Err(source_err(
+            ErrorCode::InternalError,
+            "this transport does not read a JSON document",
+        )),
+    }
+}
+
+/// Address of a listing built from the manifest's template.
+pub(crate) fn item_url(
+    source: &CompiledSource,
+    op: &CompiledOperation,
+    native_id: &str,
+) -> Option<ValidatedUrl> {
+    let encoded = utf8_percent_encode(native_id.trim(), PATH_SEGMENT).to_string();
+    let path = op.item_url.as_ref()?.replace("{native_id}", &encoded);
+    source.base_url.join(&path).ok()
+}
+
+fn extract_embedded_json(op: &CompiledOperation, body: &str) -> Result<Json, SourceError> {
+    let not_found = || {
         source_err(
             ErrorCode::SelectorDrift,
             "embedded JSON script tag was not found",
         )
-    })?;
-    let text: String = script.text().collect();
-    serde_json::from_str(text.trim()).map_err(|_| {
-        source_err(
-            ErrorCode::InvalidPayload,
-            "embedded script is not valid JSON",
-        )
-    })
+    };
+    let parse = |text: &str| {
+        serde_json::from_str(text.trim()).map_err(|_| {
+            source_err(
+                ErrorCode::InvalidPayload,
+                "embedded script is not valid JSON",
+            )
+        })
+    };
+    match &op.script {
+        Some(Script::After(marker)) if op.transport == Transport::NextFlight => {
+            json_after(&next_flight(body), marker)
+        }
+        Some(Script::After(marker)) => json_after(body, marker),
+        Some(Script::Id(id)) => parse(script_by_id(body, id).ok_or_else(not_found)?),
+        Some(Script::Css(selector)) => {
+            let document = Html::parse_document(body);
+            let script = document.select(selector).next().ok_or_else(not_found)?;
+            parse(&script.text().collect::<String>())
+        }
+        None => Err(source_err(
+            ErrorCode::InternalError,
+            "compiled plan has no script selector",
+        )),
+    }
 }
 
 /// Extracts a search page. Returns `selector_drift` when zero items are found
@@ -198,6 +316,14 @@ pub fn extract_search_page(
     query: &SourceQuery,
     body: &str,
 ) -> Result<SourcePage, SourceError> {
+    if op.transport == Transport::Vtex {
+        let products = vtex::read(body)?;
+        if products.is_empty() {
+            return Ok(empty_page(op));
+        }
+        let (listings, rejected) = products.drafts(source, op, request_url, false);
+        return finish_search_page(op, query, listings, rejected);
+    }
     if op.transport == Transport::Html {
         let document = Html::parse_document(body);
         let Some(Locator::Css(items_selector)) = &op.items else {
@@ -213,14 +339,7 @@ pub fn extract_search_page(
                 _ => false,
             };
             if confirmed {
-                return Ok(SourcePage {
-                    listings: Vec::new(),
-                    next_page: None,
-                    valid_empty: true,
-                    total_reported: None,
-                    extractor_version: op.extractor_version.clone(),
-                    rejected: 0,
-                });
+                return Ok(empty_page(op));
             }
             return Err(source_err(
                 ErrorCode::SelectorDrift,
@@ -229,7 +348,7 @@ pub fn extract_search_page(
         }
         let mut listings = Vec::new();
         let mut rejected = 0u32;
-        for element in elements.iter().take(MAX_ITEMS_PER_PAGE) {
+        for element in elements.iter().take(op.max_items) {
             let raw_of = |field: &CompiledField| extract_html_field(element, field);
             match build_draft(source, op, request_url, None, &raw_of) {
                 Ok(draft) => listings.push(draft),
@@ -238,12 +357,7 @@ pub fn extract_search_page(
         }
         return finish_search_page(op, query, listings, rejected);
     }
-    let document: Json = match op.transport {
-        Transport::Json => serde_json::from_str(body)
-            .map_err(|_| source_err(ErrorCode::InvalidPayload, "response is not valid JSON"))?,
-        Transport::EmbeddedJson => extract_embedded_json(op, body)?,
-        Transport::Html => unreachable!(),
-    };
+    let document = read_document(op, body)?;
     let Some(Locator::Json(paths)) = &op.items else {
         return Err(source_err(
             ErrorCode::InternalError,
@@ -272,14 +386,7 @@ pub fn extract_search_page(
                 _ => false,
             };
             if confirmed {
-                return Ok(SourcePage {
-                    listings: Vec::new(),
-                    next_page: None,
-                    valid_empty: true,
-                    total_reported: None,
-                    extractor_version: op.extractor_version.clone(),
-                    rejected: 0,
-                });
+                return Ok(empty_page(op));
             }
             return Err(source_err(
                 ErrorCode::SelectorDrift,
@@ -289,18 +396,11 @@ pub fn extract_search_page(
     };
     if items.is_empty() {
         // A structured empty array at the declared path is explicit evidence.
-        return Ok(SourcePage {
-            listings: Vec::new(),
-            next_page: None,
-            valid_empty: true,
-            total_reported: None,
-            extractor_version: op.extractor_version.clone(),
-            rejected: 0,
-        });
+        return Ok(empty_page(op));
     }
     let mut listings = Vec::new();
     let mut rejected = 0u32;
-    for item in items.iter().take(MAX_ITEMS_PER_PAGE) {
+    for item in items.iter().take(op.max_items) {
         let raw_of = |field: &CompiledField| extract_json_field(item, field);
         match build_draft(source, op, request_url, None, &raw_of) {
             Ok(draft) => listings.push(draft),
@@ -308,6 +408,18 @@ pub fn extract_search_page(
         }
     }
     finish_search_page(op, query, listings, rejected)
+}
+
+/// The store said it has nothing for these words.
+fn empty_page(op: &CompiledOperation) -> SourcePage {
+    SourcePage {
+        listings: Vec::new(),
+        next_page: None,
+        valid_empty: true,
+        total_reported: None,
+        extractor_version: op.extractor_version.clone(),
+        rejected: 0,
+    }
 }
 
 fn finish_search_page(
@@ -346,6 +458,16 @@ pub fn extract_listing(
     native_id: &str,
     body: &str,
 ) -> Result<ListingDraft, SourceError> {
+    if op.transport == Transport::Vtex {
+        let (mut drafts, _) = vtex::read(body)?.drafts(source, op, request_url, true);
+        return match drafts.is_empty() {
+            false => Ok(drafts.swap_remove(0)),
+            true => Err(source_err(
+                ErrorCode::NotFoundConfirmed,
+                "the store no longer has this listing",
+            )),
+        };
+    }
     if op.transport == Transport::Html {
         let document = Html::parse_document(body);
         let root = document.root_element();
@@ -357,12 +479,7 @@ pub fn extract_listing(
             )
         });
     }
-    let document: Json = match op.transport {
-        Transport::Json => serde_json::from_str(body)
-            .map_err(|_| source_err(ErrorCode::InvalidPayload, "response is not valid JSON"))?,
-        Transport::EmbeddedJson => extract_embedded_json(op, body)?,
-        Transport::Html => unreachable!(),
-    };
+    let document = read_document(op, body)?;
     let raw_of = |field: &CompiledField| extract_json_field(&document, field);
     build_draft(source, op, request_url, Some(native_id), &raw_of).map_err(|reason| {
         source_err(
@@ -430,7 +547,11 @@ fn extract_json_field(value: &Json, field: &CompiledField) -> Option<String> {
 fn json_path<'a>(root: &'a Json, path: &[String]) -> Option<&'a Json> {
     let mut current = root;
     for segment in path {
-        current = current.as_object()?.get(segment)?;
+        current = match current {
+            Json::Object(fields) => fields.get(segment)?,
+            Json::Array(items) => items.get(segment.parse::<usize>().ok()?)?,
+            _ => return None,
+        };
     }
     Some(current)
 }
@@ -475,6 +596,7 @@ fn build_draft(
     let mut seller: Option<String> = None;
     let mut category: Option<String> = None;
     let mut variant_key: Option<String> = None;
+    let mut gtin: Option<String> = None;
     let mut attributes = BTreeMap::new();
     let mut provenance = Vec::new();
 
@@ -492,11 +614,7 @@ fn build_draft(
             }
             continue;
         }
-        let method = match op.transport {
-            Transport::Html => "css",
-            Transport::Json => "json",
-            Transport::EmbeddedJson => "json_script",
-        };
+        let method = op.transport.method();
         provenance.push(FieldProvenance {
             field: label.clone(),
             method: method.to_owned(),
@@ -573,9 +691,12 @@ fn build_draft(
                 }
             }
             FieldKind::Price => {
+                // Zero is how shops write "no price": it stays unknown.
                 if let ExtractedValue::Money(money) = value {
-                    price = Some(money);
-                    price_kind = op.price_kind;
+                    if money.minor_units() > 0 {
+                        price = Some(money);
+                        price_kind = op.price_kind;
+                    }
                 }
             }
             FieldKind::PreviousPrice => {
@@ -625,6 +746,7 @@ fn build_draft(
             FieldKind::Seller => set_text(&value, &mut seller),
             FieldKind::Category => set_text(&value, &mut category),
             FieldKind::Variant => set_text(&value, &mut variant_key),
+            FieldKind::Gtin => set_text(&value, &mut gtin),
             FieldKind::Attribute(name) => {
                 if let ExtractedValue::Text(text) = value {
                     if !text.trim().is_empty() {
@@ -640,14 +762,10 @@ fn build_draft(
 
     // URL: extracted, otherwise built from the manifest template.
     if url.is_none() {
-        if let Some(template) = &op.item_url {
-            let encoded = utf8_percent_encode(native_id.trim(), PATH_SEGMENT).to_string();
-            let candidate = template.replace("{native_id}", &encoded);
-            let joined = source
-                .base_url
-                .join(&candidate)
-                .map_err(|_| "item URL template cannot be resolved")?;
-            url = Some(joined);
+        if op.item_url.is_some() {
+            url = Some(
+                item_url(source, op, &native_id).ok_or("item URL template cannot be resolved")?,
+            );
         }
     }
     let url = url.ok_or("listing has no URL")?;
@@ -659,11 +777,7 @@ fn build_draft(
     }
     provenance.push(FieldProvenance {
         field: "url".into(),
-        method: match op.transport {
-            Transport::Html => "css".into(),
-            Transport::Json => "json".into(),
-            Transport::EmbeddedJson => "json_script".into(),
-        },
+        method: op.transport.method().into(),
         extractor_version: op.extractor_version.clone(),
         path: op.item_url.clone(),
         raw: None,
@@ -678,6 +792,12 @@ fn build_draft(
         };
         (!loc.is_empty()).then_some(loc)
     };
+    // A price "before" that is not above the current one is not a reduction.
+    let previous_price = previous_price.filter(|before| {
+        price
+            .as_ref()
+            .is_some_and(|now| before.minor_units() > now.minor_units())
+    });
     let draft = ListingDraft {
         native_id,
         title,
@@ -703,6 +823,7 @@ fn build_draft(
         published_at,
         attributes,
         variant_key,
+        gtin,
         provenance,
     };
     draft.validated().map_err(|e| e.message)

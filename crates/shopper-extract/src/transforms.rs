@@ -55,15 +55,36 @@ pub enum Transform {
     Trim,
     CollapseWhitespace,
     DecodeHtml,
+    /// The text of a piece of HTML, without its tags.
+    HtmlText,
     Nfc,
     Nfkc,
     Lowercase,
-    RegexReplace { regex: Regex, replacement: String },
+    RegexReplace {
+        regex: Regex,
+        replacement: String,
+    },
     StripPrefix(String),
     StripSuffix(String),
-    Money { locale: String, currency: Currency },
-    Installments { locale: String, currency: Currency },
-    Date { format: DateFormat },
+    /// The first group of the pattern; a text without it is not a value.
+    RegexExtract {
+        regex: Regex,
+    },
+    Money {
+        locale: String,
+        currency: Currency,
+    },
+    /// An amount the store writes in cents.
+    MoneyMinor {
+        currency: Currency,
+    },
+    Installments {
+        locale: String,
+        currency: Currency,
+    },
+    Date {
+        format: DateFormat,
+    },
     Condition,
     Availability,
     AbsoluteUrl,
@@ -76,6 +97,7 @@ impl Transform {
         matches!(
             self,
             Self::Money { .. }
+                | Self::MoneyMinor { .. }
                 | Self::Installments { .. }
                 | Self::Date { .. }
                 | Self::Condition
@@ -108,6 +130,7 @@ fn compile_named(name: &str, path: &Path) -> Result<Transform, ManifestError> {
         "trim" => Ok(Transform::Trim),
         "collapse_whitespace" => Ok(Transform::CollapseWhitespace),
         "decode_html" => Ok(Transform::DecodeHtml),
+        "html_text" => Ok(Transform::HtmlText),
         "nfc" => Ok(Transform::Nfc),
         "nfkc" => Ok(Transform::Nfkc),
         "lowercase" => Ok(Transform::Lowercase),
@@ -148,6 +171,37 @@ fn compile_object(obj: &RawTransformObject, path: &Path) -> Result<Transform, Ma
         Ok(())
     };
     match kind {
+        "money_minor" => {
+            forbid(&["currency"], path)?;
+            let code = obj
+                .currency
+                .as_deref()
+                .ok_or_else(|| ManifestError::new(path.clone(), "money_minor requires currency"))?;
+            let currency = Currency::parse(code)
+                .map_err(|e| ManifestError::new(path.clone(), e.to_string()))?;
+            Ok(Transform::MoneyMinor { currency })
+        }
+        "regex_extract" => {
+            forbid(&["pattern"], path)?;
+            let pattern = obj.pattern.as_deref().unwrap_or("");
+            if pattern.is_empty() || pattern.len() > MAX_REGEX_LEN {
+                return Err(ManifestError::new(
+                    path.clone(),
+                    format!("regex pattern must have 1 to {MAX_REGEX_LEN} bytes"),
+                ));
+            }
+            let regex = RegexBuilder::new(pattern)
+                .size_limit(1 << 20)
+                .build()
+                .map_err(|e| ManifestError::new(path.clone(), format!("invalid regex: {e}")))?;
+            if regex.captures_len() != 2 {
+                return Err(ManifestError::new(
+                    path.clone(),
+                    "regex_extract takes a pattern with one group",
+                ));
+            }
+            Ok(Transform::RegexExtract { regex })
+        }
         "regex_replace" => {
             forbid(&["pattern", "replacement"], path)?;
             let pattern = obj.pattern.as_deref().ok_or_else(|| {
@@ -310,11 +364,19 @@ pub fn apply_pipeline(
             Transform::DecodeHtml => {
                 text = html_escape::decode_html_entities(&text).into_owned();
             }
+            Transform::HtmlText => text = crate::execute::html_text(&text),
             Transform::Nfc => text = text.nfc().collect(),
             Transform::Nfkc => text = text.nfkc().collect(),
             Transform::Lowercase => text = text.to_lowercase(),
             Transform::RegexReplace { regex, replacement } => {
                 text = regex.replace_all(&text, replacement.as_str()).into_owned();
+            }
+            Transform::RegexExtract { regex } => {
+                text = regex
+                    .captures(&text)
+                    .and_then(|found| found.get(1))
+                    .map(|group| group.as_str().to_owned())
+                    .ok_or("the pattern was not found")?;
             }
             Transform::StripPrefix(prefix) => {
                 if let Some(rest) = text.strip_prefix(prefix.as_str()) {
@@ -329,6 +391,12 @@ pub fn apply_pipeline(
             Transform::Money { locale, currency } => {
                 typed = Some(ExtractedValue::Money(
                     parse_localized(&text, locale, currency).map_err(|e| e.to_string())?,
+                ));
+            }
+            Transform::MoneyMinor { currency } => {
+                let cents = text.trim().parse().map_err(|_| "not a whole amount")?;
+                typed = Some(ExtractedValue::Money(
+                    Money::new(currency.clone(), cents).map_err(|e| e.to_string())?,
                 ));
             }
             Transform::Installments { locale, currency } => {

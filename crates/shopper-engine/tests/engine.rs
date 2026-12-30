@@ -563,6 +563,7 @@ async fn failed_refresh_marks_stale_and_never_marks_sold() {
         published_at: None,
         attributes: Default::default(),
         variant_key: None,
+        gtin: None,
         provenance: vec![],
     };
     let recorded = h
@@ -1280,4 +1281,74 @@ async fn results_are_narrowed_and_counted_without_asking_the_stores_again() {
     assert_eq!(h.engine.list_history(&ana, 10).await.unwrap().len(), 1);
     assert_eq!(h.engine.past_searches(&ana, 5).await.unwrap().len(), 1);
     assert!(h.engine.past_searches(&bia, 5).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_slow_store_never_holds_the_others_and_two_searches_share_the_places() {
+    let h = harness().await;
+    let slow = SourceDescriptor {
+        id: source("fonte-lenta"),
+        name: "Fonte Lenta".into(),
+        ..h.engine
+            .registry()
+            .descriptor(&source("loja-exemplo"))
+            .unwrap()
+    };
+    let engine = Engine::new(
+        h.repo.clone(),
+        Arc::new(WithSlowSource {
+            inner: common::build_registry(&repo_fixtures()),
+            slow: Arc::new(SlowAdapter { descriptor: slow }),
+        }),
+        h.clock.clone(),
+        EngineConfig {
+            search_source_concurrency: 2,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let ana = principal("ana");
+    let wanted = request(
+        "snes",
+        &["fonte-lenta", "loja-exemplo", "classificados-exemplo"],
+    );
+    let run = engine.start_search(&ana, wanted.clone()).await.unwrap();
+    let ended =
+        |state: SourceRunState| !matches!(state, SourceRunState::Pending | SourceRunState::Running);
+    let mut answered = 0;
+    for _ in 0..200 {
+        let status = engine.search_status(&ana, &run.id).await.unwrap();
+        answered = status.sources.iter().filter(|s| ended(s.status)).count();
+        if answered == 2 {
+            assert!(!status.status.is_terminal());
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(answered, 2, "the other stores wait for the slow one");
+    // What they answered is there to be shown already.
+    let page = engine.search_page(&ana, &run.id, None, None).await.unwrap();
+    assert!(page.total > 0);
+
+    // A second search with the slow store takes the last place: a third one
+    // waits for its turn instead of asking more stores at once.
+    let other = principal("bia");
+    let slow_only = request("snes", &["fonte-lenta"]);
+    let second = engine.start_search(&other, slow_only).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let third = engine
+        .start_search(&other, request("mega drive", &["loja-exemplo"]))
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let waiting = engine.search_status(&other, &third.id).await.unwrap();
+    assert_eq!(waiting.sources[0].status, SourceRunState::Pending);
+    engine.cancel_search(&other, &second.id).await.unwrap();
+    let state = engine
+        .wait_for_search(&third.id, Duration::from_secs(5))
+        .await
+        .unwrap();
+    assert_eq!(state, SearchState::Complete);
+    engine.cancel_search(&ana, &run.id).await.unwrap();
 }

@@ -101,6 +101,7 @@ fn private_draft(native_id: &str) -> ListingDraft {
         published_at: None,
         attributes: Default::default(),
         variant_key: None,
+        gtin: None,
         provenance: Vec::new(),
     }
 }

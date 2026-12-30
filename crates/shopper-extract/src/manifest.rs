@@ -13,10 +13,12 @@ use shopper_domain::source::{
 };
 use shopper_domain::{Currency, PriceKind, SourceId, ValidatedUrl};
 
+use crate::platform::{self, RawPlatform};
 use crate::transforms::{compile_pipeline, RawTransform, Transform};
 
 pub const SUPPORTED_SCHEMA_VERSION: u32 = 1;
 pub const MAX_MANIFEST_BYTES: usize = 256 * 1024;
+pub const MAX_ITEMS_PER_PAGE: usize = 200;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ManifestError {
@@ -116,6 +118,14 @@ pub struct RawManifest {
     #[serde(default)]
     pub tags: Vec<String>,
     pub policy: RawPolicy,
+    /// A shop platform several stores share. It writes the operations, so the
+    /// manifest of such a store says only what is its own.
+    #[serde(default)]
+    pub platform: Option<RawPlatform>,
+    /// A word this store certainly sells, asked by probes and by
+    /// `source ask`.
+    #[serde(default)]
+    pub ask: Option<String>,
     #[serde(default)]
     pub operations: BTreeMap<String, RawOperation>,
 }
@@ -165,6 +175,11 @@ pub enum RawTransport {
     HttpHtml,
     HttpJson,
     HttpEmbeddedJson,
+    /// The stream of a Next.js page (`self.__next_f.push`), joined and read
+    /// from `script.after`.
+    HttpNextFlight,
+    /// Products as VTEX answers them, in the catalogue and in the search API.
+    VtexProducts,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -191,6 +206,9 @@ pub struct RawOperation {
     pub item_url: Option<String>,
     #[serde(default)]
     pub price_kind: Option<PriceKind>,
+    /// Listings read from one page, when the page has more than is useful.
+    #[serde(default)]
+    pub max_items: Option<u16>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -245,7 +263,11 @@ fn default_method() -> String {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RawBinding {
-    pub from: String,
+    #[serde(default)]
+    pub from: Option<String>,
+    /// A fixed value the address needs, such as a country.
+    #[serde(default)]
+    pub value: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -255,6 +277,9 @@ pub struct RawLocator {
     pub css: Option<String>,
     #[serde(default)]
     pub json: Option<String>,
+    /// Only for `script`: the JSON value that follows this text.
+    #[serde(default)]
+    pub after: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -300,6 +325,33 @@ pub enum Transport {
     Html,
     Json,
     EmbeddedJson,
+    NextFlight,
+    Vtex,
+}
+
+impl Transport {
+    /// Fields and locators are JSON paths.
+    fn reads_json(self) -> bool {
+        matches!(self, Self::Json | Self::EmbeddedJson | Self::NextFlight)
+    }
+
+    /// How a field was read, as its provenance says it.
+    pub fn method(self) -> &'static str {
+        match self {
+            Self::Html => "css",
+            Self::Json | Self::Vtex => "json",
+            Self::EmbeddedJson | Self::NextFlight => "json_script",
+        }
+    }
+}
+
+/// Where a page keeps the JSON it was drawn from.
+#[derive(Debug, Clone)]
+pub enum Script {
+    /// `script#id`: found without building the whole page.
+    Id(String),
+    Css(scraper::Selector),
+    After(String),
 }
 
 #[derive(Debug, Clone)]
@@ -337,6 +389,7 @@ pub enum FieldKind {
     Seller,
     Category,
     Variant,
+    Gtin,
     Attribute(String),
 }
 
@@ -361,6 +414,7 @@ impl FieldKind {
             Self::Seller => "seller".into(),
             Self::Category => "category".into(),
             Self::Variant => "variant".into(),
+            Self::Gtin => "gtin".into(),
             Self::Attribute(name) => format!("attr.{name}"),
         }
     }
@@ -376,8 +430,9 @@ pub struct CompiledField {
     pub path: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Binding {
+    Fixed(String),
     QueryText,
     Page,
     MinPrice,
@@ -397,12 +452,13 @@ pub struct CompiledOperation {
     pub path: String,
     pub query: Vec<(String, Binding)>,
     pub spec: OperationSpec,
-    pub script: Option<scraper::Selector>,
+    pub script: Option<Script>,
     pub items: Option<Locator>,
     pub empty_marker: Option<Locator>,
     pub fields: Vec<CompiledField>,
     pub item_url: Option<String>,
     pub price_kind: PriceKind,
+    pub max_items: usize,
     pub extractor_version: String,
 }
 
@@ -417,6 +473,8 @@ pub struct CompiledSource {
     pub descriptor: SourceDescriptor,
     pub base_url: ValidatedUrl,
     pub image_domains: Vec<String>,
+    /// A word this store certainly sells.
+    pub ask: Option<String>,
     pub operations: Vec<CompiledOperation>,
 }
 
@@ -522,7 +580,9 @@ pub fn compile_manifest(raw: RawManifest) -> Result<CompiledSource, ManifestErro
             "base_url must not carry a query or fragment",
         ));
     }
-    let mut image_domains = Vec::new();
+    let mut image_domains: Vec<String> = Vec::new();
+    let of_platform = raw.platform.iter().flat_map(|p| p.kind.image_domains());
+    image_domains.extend(of_platform.map(|domain| (*domain).to_owned()));
     for (i, domain) in raw.image_domains.unwrap_or_default().iter().enumerate() {
         let normalized = validate_domain(domain)
             .map_err(|m| ManifestError::new(root.named("image_domains").index(i), m))?;
@@ -558,14 +618,35 @@ pub fn compile_manifest(raw: RawManifest) -> Result<CompiledSource, ManifestErro
     let descriptor_kind = raw.kind;
     let descriptor_domains = domains.clone();
 
-    if raw.operations.is_empty() {
+    let ask = raw.ask.as_deref().map(str::trim).map(str::to_owned);
+    if ask
+        .as_ref()
+        .is_some_and(|word| !(2..=60).contains(&word.chars().count()))
+    {
+        return Err(ManifestError::new(
+            root.named("ask"),
+            "ask must have 2 to 60 characters",
+        ));
+    }
+    let raw_operations = match &raw.platform {
+        None => raw.operations,
+        Some(_) if !raw.operations.is_empty() => {
+            return Err(ManifestError::new(
+                root.named("operations"),
+                "a store of a platform does not write operations of its own",
+            ))
+        }
+        Some(shared) => platform::operations(shared)
+            .map_err(|m| ManifestError::new(root.named("platform"), m))?,
+    };
+    if raw_operations.is_empty() {
         return Err(ManifestError::new(
             root.named("operations"),
             "a source declares at least one operation",
         ));
     }
     let mut operations = Vec::new();
-    for (key, op_raw) in raw.operations {
+    for (key, op_raw) in raw_operations {
         let op_path = root.named("operations").named(key.clone());
         let operation_name = match key.as_str() {
             "search" => OperationName::Search,
@@ -606,6 +687,7 @@ pub fn compile_manifest(raw: RawManifest) -> Result<CompiledSource, ManifestErro
         descriptor,
         base_url,
         image_domains,
+        ask,
         operations,
     })
 }
@@ -659,6 +741,8 @@ fn compile_operation(
         RawTransport::HttpHtml => Transport::Html,
         RawTransport::HttpJson => Transport::Json,
         RawTransport::HttpEmbeddedJson => Transport::EmbeddedJson,
+        RawTransport::HttpNextFlight => Transport::NextFlight,
+        RawTransport::VtexProducts => Transport::Vtex,
     };
     let api_key_header = match (raw.auth, raw.api_key_header.as_deref()) {
         (AuthKind::ApiKey, Some(header)) => {
@@ -689,28 +773,24 @@ fn compile_operation(
         (_, None) => None,
     };
     let script = match transport {
-        Transport::EmbeddedJson => {
+        Transport::EmbeddedJson | Transport::NextFlight => {
             let raw_script = raw.script.as_ref().ok_or_else(|| {
                 ManifestError::new(
                     path.named("script"),
-                    "http_embedded_json requires script { css } naming the JSON script tag",
+                    "this transport requires script { css } or script { after }",
                 )
             })?;
-            match (raw_script.css.as_deref(), raw_script.json.as_deref()) {
-                (Some(css), None) => Some(compile_selector(css, &path.named("script"))?),
-                _ => {
-                    return Err(ManifestError::new(
-                        path.named("script"),
-                        "script uses css only (for example script#__NEXT_DATA__)",
-                    ))
-                }
-            }
+            Some(compile_script(
+                raw_script,
+                transport,
+                &path.named("script"),
+            )?)
         }
         _ => {
             if raw.script.is_some() {
                 return Err(ManifestError::new(
                     path.named("script"),
-                    "script is only valid for http_embedded_json",
+                    "script is only valid for http_embedded_json and http_next_flight",
                 ));
             }
             None
@@ -773,7 +853,26 @@ fn compile_operation(
                 "query parameter name must be 1 to 32 letters, digits, _ - or .",
             ));
         }
-        let parsed = match binding.from.as_str() {
+        let from = match (binding.from.as_deref(), binding.value.as_deref()) {
+            (Some(from), None) => from,
+            (None, Some(value)) => {
+                if value.len() > 64 || value.chars().any(char::is_control) {
+                    return Err(ManifestError::new(
+                        param_path.named("value"),
+                        "a fixed value has at most 64 printable bytes",
+                    ));
+                }
+                query.push((param.clone(), Binding::Fixed(value.to_owned())));
+                continue;
+            }
+            _ => {
+                return Err(ManifestError::new(
+                    param_path,
+                    "a query parameter takes either from or value",
+                ))
+            }
+        };
+        let parsed = match from {
             "query.text" => Binding::QueryText,
             "query.page" | "cursor.page" => Binding::Page,
             "query.min_price" => Binding::MinPrice,
@@ -841,9 +940,15 @@ fn compile_operation(
         .as_ref()
         .map(|loc| compile_locator(loc, transport, &path.named("empty_marker")))
         .transpose()?;
+    if transport == Transport::Vtex && (items.is_some() || !raw.fields.is_empty()) {
+        return Err(ManifestError::new(
+            path.named("fields"),
+            "vtex_products knows its own fields",
+        ));
+    }
     match operation {
         OperationName::Search => {
-            if items.is_none() {
+            if items.is_none() && transport != Transport::Vtex {
                 return Err(ManifestError::new(
                     path.named("items"),
                     "search requires an items locator",
@@ -868,7 +973,7 @@ fn compile_operation(
     }
 
     // --- fields ---
-    if raw.fields.is_empty() || raw.fields.len() > 32 {
+    if transport != Transport::Vtex && (raw.fields.is_empty() || raw.fields.len() > 32) {
         return Err(ManifestError::new(
             path.named("fields"),
             "declare 1 to 32 fields",
@@ -906,7 +1011,10 @@ fn compile_operation(
         });
         seen_kinds.push(kind);
     }
-    let has = |kind: &FieldKind| fields.iter().any(|f| &f.kind == kind);
+    let has = |kind: &FieldKind| {
+        (transport == Transport::Vtex && *kind != FieldKind::Url)
+            || fields.iter().any(|f: &CompiledField| &f.kind == kind)
+    };
     if !has(&FieldKind::Title) {
         return Err(ManifestError::new(
             path.named("fields").named("title"),
@@ -974,6 +1082,14 @@ fn compile_operation(
         ));
     }
 
+    let max_items = usize::from(raw.max_items.unwrap_or(MAX_ITEMS_PER_PAGE as u16));
+    if !(1..=MAX_ITEMS_PER_PAGE).contains(&max_items) {
+        return Err(ManifestError::new(
+            path.named("max_items"),
+            format!("max_items must be between 1 and {MAX_ITEMS_PER_PAGE}"),
+        ));
+    }
+
     Ok(CompiledOperation {
         operation,
         transport,
@@ -988,8 +1104,41 @@ fn compile_operation(
         fields,
         item_url,
         price_kind,
+        max_items,
         extractor_version: format!("{source_id}@{version}"),
     })
+}
+
+fn compile_script(
+    raw: &RawLocator,
+    transport: Transport,
+    path: &Path,
+) -> Result<Script, ManifestError> {
+    let fail = |message: &str| Err(ManifestError::new(path.clone(), message));
+    match (&raw.css, &raw.json, &raw.after) {
+        (Some(css), None, None) if transport == Transport::EmbeddedJson => {
+            let id = css.strip_prefix("script#").filter(|id| {
+                !id.is_empty()
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+            });
+            match id {
+                Some(id) => Ok(Script::Id(id.to_owned())),
+                None => Ok(Script::Css(compile_selector(css, path)?)),
+            }
+        }
+        (None, None, Some(after)) => {
+            if !(3..=120).contains(&after.len()) {
+                return fail("script.after must have 3 to 120 bytes");
+            }
+            Ok(Script::After(after.clone()))
+        }
+        _ if transport == Transport::NextFlight => {
+            fail("a Next.js stream is read from script { after }")
+        }
+        _ => fail("script uses css (for example script#__NEXT_DATA__) or after"),
+    }
 }
 
 fn compile_locator(
@@ -1002,7 +1151,7 @@ fn compile_locator(
             let selector = compile_selector(css, path)?;
             Ok(Locator::Css(selector))
         }
-        (Transport::Json | Transport::EmbeddedJson, None, Some(json)) => {
+        (kind, None, Some(json)) if kind.reads_json() => {
             let paths = parse_json_paths(json, path)?;
             if paths.len() != 1 {
                 return Err(ManifestError::new(
@@ -1012,11 +1161,11 @@ fn compile_locator(
             }
             Ok(Locator::Json(paths))
         }
-        (Transport::Html, None, Some(_)) => Err(ManifestError::new(
+        (_, None, Some(_)) => Err(ManifestError::new(
             path.clone(),
             "html transport uses css, not json",
         )),
-        (Transport::Json | Transport::EmbeddedJson, Some(_), None) => Err(ManifestError::new(
+        (_, Some(_), None) => Err(ManifestError::new(
             path.clone(),
             "json transport uses json, not css",
         )),
@@ -1056,10 +1205,10 @@ fn compile_field_source(
                 attr: attr.map(str::to_owned),
             })
         }
-        (Transport::Json | Transport::EmbeddedJson, None, None, Some(json)) => {
+        (kind, None, None, Some(json)) if kind.reads_json() => {
             Ok(FieldSource::Json(parse_json_paths(json, path)?))
         }
-        (Transport::Html, _, _, Some(_)) => Err(ManifestError::new(
+        (_, None, None, Some(_)) | (Transport::Html, _, _, Some(_)) => Err(ManifestError::new(
             path.clone(),
             "html field uses css, not json",
         )),
@@ -1069,14 +1218,11 @@ fn compile_field_source(
         (Transport::Html, None, None, None) => {
             Err(ManifestError::new(path.clone(), "field needs css"))
         }
-        (Transport::Json | Transport::EmbeddedJson, Some(_), _, _)
-        | (Transport::Json | Transport::EmbeddedJson, _, Some(_), _) => Err(ManifestError::new(
+        (_, Some(_), _, _) | (_, _, Some(_), _) => Err(ManifestError::new(
             path.clone(),
             "json field uses json, not css or attr",
         )),
-        (Transport::Json | Transport::EmbeddedJson, None, None, None) => {
-            Err(ManifestError::new(path.clone(), "field needs json"))
-        }
+        (_, None, None, None) => Err(ManifestError::new(path.clone(), "field needs json")),
     }
 }
 
@@ -1107,21 +1253,8 @@ fn parse_json_paths(text: &str, path: &Path) -> Result<Vec<Vec<String>>, Manifes
                 "empty json path alternative",
             ));
         }
-        let mut segments = Vec::new();
-        for segment in alternative.split('.') {
-            let valid = !segment.is_empty()
-                && segment.len() <= 64
-                && segment
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'));
-            if !valid {
-                return Err(ManifestError::new(
-                    path.clone(),
-                    format!("invalid json path segment '{segment}'"),
-                ));
-            }
-            segments.push(segment.to_owned());
-        }
+        let segments = parse_json_path(alternative)
+            .map_err(|message| ManifestError::new(path.clone(), message))?;
         if segments.len() > 12 {
             return Err(ManifestError::new(path.clone(), "json path is too deep"));
         }
@@ -1134,6 +1267,41 @@ fn parse_json_paths(text: &str, path: &Path) -> Result<Vec<Vec<String>>, Manifes
         }
     }
     Ok(paths)
+}
+
+/// One path: names and list positions joined by dots, a name that has dots of
+/// its own between brackets (`attributes.[sku.price].0`), or `.` alone for the
+/// value itself.
+fn parse_json_path(text: &str) -> Result<Vec<String>, String> {
+    if text == "." {
+        return Ok(Vec::new());
+    }
+    let mut segments = Vec::new();
+    let mut rest = text;
+    loop {
+        let (segment, after) = match rest.strip_prefix('[') {
+            Some(inside) => inside
+                .split_once(']')
+                .ok_or("a json path bracket is not closed")?,
+            None => rest.split_at(rest.find('.').unwrap_or(rest.len())),
+        };
+        let dotted = rest.starts_with('[');
+        let valid = !segment.is_empty()
+            && segment.len() <= 64
+            && segment.bytes().all(|b| {
+                b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-') || (dotted && b == b'.')
+            });
+        if !valid {
+            return Err(format!("invalid json path segment '{segment}'"));
+        }
+        segments.push(segment.to_owned());
+        if after.is_empty() {
+            return Ok(segments);
+        }
+        rest = after
+            .strip_prefix('.')
+            .ok_or("json path segments are joined by dots")?;
+    }
 }
 
 fn parse_field_kind(name: &str) -> Result<FieldKind, String> {
@@ -1168,6 +1336,7 @@ fn parse_field_kind(name: &str) -> Result<FieldKind, String> {
         "seller" => FieldKind::Seller,
         "category" => FieldKind::Category,
         "variant" => FieldKind::Variant,
+        "gtin" => FieldKind::Gtin,
         other => return Err(format!("unknown field '{other}'")),
     })
 }
@@ -1182,7 +1351,10 @@ fn validate_field_pipeline(
     match kind {
         FieldKind::Price | FieldKind::PreviousPrice => {
             let name = kind.label();
-            if !matches!(terminal, Some(Transform::Money { .. })) {
+            if !matches!(
+                terminal,
+                Some(Transform::Money { .. } | Transform::MoneyMinor { .. })
+            ) {
                 return err(format!("{name} requires a terminal money transform"));
             }
             if transforms.iter().filter(|t| t.is_terminal()).count() != 1 {

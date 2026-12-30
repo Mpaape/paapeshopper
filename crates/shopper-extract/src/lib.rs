@@ -4,7 +4,9 @@
 pub mod execute;
 pub mod manifest;
 pub mod money;
+pub mod platform;
 pub mod transforms;
+mod vtex;
 
 pub use manifest::{
     compile_manifest, load_manifest_str, Binding, CompiledField, CompiledOperation, CompiledSource,

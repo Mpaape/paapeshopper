@@ -208,6 +208,16 @@ pub trait Repository: Send + Sync {
         person: &PersonId,
         limit: u16,
     ) -> Result<Vec<SearchRun>, DomainError>;
+    /// Stores whose first answer a query monitor already has.
+    async fn watch_sources(&self, id: &WatchId) -> Result<Vec<SourceId>, DomainError>;
+    /// Forgets listings nobody kept, watches or was told about, last seen
+    /// before `before`, and the searches of that time. At most `limit` of
+    /// each at once, so the store is never held for long.
+    async fn forget_old_listings(
+        &self,
+        before: OffsetDateTime,
+        limit: u32,
+    ) -> Result<u64, DomainError>;
     /// Reductions among the person's favorites, watched listings and recent
     /// results; same currency, price kind and variant only.
     async fn price_drops(

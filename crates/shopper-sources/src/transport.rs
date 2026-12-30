@@ -15,6 +15,8 @@ use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use shopper_domain::{ErrorCode, SourceError, ValidatedUrl};
 use tokio::net::lookup_host;
 
+use crate::robots::{RobotsAnswer, RobotsMemory, MAX_ROBOTS_BYTES, USER_AGENT};
+
 pub const MAX_REDIRECTS: usize = 5;
 
 #[derive(Clone)]
@@ -237,6 +239,7 @@ impl Resolve for GuardedResolver {
 #[derive(Clone)]
 pub struct HttpFetcher {
     client: reqwest::Client,
+    robots: Arc<RobotsMemory>,
 }
 
 impl HttpFetcher {
@@ -244,13 +247,91 @@ impl HttpFetcher {
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .dns_resolver(Arc::new(GuardedResolver))
-            .user_agent("PaapeShopper/0.1 (self-hosted marketplace reader)")
+            .user_agent(USER_AGENT)
             .build()
             .map_err(|_| {
                 SourceError::new(ErrorCode::InternalError, "HTTP client could not be built")
             })?;
-        Ok(Self { client })
+        Ok(Self {
+            client,
+            robots: Arc::default(),
+        })
     }
+
+    /// Asks the store's robots.txt whether this address may be read. Every
+    /// hop of a redirect passes here too.
+    async fn ensure_robots_allow(
+        &self,
+        url: &ValidatedUrl,
+        timeout: Duration,
+    ) -> Result<(), SourceError> {
+        let Ok(parsed) = url::Url::parse(url.as_str()) else {
+            return Err(SourceError::new(ErrorCode::InvalidRequest, "invalid URL"));
+        };
+        let origin = parsed.origin().ascii_serialization();
+        self.robots
+            .check(&origin, url.as_str(), || async {
+                tokio::time::timeout(timeout, self.ask_robots(&origin))
+                    .await
+                    .unwrap_or(RobotsAnswer::Failed)
+            })
+            .await
+    }
+
+    async fn ask_robots(&self, origin: &str) -> RobotsAnswer {
+        let Ok(mut current) = ValidatedUrl::parse(&format!("{origin}/robots.txt")) else {
+            return RobotsAnswer::Failed;
+        };
+        for _ in 0..=MAX_REDIRECTS {
+            if ensure_target_allowed(&current).await.is_err() {
+                return RobotsAnswer::Failed;
+            }
+            let Ok(response) = self.client.get(current.as_str()).send().await else {
+                return RobotsAnswer::Failed;
+            };
+            let status = response.status();
+            if status.is_redirection() {
+                let next = response
+                    .headers()
+                    .get(reqwest::header::LOCATION)
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|location| current.join(location).ok());
+                match next {
+                    Some(next) => current = next,
+                    None => return RobotsAnswer::Missing,
+                }
+                continue;
+            }
+            let mut bytes: Vec<u8> = Vec::new();
+            let mut stream = response.bytes_stream();
+            while let Some(chunk) = stream.next().await {
+                let Ok(chunk) = chunk else {
+                    return RobotsAnswer::Failed;
+                };
+                bytes.extend_from_slice(&chunk);
+                if bytes.len() >= MAX_ROBOTS_BYTES {
+                    bytes.truncate(MAX_ROBOTS_BYTES);
+                    break;
+                }
+            }
+            let body = String::from_utf8_lossy(&bytes).into_owned();
+            let challenged = body.trim_start().starts_with('<') && looks_like_challenge(&body);
+            return RobotsAnswer::from_status(status.as_u16(), body, challenged);
+        }
+        RobotsAnswer::Missing
+    }
+}
+
+/// The text of a page in the encoding its header names; UTF-8 otherwise.
+fn decode_body(bytes: &[u8], content_type: Option<&str>) -> String {
+    let named = content_type
+        .and_then(|value| value.split_once("charset="))
+        .and_then(|(_, label)| {
+            let label = label.split(';').next().unwrap_or("");
+            encoding_rs::Encoding::for_label(label.trim().trim_matches('"').as_bytes())
+        });
+    let (text, _, _) = named.unwrap_or(encoding_rs::UTF_8).decode(bytes);
+    text.into_owned()
 }
 
 const CHALLENGE_MARKERS: [&str; 6] = [
@@ -367,6 +448,7 @@ impl Fetcher for HttpFetcher {
 
         for hop in 0..=MAX_REDIRECTS {
             ensure_target_allowed(&current).await?;
+            self.ensure_robots_allow(&current, timeout).await?;
             let mut builder = self.client.get(current.as_str()).header(
                 reqwest::header::ACCEPT,
                 "text/html,application/json;q=0.9,*/*;q=0.1",
@@ -491,7 +573,8 @@ impl Fetcher for HttpFetcher {
                 Ok(Err(e)) => return Err(e),
                 Ok(Ok(())) => {}
             }
-            let body = String::from_utf8_lossy(&body_bytes).into_owned();
+            let body = decode_body(&body_bytes, content_type_raw.as_deref());
+            drop(body_bytes);
             classify_status(status, &headers, &body, missing_listing)?;
             if !allowed_content_type(content_type_raw.as_deref()) {
                 return Err(SourceError::new(
@@ -516,6 +599,20 @@ impl Fetcher for HttpFetcher {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_is_read_in_the_encoding_its_header_names() {
+        let latin = b"Preg\xe3o";
+        assert_eq!(
+            decode_body(latin, Some("text/html; charset=ISO-8859-1")),
+            "Pregão"
+        );
+        assert_eq!(decode_body("Pregão".as_bytes(), None), "Pregão");
+        assert_eq!(
+            decode_body("Pregão".as_bytes(), Some("text/html")),
+            "Pregão"
+        );
+    }
 
     #[test]
     fn forbidden_ipv4_ranges_include_private_loopback_and_metadata() {

@@ -369,6 +369,9 @@ pub struct ListingCard {
     pub location: Option<Location>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seller: Option<Seller>,
+    /// The code printed on the product; the same in every store that sells it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gtin: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub published_at: Option<OffsetDateTime>,
     pub observed_at: OffsetDateTime,

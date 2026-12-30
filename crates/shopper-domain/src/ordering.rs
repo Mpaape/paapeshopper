@@ -171,6 +171,7 @@ mod tests {
             category: None,
             location: None::<Location>,
             seller: None::<Seller>,
+            gtin: None,
             published_at: None,
             observed_at: datetime!(2026-12-27 12:00 UTC),
             first_seen_at: datetime!(2026-12-27 12:00 UTC),
