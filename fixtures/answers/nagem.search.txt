@@ -1,0 +1,47 @@
+<!doctype html>
+<div class="col-md-9 buscaProdutos"><div class="col-md-4 px-3 py-3" title="c-639397">
+<span class="favorite-icon favorite-icon__mylist" data-favoritado="false" data-id="639397" title="Adicionar aos favoritos">
+<i class="fa fa-heart-o"></i>
+</span>
+<a href="/produto/detalhes/639397/SSD+Interno+Adata+240GB+SATA+III+6Gb+s+ASU650SS-240GT-R" id="prodList_1" title="SSD Interno Adata 240GB SATA III 6Gb/s ASU650SS-240GT-R">
+<div class="card px-3 py-3 buscaProd_RetornoBusca">
+<div class="carouselProdutos_img px-2 py-2">
+<img class="img-fluid centered-image busca_image-produto img-search" height="160" loading="lazy" src="//static.nagem.com.br/util/artefatos/produtos/n/160x160/908941772038921/639397.jpg?s=s" width="160"/>
+</div>
+<div class="card-block">
+<div class="carouselProdutos_titulo">
+<h3 class="carousel_prod-tit">SSD Interno Adata 240GB SATA III 6Gb/s...</h3>
+</div>
+<div class="carousel_prodDest-stars">
+<div class="yv-review-quickreview" value="639397"></div>
+</div>
+<div class="carouselProdutos_preco">
+<span class="precoDE">R$ 459,00 </span><span class="precoPOR">R$ 360,05 <b>no PIX</b></span> <span class="precoPARC">ou 6x de R$ 63,17 s/ juros</span>
+</div>
+</div>
+</div>
+</a>
+</div>
+<div class="col-md-4 px-3 py-3" title="c-642690">
+<span class="favorite-icon favorite-icon__mylist" data-favoritado="false" data-id="642690" title="Adicionar aos favoritos">
+<i class="fa fa-heart-o"></i>
+</span>
+<a href="/produto/detalhes/642690/SSD+Interno+Adata+SU650+480GB+2%2C5%27%27+SATA+III+6Gb+s+ASU650SS-480GT-R" id="prodList_1" title="SSD Interno Adata SU650 480GB 2,5'' SATA III 6Gb/s ASU650SS-480GT-R">
+<div class="card px-3 py-3 buscaProd_RetornoBusca">
+<div class="carouselProdutos_img px-2 py-2">
+<img class="img-fluid centered-image busca_image-produto img-search" height="160" loading="lazy" src="//static.nagem.com.br/util/artefatos/produtos/n/160x160/894981772037043/642690.jpg?s=s" width="160"/>
+</div>
+<div class="card-block">
+<div class="carouselProdutos_titulo">
+<h3 class="carousel_prod-tit">SSD Interno Adata SU650 480GB 2,5'' SAT...</h3>
+</div>
+<div class="carousel_prodDest-stars">
+<div class="yv-review-quickreview" value="642690"></div>
+</div>
+<div class="carouselProdutos_preco">
+<span class="precoDE">R$ 759,00 </span><span class="precoPOR">R$ 597,55 <b>no PIX</b></span> <span class="precoPARC">ou 10x de R$ 62,90 s/ juros</span>
+</div>
+</div>
+</div>
+</a>
+</div></div>

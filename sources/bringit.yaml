@@ -1,0 +1,50 @@
+schema_version: 1
+id: bringit
+name: "BringIT"
+version: 0.1.0
+type: specialized
+domains: ["www.bringit.com.br", "bringit.com.br"]
+ask: "bateria"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /busca
+      query:
+        q: { from: query.text }
+    items: { css: 'a[href$=".html"]:has(#button-view-product)' }
+    empty_marker: { css: "p", pattern: "^Nenhum produto encontrado" }
+    price_kind: pix
+    fields:
+      native_id:
+        css: 'a[href$=".html"]'
+        attr: href
+        required: true
+        transform: { type: regex_extract, pattern: '/([^/]+)\.html' }
+      title: { css: "h2", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { css: 'a[href$=".html"]', attr: href, required: true, transform: absolute_url }
+      price: { css: "span.text-content-strong", transform: { type: money, locale: pt-BR, currency: BRL } }
+      previous_price: { css: "span.line-through", transform: { type: money, locale: pt-BR, currency: BRL } }
+      image: { css: "img[data-nuxt-img]", attr: src, transform: absolute_url }
+  get_listing:
+    transport: http_html
+    supports: { currencies: [BRL] }
+    request: { path: "/{native_id}.html" }
+    item_url: "/{native_id}.html"
+    price_kind: pix
+    fields:
+      title: { css: "h1", required: true, transform: [decode_html, collapse_whitespace] }
+      price: { css: "span.text-content-strong", transform: { type: money, locale: pt-BR, currency: BRL } }
+      previous_price:
+        css: "span.line-through"
+        transform: [{ type: strip_prefix, value: "De: " }, { type: money, locale: pt-BR, currency: BRL }]
+      image: { css: 'meta[property="og:image"]', attr: content, transform: absolute_url }

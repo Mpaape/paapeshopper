@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "8440",
+  "productName": "Capa Protetora de Mala G Sestini",
+  "brand": "SESTINI",
+  "linkText": "capa-protetora-de-mala-g-sestini-5003043g",
+  "categories": [
+   "/ACESSÓRIOS/CAPA DE MALA/"
+  ],
+  "items": [
+   {
+    "itemId": "17941",
+    "ean": "7899650173638",
+    "images": [
+     {
+      "imageUrl": "https://lepostiche.vteximg.com.br/arquivos/ids/1698943/d5b734bf-a397-450c-b4c4-4bba51a66548.webp?v=639325227382030000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 139.9,
+       "ListPrice": 139.9,
+       "AvailableQuantity": 10,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 69.95,
+         "InterestRate": 0,
+         "NumberOfInstallments": 2,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 132.9,
+         "InterestRate": 0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "8130",
+  "productName": "Capa Protetora de Mala G Stamps",
+  "brand": "SESTINI",
+  "linkText": "capa-protetora-de-mala-g-stamps-5003044g",
+  "categories": [
+   "/ACESSÓRIOS/CAPA DE MALA/"
+  ],
+  "items": [
+   {
+    "itemId": "17210",
+    "ean": "7899650173645",
+    "images": [
+     {
+      "imageUrl": "https://lepostiche.vteximg.com.br/arquivos/ids/1626937/153ab39e-2ca2-475e-a2df-8bf7e7b463cb.webp?v=639283717892800000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 169.9,
+       "ListPrice": 169.9,
+       "AvailableQuantity": 1,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 56.63,
+         "InterestRate": 0,
+         "NumberOfInstallments": 3,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 161.4,
+         "InterestRate": 0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

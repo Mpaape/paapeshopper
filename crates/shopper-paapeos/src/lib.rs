@@ -18,10 +18,9 @@ use paapeos_app_sdk::{
     ScreenAnswer, SearchAnswer, Secret,
 };
 use shopper_domain::auth::{Principal, Scope};
-use shopper_domain::source::HealthState;
 use shopper_domain::watch::{Watch, WatchRule, WatchState};
 use shopper_domain::{ListingId, PersonId, WatchId};
-use shopper_engine::sources::SourceView;
+use shopper_engine::sources::{catalog_groups, SourceView};
 use shopper_engine::Engine;
 
 pub const MANIFEST_TOML: &str = include_str!("../../../paapeos-app.toml");
@@ -534,75 +533,63 @@ impl PaapeosApp {
             .iter()
             .filter(|s| s.enabled)
             .collect::<Vec<&SourceView>>();
-        let health = overall_health(&enabled);
-        let mut facts = vec![
-            Fact {
-                value: sources.len().to_string(),
-                label: "fontes carregadas".to_owned(),
-            },
-            Fact {
-                value: enabled.len().to_string(),
-                label: "habilitadas".to_owned(),
-            },
-            Fact {
-                value: enabled.iter().filter(|s| s.fixture).count().to_string(),
-                label: "sintéticas (fixture)".to_owned(),
-            },
-        ];
-        facts.truncate(3);
-        let rows = sources
-            .iter()
-            .map(|view| {
-                let state = if !view.authorized {
-                    (Health::Down, "bloqueada pela política".to_owned())
-                } else if view.enabled {
-                    (Health::Up, "habilitada".to_owned())
-                } else {
-                    (Health::Unknown, "desabilitada".to_owned())
-                };
-                let operations = view
-                    .descriptor
-                    .operations
+        let failing = enabled.iter().filter(|view| view.failing()).count();
+        // One line for each group: dozens of stores are not read one by one
+        // on a phone. The switches of each are in the web interface.
+        let rows = catalog_groups()
+            .into_iter()
+            .filter_map(|group| {
+                let here: Vec<&SourceView> = sources
                     .iter()
-                    .map(|op| op.operation.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                vec![
-                    Cell::Text {
-                        text: if view.fixture {
-                            format!("{} (fixture)", view.descriptor.name)
-                        } else {
-                            view.descriptor.name.clone()
+                    .filter(|view| view.group() == group)
+                    .collect();
+                let on: Vec<&SourceView> =
+                    here.iter().copied().filter(|view| view.enabled).collect();
+                let silent: Vec<&str> = on
+                    .iter()
+                    .filter(|view| view.failing())
+                    .map(|view| view.descriptor.name.as_str())
+                    .collect();
+                (!here.is_empty()).then(|| {
+                    vec![
+                        Cell::text(group),
+                        Cell::Status {
+                            health: overall_health(&on),
+                            label: format!("{} de {} ligadas", on.len(), here.len()),
                         },
-                    },
-                    Cell::Status {
-                        health: state.0,
-                        label: state.1,
-                    },
-                    Cell::text(view.tags.join(" · ")),
-                    Cell::Text { text: operations },
-                ]
+                        Cell::text(if silent.is_empty() {
+                            "Nenhuma".to_owned()
+                        } else {
+                            silent.join(", ")
+                        }),
+                    ]
+                })
             })
             .collect();
+        let fixtures = sources.iter().any(|view| view.fixture);
         let mut blocks = vec![
             Block::Hero {
                 eyebrow: "PaapeShopper".to_owned(),
-                headline: format!(
-                    "{} fonte(s) carregada(s); {} habilitada(s). Origens reais começam como candidatas não certificadas.",
-                    sources.len(),
-                    enabled.len()
-                ),
-                health,
-                facts,
+                headline: format!("{} de {} lojas ligadas", enabled.len(), sources.len()),
+                health: overall_health(&enabled),
+                facts: vec![
+                    Fact {
+                        value: enabled.len().to_string(),
+                        label: "ligadas".to_owned(),
+                    },
+                    Fact {
+                        value: failing.to_string(),
+                        label: "não responderam".to_owned(),
+                    },
+                ],
             },
             Block::Table {
-                title: "Fontes".to_owned(),
-                note: Some("Origens sintéticas (example.invalid) servem só a testes e não contam como cobertura.".to_owned()),
+                title: "Lojas por grupo".to_owned(),
+                note: fixtures.then(|| "O grupo Outras tem lojas de teste (fixture).".to_owned()),
                 columns: vec![
-                    Column { label: "Fonte".to_owned(), numeric: false },
-                    Column { label: "Estado".to_owned(), numeric: false },
-                    Column::text("Tags"),
-                    Column { label: "Operações".to_owned(), numeric: false },
+                    Column::text("Grupo"),
+                    Column::text("Estado"),
+                    Column::text("Não responderam na última busca"),
                 ],
                 rows,
             },
@@ -639,6 +626,39 @@ impl PaapeosApp {
                 }
             }
         }
+        if let (Some(person), Some(id)) = (principal, self.engine.official_source()) {
+            let connection = self
+                .engine
+                .official_connection(&person.person_id, &id)
+                .await;
+            let name = sources
+                .iter()
+                .find(|view| view.descriptor.id == id)
+                .map_or_else(|| id.to_string(), |view| view.descriptor.name.clone());
+            if let Some(missing) = connection.and_then(|connection| connection.missing()) {
+                blocks.push(Block::Notice {
+                    title: format!("{name} não entra nas buscas"),
+                    tone: Tone::NotConfigured,
+                    text: format!("O que falta: {missing}."),
+                    detail: Some(format!(
+                        "O passo a passo está em Conectar {name}, na loja do PaapeShopper."
+                    )),
+                    code: None,
+                });
+                if let Some(url) = self.web_url(&format!("/connect/{id}")) {
+                    blocks.push(Block::Cards {
+                        title: name.clone(),
+                        style: CardStyle::Row,
+                        cards: vec![Card {
+                            title: format!("Conectar {name}"),
+                            subtitle: Some("Passo a passo".to_owned()),
+                            url: Some(url),
+                            ..Card::default()
+                        }],
+                    });
+                }
+            }
+        }
         if has_account_source {
             if let Some(principal) = principal {
                 if let Ok(ticket) = self.engine.issue_portal_ticket(principal).await {
@@ -662,6 +682,20 @@ impl PaapeosApp {
                     }
                 }
             }
+        }
+        if let Some(url) = self.web_url("/sources") {
+            blocks.push(Block::Cards {
+                title: "Ligar e desligar".to_owned(),
+                style: CardStyle::Row,
+                cards: vec![Card {
+                    title: "Abrir a lista de lojas".to_owned(),
+                    subtitle: Some(
+                        "Por loja ou por grupo, e o motivo das que não são buscadas".to_owned(),
+                    ),
+                    url: Some(url),
+                    ..Card::default()
+                }],
+            });
         }
         ScreenAnswer::new(blocks)
     }
@@ -937,20 +971,11 @@ fn overall_health(enabled: &[&SourceView]) -> Health {
     if enabled.is_empty() {
         return Health::Unknown;
     }
-    let mut degraded = false;
-    let mut down = false;
-    for source in enabled {
-        for health in &source.health {
-            match health.state {
-                HealthState::Degraded => degraded = true,
-                HealthState::Blocked => down = true,
-                _ => {}
-            }
-        }
-    }
-    if down {
+    // Among dozens of stores one is always silent; what matters is how many.
+    let failing = enabled.iter().filter(|view| view.failing()).count();
+    if failing * 2 > enabled.len() {
         Health::Down
-    } else if degraded {
+    } else if failing * 10 > enabled.len() {
         Health::Degraded
     } else {
         Health::Up

@@ -1,0 +1,41 @@
+<!doctype html>
+<script id="__NEXT_DATA__" type="application/json">{
+ "props": {
+  "pageProps": {
+   "resultsState": {
+    "rawResults": [
+     {
+      "hits": [
+       {
+        "nome": "Cadeira Hibisco em Madeira Maciça | Courvin Caramelo",
+        "url": "/cadeira-hibisco-em-madeira-macica--courvin-caramelo-286699526.html",
+        "preco_por": 394.5,
+        "preco_de": 450,
+        "imagens_thumb": [
+         "https://product-hub-prd.madeiramadeira.com.br/286699526/images/a3a54e3d-5652-411c-8085-b9b7935775a2af6c49dcf848d3e5modelo082.jpeg"
+        ],
+        "nome_seller": "Loja Parceira Exemplo",
+        "nivel_4": "Cadeiras para Sala de Jantar",
+        "ean": "",
+        "marca": "RN Mobilia"
+       },
+       {
+        "nome": "Cadeira de Cozinha Cromada Reforçada com Assento Grosso e Encosto Estofado Preto",
+        "url": "/cadeira-de-cozinha-cromada-reforcada-com-assento-grosso-e-encosto-estofado-preto-634562744.html",
+        "preco_por": 276,
+        "preco_de": 350,
+        "imagens_thumb": [
+         "https://product-hub-prd.madeiramadeira.com.br/634562744/images/754f41a5-022a-4f5e-971d-358d873eaf47e699f94ffd51193da6f4cc0a61.jpg"
+        ],
+        "nome_seller": "Loja Parceira Exemplo",
+        "nivel_4": "Cadeiras para Sala de Jantar",
+        "ean": 7902358900304,
+        "marca": "Poltronas do Sul"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}</script>

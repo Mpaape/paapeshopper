@@ -12,8 +12,10 @@ pub mod facets;
 pub mod filters;
 pub mod ids;
 pub mod listing;
+pub mod matching;
 pub mod money;
 pub mod normalize;
+pub mod official;
 pub mod ordering;
 pub mod ports;
 pub mod search;
@@ -24,8 +26,8 @@ pub mod watch;
 pub use error::{DomainError, ErrorCode, SourceError};
 pub use ids::*;
 pub use listing::{
-    Availability, Condition, FieldProvenance, ListingDraft, ListingObservation, Location, Offer,
-    PriceKind, Seller, Shipping,
+    product_code, Availability, Condition, FieldProvenance, ListingDraft, ListingObservation,
+    Location, Offer, PriceKind, Seller, Shipping, MAX_NATIVE_ID_CHARS,
 };
 pub use money::{parse_installments, parse_localized, Currency, Installments, Money};
 pub use validated_url::ValidatedUrl;

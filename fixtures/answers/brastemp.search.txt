@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "20127872",
+  "productName": "Geladeira Inteligente B= Smart Brastemp Frost Free Inverse 500 Litros cor Inox - BRE66AK",
+  "brand": "Brastemp",
+  "linkText": "geladeira-inteligente-b--smart-brastemp-frost-free-inverse-500-litros-cor-inox-bre66ak",
+  "categories": [
+   "/Eletrodomésticos/Geladeira - Refrigerador/"
+  ],
+  "items": [
+   {
+    "itemId": "326199091",
+    "ean": "7891129594487",
+    "images": [
+     {
+      "imageUrl": "https://brastemp.vteximg.com.br/arquivos/ids/286712/01_Brastemp_Geladeira_BRE66AK_Imagem_Frontal.jpg?v=639227601233630000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 4839.0,
+       "ListPrice": 6198.0,
+       "AvailableQuantity": 122,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 483.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 4839.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "20128027",
+  "productName": "Geladeira Inteligente Frost Free Duplex 476 Litros cor Inox Brastemp - BRM60AK",
+  "brand": "Brastemp",
+  "linkText": "geladeira-inteligente-brastemp-frost-free-duplex-476-litros-cor-inox-brm60ak",
+  "categories": [
+   "/Eletrodomésticos/Geladeira - Refrigerador/"
+  ],
+  "items": [
+   {
+    "itemId": "326199360",
+    "ean": "7891129593718",
+    "images": [
+     {
+      "imageUrl": "https://brastemp.vteximg.com.br/arquivos/ids/296058/01_Brastemp_Geladeira_BRM60AK_Imagem_Frontal_Fechada.jpg?v=639239613072770000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 4030.0,
+       "ListPrice": 4030.0,
+       "AvailableQuantity": 90,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 403.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 3909.1,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

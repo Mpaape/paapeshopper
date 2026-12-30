@@ -3,10 +3,15 @@
 use serde::{Deserialize, Serialize};
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::ports::{AuditEntry, SourceOutcome};
-use shopper_domain::source::{OperationName, ReadContext, SourceDescriptor, SourceHealth};
+use shopper_domain::search::SortOrder;
+use shopper_domain::source::{
+    OperationName, ReadContext, SourceDescriptor, SourceHealth, SourceQuery,
+};
 use shopper_domain::{AuditId, ErrorCode, SourceId};
 
+use crate::devices::Asker;
 use crate::error::EngineError;
+use crate::official::{is_personal, Connection};
 use crate::{source_not_found, Engine};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -33,30 +38,73 @@ fn new_ulid(prefix: &str) -> String {
     )
 }
 
-fn tags_for(id: &SourceId) -> Vec<String> {
-    use std::collections::HashMap;
+/// What the catalogue says of a store, loaded or not.
+#[derive(Debug, Clone, Deserialize)]
+pub struct CatalogEntry {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    pub group: String,
+    /// `certified`, `blocked`, `candidate` or `awaiting_authorization`.
+    pub status: String,
+    #[serde(default)]
+    pub certified_operations: Vec<String>,
+    /// Why the store is not searched or comes turned off, for people.
+    #[serde(default)]
+    pub reason: String,
+}
+
+/// The catalogue, in the order its groups are shown.
+pub fn catalog() -> &'static [CatalogEntry] {
     use std::sync::OnceLock;
-    static TAGS: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
-    TAGS.get_or_init(|| {
+    static CATALOG: OnceLock<Vec<CatalogEntry>> = OnceLock::new();
+    CATALOG.get_or_init(|| {
         #[derive(Deserialize)]
-        struct Candidate {
-            id: String,
-            #[serde(default)]
-            tags: Vec<String>,
+        struct File {
+            candidates: Vec<CatalogEntry>,
         }
-        let catalog: serde_json::Value =
-            serde_json::from_str(include_str!("../../../catalog/candidates.json"))
-                .expect("valid embedded catalog");
-        let candidates: Vec<Candidate> =
-            serde_json::from_value(catalog["candidates"].clone()).expect("valid candidate tags");
-        candidates.into_iter().map(|c| (c.id, c.tags)).collect()
+        let file: File = serde_json::from_str(include_str!("../../../catalog/candidates.json"))
+            .expect("valid embedded catalog");
+        file.candidates
     })
-    .get(id.as_str())
-    .cloned()
-    .unwrap_or_default()
+}
+
+pub fn catalog_entry(id: &str) -> Option<&'static CatalogEntry> {
+    catalog().iter().find(|entry| entry.id == id)
+}
+
+/// Group of the stores the catalogue does not know.
+pub const OTHER_GROUP: &str = "Outras";
+
+/// The groups in the order they are shown.
+pub fn catalog_groups() -> Vec<&'static str> {
+    let mut groups: Vec<&str> = Vec::new();
+    for entry in catalog() {
+        if !groups.contains(&entry.group.as_str()) {
+            groups.push(&entry.group);
+        }
+    }
+    groups.push(OTHER_GROUP);
+    groups
+}
+
+fn tags_for(id: &SourceId) -> Vec<String> {
+    catalog_entry(id.as_str()).map_or_else(Vec::new, |entry| entry.tags.clone())
 }
 
 impl SourceView {
+    pub fn group(&self) -> &'static str {
+        catalog_entry(self.descriptor.id.as_str()).map_or(OTHER_GROUP, |entry| entry.group.as_str())
+    }
+
+    /// The last time the store was asked it did not answer as it should.
+    pub fn failing(&self) -> bool {
+        self.health.iter().any(|health| {
+            health.operation == OperationName::Search && health.last_error_code.is_some()
+        })
+    }
+
     pub fn matches_tags(&self, tags: &[&str]) -> bool {
         tags.is_empty() || self.tags.iter().any(|tag| tags.contains(&tag.as_str()))
     }
@@ -66,13 +114,13 @@ impl Engine {
     /// Restrict a tagged search to available stores, preserving explicit selections.
     pub async fn tagged_sources(
         &self,
-        _principal: &Principal,
+        principal: &Principal,
         selected: &[SourceId],
         tags: &[&str],
     ) -> Result<Vec<SourceId>, EngineError> {
         // Only tools ask by tag, and a device does not answer them.
         Ok(self
-            .list_sources()
+            .sources_as(principal, Asker::Program)
             .await?
             .into_iter()
             .filter(|view| {
@@ -99,21 +147,44 @@ impl Engine {
         Ok(override_value.unwrap_or(descriptor.policy.enabled))
     }
 
+    /// Whether anybody may read this store by its manifest. A store with an
+    /// official API here has no other way in than a person's connection.
+    pub(crate) async fn reads_openly(
+        &self,
+        descriptor: &SourceDescriptor,
+    ) -> Result<bool, EngineError> {
+        Ok(self.official_source().as_ref() != Some(&descriptor.id)
+            && self.effective_enabled(descriptor).await?)
+    }
+
+    /// Whether this person may search the store by its own API or by its
+    /// manifest. The devices are left out: they do not answer a program.
+    pub(crate) async fn enabled_without_device(
+        &self,
+        descriptor: &SourceDescriptor,
+        person: &shopper_domain::PersonId,
+    ) -> Result<bool, EngineError> {
+        match self.official_connection(person, &descriptor.id).await {
+            // Without a connection there is no other way into this store.
+            Some(connection) => Ok(connection == Connection::Connected),
+            None => self.effective_enabled(descriptor).await,
+        }
+    }
+
     pub(crate) async fn effective_search_enabled(
         &self,
         descriptor: &SourceDescriptor,
         person: &shopper_domain::PersonId,
     ) -> Result<bool, EngineError> {
-        if self.device_standing(person, &descriptor.id).is_some() {
-            return Ok(descriptor.policy.access_basis.permits_collection()
-                && self
-                    .repo
-                    .source_enabled_override(&descriptor.id)
-                    .await
-                    .map_err(EngineError::from)?
-                    != Some(false));
-        }
-        self.effective_enabled(descriptor).await
+        let by_device = self.device_standing(person, &descriptor.id).is_some()
+            && descriptor.policy.access_basis.permits_collection()
+            && self
+                .repo
+                .source_enabled_override(&descriptor.id)
+                .await
+                .map_err(EngineError::from)?
+                != Some(false);
+        Ok(by_device || self.enabled_without_device(descriptor, person).await?)
     }
 
     /// Whether a device of this person can search in the store now; `None`
@@ -124,18 +195,30 @@ impl Engine {
     }
 
     pub async fn sources_for(&self, principal: &Principal) -> Result<Vec<SourceView>, EngineError> {
+        self.sources_as(principal, Asker::Person).await
+    }
+
+    async fn sources_as(
+        &self,
+        principal: &Principal,
+        asker: Asker,
+    ) -> Result<Vec<SourceView>, EngineError> {
         let mut views = self.list_sources().await?;
         for view in &mut views {
-            if self
-                .device_standing(&principal.person_id, &view.descriptor.id)
-                .is_some()
+            if self.official_source().as_ref() == Some(&view.descriptor.id)
+                || asker == Asker::Person
+                    && self
+                        .device_standing(&principal.person_id, &view.descriptor.id)
+                        .is_some()
             {
                 view.enabled = self
-                    .effective_search_enabled(&view.descriptor, &principal.person_id)
+                    .enabled_for(&view.descriptor, &principal.person_id, asker)
                     .await?;
-                if view.enabled {
-                    view.executable_operations = vec![OperationName::Search];
-                }
+                view.executable_operations = if view.enabled {
+                    vec![OperationName::Search]
+                } else {
+                    Vec::new()
+                };
             }
         }
         Ok(views)
@@ -264,6 +347,33 @@ impl Engine {
         self.get_source(id).await
     }
 
+    /// Turns several stores on or off at once. The ones that may not be read
+    /// stay as they are. Returns how many changed.
+    pub async fn set_sources_enabled(
+        &self,
+        principal: &Principal,
+        ids: &[SourceId],
+        enabled: bool,
+    ) -> Result<usize, EngineError> {
+        principal
+            .require(Scope::AdminSources)
+            .map_err(EngineError::from)?;
+        let mut changed = 0;
+        for id in ids {
+            let Some(descriptor) = self.registry.descriptor(id) else {
+                continue;
+            };
+            if !descriptor.policy.access_basis.permits_collection()
+                || self.effective_enabled(&descriptor).await? == enabled
+            {
+                continue;
+            }
+            self.set_source_enabled(principal, id, enabled).await?;
+            changed += 1;
+        }
+        Ok(changed)
+    }
+
     /// Controlled test of a source with the configured transport. Records the
     /// outcome in source health.
     pub async fn probe_source(
@@ -278,16 +388,18 @@ impl Engine {
             .registry
             .descriptor(id)
             .ok_or_else(|| source_not_found(id))?;
-        if !descriptor.policy.permits_collection() {
+        if !descriptor.policy.access_basis.permits_collection() {
             return Err(EngineError::coded(
                 ErrorCode::PolicyBlocked,
                 "this source is not authorized for collection",
             ));
         }
-        if !self.effective_enabled(&descriptor).await? {
+        // The official API is asked with the person's own connection.
+        let official = self.official_ready(&principal.person_id, id).await;
+        if !official && !self.reads_openly(&descriptor).await? {
             return Err(EngineError::coded(
                 ErrorCode::PolicyBlocked,
-                "enable the source before probing it",
+                "enable or connect the source before probing it",
             ));
         }
         let adapter = self
@@ -303,8 +415,26 @@ impl Engine {
             deadline: Some(now + time::Duration::seconds(20)),
         };
         let started = std::time::Instant::now();
-        match adapter.probe(&ctx).await {
-            Ok(mut health) => {
+        let probed = if official {
+            let query = SourceQuery {
+                text: "notebook".to_owned(),
+                page: 1,
+                min_price: None,
+                max_price: None,
+                condition: None,
+                category: None,
+                location: None,
+                order: SortOrder::Relevance,
+                limit: 1,
+            };
+            self.official_search(&principal.person_id, id, &query)
+                .await
+                .map(|_| ())
+        } else {
+            adapter.probe(&ctx).await.map(|_| ())
+        };
+        match probed {
+            Ok(()) => {
                 let outcome = SourceOutcome {
                     at: now,
                     ok: true,
@@ -317,9 +447,9 @@ impl Engine {
                     .record_source_outcome(id, OperationName::Search, &outcome)
                     .await
                     .map_err(EngineError::from)?;
-                health.last_attempt_at = stored.last_attempt_at;
                 Ok(stored)
             }
+            Err(error) if official && is_personal(&error) => Err(EngineError::Source(error)),
             Err(error) => {
                 let outcome = SourceOutcome {
                     at: now,
@@ -344,10 +474,8 @@ mod tag_tests {
 
     #[test]
     fn every_candidate_has_tags_and_known_stores_are_classified() {
-        let data: serde_json::Value =
-            serde_json::from_str(include_str!("../../../catalog/candidates.json")).unwrap();
-        for candidate in data["candidates"].as_array().unwrap() {
-            let id = SourceId::parse(candidate["id"].as_str().unwrap()).unwrap();
+        for entry in catalog() {
+            let id = SourceId::parse(&entry.id).unwrap();
             let tags = tags_for(&id);
             assert!(!tags.is_empty(), "{id}");
             assert!(tags.iter().all(|tag| !tag.contains('?')));

@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "152528",
+  "productName": "Café Torrado e Moído Utam Gourmet 500g",
+  "brand": "Utam",
+  "linkText": "cafe-torrado-e-moido-utam-gourmet-500g-7896656803774",
+  "categories": [
+   "/Mercearia/Cafés e Matinais/Café/"
+  ],
+  "items": [
+   {
+    "itemId": "152237",
+    "ean": "7896656803774",
+    "images": [
+     {
+      "imageUrl": "https://samsclub.vteximg.com.br/arquivos/ids/231109/789665680377_1.jpg?v=639318266445430000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 44.98,
+       "ListPrice": 44.98,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 44.98,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 44.98,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "150378",
+  "productName": "Mini Waffle Maker Woody Toy Story Disney Amarelo 127V",
+  "brand": "Disney",
+  "linkText": "mini-waffle-maker-woody-toy-story-disney-amarelo-127v-0840790152189",
+  "categories": [
+   "/Eletroportáteis/Outros Portateis/Outros Portateis/"
+  ],
+  "items": [
+   {
+    "itemId": "150085",
+    "ean": "0840790152189",
+    "images": [
+     {
+      "imageUrl": "https://samsclub.vteximg.com.br/arquivos/ids/229898/84079015218_2.jpg?v=639282688786130000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 129.9,
+       "ListPrice": 179.98,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 129.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 129.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,34 @@
+<!doctype html>
+<div class="conteudo-sem-resultado"><div class="txt-sem-resultado">Você buscou por "zzqxjvkwy" e não encontramos nenhum resultado.</div></div>
+<div class="produtoWrapper" key="10881" slug="escada-fibra-de-vidro-rotterman-esc36060-20-degraus-3-60-x-6m-extensivel-esc36060">
+<div class="imagem" key="10881" slug="escada-fibra-de-vidro-rotterman-esc36060-20-degraus-3-60-x-6m-extensivel-esc36060">
+<img alt="366476_escada_de_fibra_de_vidro_12_20_degraus_3_60_x_6_00_m_modelo_extensivel_esc36060" id="img-icon-cart-10881" loading="lazy" src="/shared/img/produto/thumbnail/366476_escada_de_fibra_de_vidro_12_20_degraus_3_60_x_6_00_m_modelo_extensivel_esc36060.jpg"/>
+<div class="produto-10881 produto">
+<a alt="Escada fibra de vidro Rotterman extensível 3,60 x 6m 20 degraus ESC36060" href="/p/escada-fibra-de-vidro-rotterman-esc36060-20-degraus-3-60-x-6m-extensivel-esc36060" title="Escada fibra de vidro Rotterman extensível 3,60 x 6m 20 degraus ESC36060"><img alt="Escada fibra de vidro Rotterman extensível 3,60 x 6m 20 degraus ESC36060" class="img-webp lazy" data-original="/shared/img/produto/grande/366476_escada_de_fibra_de_vidro_12_20_degraus_3_60_x_6_00_m_modelo_extensivel_esc36060.jpg" data-webp="/shared/img/produto/grande/366476_escada_de_fibra_de_vidro_12_20_degraus_3_60_x_6_00_m_modelo_extensivel_esc36060.webp" height="155" loading="lazy" title="Escada fibra de vidro Rotterman extensível 3,60 x 6m 20 degraus ESC36060" width="155"/></a>
+</div>
+<div class="parcelamento-msg">
+<ul>
+<li> 10x de R$76,66 s/ juros</li>
+</ul>
+</div>
+</div>
+<div class="infos" key="10881" slug="escada-fibra-de-vidro-rotterman-esc36060-20-degraus-3-60-x-6m-extensivel-esc36060">
+<div class="texto">
+<h3><a alt="Escada fibra de vidro Rotterman extensível 3,60 x 6m 20 degraus ESC36060" href="/p/escada-fibra-de-vidro-rotterman-esc36060-20-degraus-3-60-x-6m-extensivel-esc36060" title="Escada fibra de vidro Rotterman extensível 3,60 x 6m 20 degraus ESC36060">Escada fibra de vidro Rotterman extensível 3,60 x 6m 20 d...</a></h3>
+<div class="rating-produto">
+<i class="fa fa-star"></i>
+<i class="fa fa-star"></i>
+<i class="fa fa-star"></i>
+<i class="fa fa-star"></i>
+<i class="fa fa-star"></i>
+</div>
+</div>
+<div class="valor">
+<div class="valor_de ln_3">R$ 905,76</div>
+<div class="valor-total"><span>R$ </span>689<span>,90</span> <span class="flag-forma-pagamento"><br/></span></div>
+</div>
+<form class="storageCartData" id="storageCartData[]" key="10881" name="storageCartData[]">
+ </form>
+<div class="btn-comprar-direto btn_adiciona_carrinho" id="btn-add-carrinho-10881" key="10881" var="1"><i class="fa fa-shopping-cart"></i></div>
+</div>
+</div>

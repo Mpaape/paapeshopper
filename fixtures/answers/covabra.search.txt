@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "9027",
+  "productName": "Cafe 3 Corações Portinari Café 1942  250g",
+  "brand": "3 Corações",
+  "linkText": "cafe-3-coracoes-portinari-cafe-1942--250g",
+  "categories": [
+   "/Mercearia/Matinais/Café/"
+  ],
+  "items": [
+   {
+    "itemId": "9027",
+    "ean": "7896045109616",
+    "images": [
+     {
+      "imageUrl": "https://covabra.vteximg.com.br/arquivos/ids/584024/7896045109616_01.jpg?v=639331275459800000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 28.99,
+       "ListPrice": 28.99,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 28.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 28.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "9120",
+  "productName": "Café NesCafé Solúvel Matinal Vidro 100g",
+  "brand": "Nescafé",
+  "linkText": "cafe-nescafe-soluvel-matinal-vidro-100g",
+  "categories": [
+   "/Mercearia/Matinais/Café/"
+  ],
+  "items": [
+   {
+    "itemId": "9120",
+    "ean": "7891000315507",
+    "images": [
+     {
+      "imageUrl": "https://covabra.vteximg.com.br/arquivos/ids/562925/7891000315507-CafeSoluvelNESCAFEMatinal100g-1.jpg?v=638932147996500000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 31.99,
+       "ListPrice": 31.99,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 31.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 31.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

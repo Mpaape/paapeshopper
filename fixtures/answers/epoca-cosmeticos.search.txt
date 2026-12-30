@@ -1,0 +1,120 @@
+[
+ {
+  "productId": "256159",
+  "productName": "Perfume Animale Gold Perfume Masculino 100Ml",
+  "brand": "Animale",
+  "linkText": "perfume-animale-gold-perfume-masculino-100ml-256159",
+  "categories": [
+   "/Perfumes/Perfume Masculino/"
+  ],
+  "items": [
+   {
+    "itemId": "267173",
+    "ean": "878813000094",
+    "images": [
+     {
+      "imageUrl": "https://epocacosmeticos.vteximg.com.br/arquivos/ids/2658017/17829220500257.jpg?v=639191190900370000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 279.99,
+       "ListPrice": 279.99,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 55.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 5,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 279.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     },
+     {
+      "sellerId": "2",
+      "sellerName": "Loja Parceira Exemplo",
+      "sellerDefault": false,
+      "commertialOffer": {
+       "Price": 0.0,
+       "ListPrice": 0.0,
+       "AvailableQuantity": 0,
+       "IsAvailable": false,
+       "Installments": []
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "106551",
+  "productName": "Perfume Santta",
+  "brand": "Pharmapele",
+  "linkText": "perfume-santta-106551",
+  "categories": [
+   "/Perfumes/Perfume Unissex/"
+  ],
+  "items": [
+   {
+    "itemId": "130863",
+    "ean": "7898940912513",
+    "images": [
+     {
+      "imageUrl": "https://epocacosmeticos.vteximg.com.br/arquivos/ids/830335/17340192190499.jpg?v=638805154597470000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 248.28,
+       "ListPrice": 248.28,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 62.07,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 4,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 248.28,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     },
+     {
+      "sellerId": "2",
+      "sellerName": "Loja Parceira Exemplo",
+      "sellerDefault": false,
+      "commertialOffer": {
+       "Price": 0.0,
+       "ListPrice": 0.0,
+       "AvailableQuantity": 0,
+       "IsAvailable": false,
+       "Installments": []
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -183,9 +183,10 @@ impl Caller {
         self.headers.contains_key("x-part")
     }
 
-    /// A page that refreshes itself while the stores answer.
-    pub fn refreshes(&self) -> bool {
-        self.headers.contains_key("x-refresh")
+    /// What the script says its page already shows of a search. Only a page
+    /// that refreshes itself says so.
+    pub fn seen(&self) -> Option<&str> {
+        self.headers.get("x-seen")?.to_str().ok()
     }
 
     /// A browser that prepares a page before anyone opened it.

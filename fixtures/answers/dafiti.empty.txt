@@ -1,0 +1,41 @@
+<!doctype html>
+<div class="product-box" data-rating="113911" data-sku="AD464SHU23JGU" data-store="1">
+<div class="product-box-image" id="AD464SHU23JGU">
+<a class="product-box-link is-lazyloaded image product-image-rotate" data-hover-img="https://static.dafiti.com.br/p/adidas-originals-tenis-samba-jane-adidas-originals-branco-1469-67072251-2-product.jpg?ims=fit-in/215x312" data-hover-toggle="https://static.dafiti.com.br/p/adidas-originals-tenis-samba-jane-adidas-originals-branco-1469-67072251-2-zoom.jpg?ims=fit-in/333x483" data-model-picture="https://static.dafiti.com.br/p/adidas-originals-tenis-samba-jane-adidas-originals-branco-1461-67072251-1-product.jpg?ims=fit-in/215x312" data-model-toggle="https://static.dafiti.com.br/p/adidas-originals-tenis-samba-jane-adidas-originals-branco-1461-67072251-1-zoom.jpg?ims=fit-in/333x483" data-product-picture="https://static.dafiti.com.br/p/adidas-originals-tenis-samba-jane-adidas-originals-branco-1474-67072251-still-product.jpg?ims=fit-in/215x312" data-product-toggle="https://static.dafiti.com.br/p/adidas-originals-tenis-samba-jane-adidas-originals-branco-1474-67072251-still-zoom.jpg?ims=fit-in/333x483" href="https://www.dafiti.com.br/Tenis-Samba-Jane-adidas-Originals-Branco-15227076.html">
+<i class="icon-loading loading-indicator"></i>
+<img alt="Tênis Samba Jane adidas Originals Branco" class="product-image" data-error-src="https://static.dafiti.com.br/images/placeholder/placeholder-big.jpg" data-hover-img="https://static.dafiti.com.br/p/adidas-originals-tenis-samba-jane-adidas-originals-branco-1469-67072251-2-product.jpg?ims=fit-in/215x312" data-lazyload="" data-original="https://static.dafiti.com.br/p/adidas-originals-tenis-samba-jane-adidas-originals-branco-1461-67072251-1-product.jpg?ims=fit-in/333x483" data-toggle-img="https://static.dafiti.com.br/p/adidas-originals-tenis-samba-jane-adidas-originals-branco-1461-67072251-1-zoom.jpg?ims=fit-in/333x483" src="https://static.dafiti.com.br/images/b.gif"/>
+</a>
+<div class="product-box-footer">
+<div class="product-box-options hide-mobile">
+<a class="product-box-wishlist" data-catalog-add-wishlist="true" data-sku-item="AD464SHU23JGU" data-sku-source=".add-to-cart-form-sizes input[name=sku]" data-wishlist-url="https://www.dafiti.com.br/customer/wishlist/add/?p=AD464SHU23JGU" href="Javascript:;">
+<i class="wishlist-heart product-box-option-icon icon-heart"></i>
+<span class="product-box-option-label">Favoritos</span>
+</a>
+</div>
+</div>
+</div>
+<div class="product-box-detail">
+<div class="product-box-brand">
+<span>adidas Originals</span>
+<span class="rating_trustvox">
+<small class="rating_trustvox rating"></small>
+</span>
+</div>
+<div class="product-box-colors">
+<span>Branco        </span>
+</div>
+<div class="product-box-seller">
+<span>Loja Parceira Exemplo</span>
+</div>
+<p class="product-box-title">Tênis Samba Jane adidas Originals Branco</p>
+<div class="product-box-price">
+<span class="product-box-price-from">R$ 349,99</span>
+</div>
+<div class="product-box-category hide">
+<span class="product-box-category-name">
+            Calçados,Calçados Infantis,Tênis,Tênis Casual            </span>
+</div>
+<div class="product-box-installment hide-mobile">
+<span class="product-box-installment-value">R$ 349,99</span> em até <span class="product-box-installment-parcel">8x</span> no cartão    </div>
+</div>
+</div>

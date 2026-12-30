@@ -49,7 +49,7 @@ pub async fn health_ready(
     ))
 }
 
-/// Catalog of 112 candidates with honest coverage counters computed from the
+/// Catalog of candidates with honest coverage counters computed from the
 /// certified operations recorded in the catalog.
 pub async fn catalog(
     Auth(auth): Auth,

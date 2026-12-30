@@ -1,0 +1,49 @@
+schema_version: 1
+id: leveros
+name: "Leveros"
+version: 0.1.0
+type: specialized
+domains: ["www.leveros.com.br", "leveros.com.br"]
+ask: "split"
+policy:
+  access_basis: public_html
+  # It takes close to 20 seconds to answer, longer than a search waits.
+  enabled: false
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 30000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /busca/
+      query:
+        busca: { from: query.text }
+    items: { css: "div.products__item.product-card" }
+    empty_marker: { css: ".listing__no-product-p" }
+    price_kind: pix
+    max_items: 24
+    fields:
+      native_id:
+        css: "a[href]"
+        attr: href
+        required: true
+        transform: { type: strip_prefix, value: "/" }
+      title: { css: ".product-card__bottom__name", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { css: "a[href]", attr: href, required: true, transform: absolute_url }
+      price: { css: ".prices__price", transform: { type: money, locale: pt-BR, currency: BRL } }
+      installments: { css: ".installment p", transform: { type: installments, locale: pt-BR, currency: BRL } }
+      image: { css: ".product-card__img-container img", attr: src, transform: absolute_url }
+  get_listing:
+    transport: http_html
+    supports: { currencies: [BRL] }
+    request: { path: "/{native_id}" }
+    item_url: "/{native_id}"
+    price_kind: pix
+    fields:
+      title: { css: "h1", required: true, transform: [decode_html, collapse_whitespace] }
+      price: { css: ".available-state__to-price p", transform: { type: money, locale: pt-BR, currency: BRL } }
+      image: { css: 'img[src*="/upload/produto/"]', attr: src, transform: absolute_url }

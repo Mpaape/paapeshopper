@@ -1,0 +1,18 @@
+schema_version: 1
+id: sams-club
+name: "Sam's Club"
+version: 0.1.0
+type: retail
+domains: ["www.samsclub.com.br", "samsclub.com.br"]
+platform:
+  kind: vtex_catalog
+  detail: false
+ask: "cafe"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 1500
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000

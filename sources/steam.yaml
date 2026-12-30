@@ -1,0 +1,34 @@
+schema_version: 1
+id: steam
+name: "Steam"
+version: 0.1.0
+type: retail
+domains: ["store.steampowered.com"]
+image_domains: ["steamstatic.com"]
+ask: "portal"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_json
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /api/storesearch/
+      query:
+        term: { from: query.text }
+        cc: { value: BR }
+        l: { value: portuguese }
+    items: { json: "items" }
+    item_url: "/app/{native_id}/"
+    fields:
+      native_id: { json: "id", required: true }
+      title: { json: "name", required: true, transform: [decode_html, collapse_whitespace] }
+      price: { json: "price.final", transform: { type: money_minor, currency: BRL } }
+      previous_price: { json: "price.initial", transform: { type: money_minor, currency: BRL } }
+      image: { json: "tiny_image", transform: absolute_url }

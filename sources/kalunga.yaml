@@ -1,0 +1,52 @@
+schema_version: 1
+id: kalunga
+name: "Kalunga"
+version: 0.1.0
+type: retail
+domains: ["www.kalunga.com.br", "kalunga.com.br"]
+image_domains: ["img.kalunga.com.br"]
+ask: "caderno"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /busca/1
+      query:
+        q: { from: query.text }
+    no_results: { css: "#datalayerGA4", pattern: '"results_count": ?0[,}]' }
+    items: { css: "div.blocoproduto" }
+    max_items: 24
+    fields:
+      native_id:
+        css: "a.blocoproduto__link"
+        attr: href
+        required: true
+        transform: { type: regex_extract, pattern: '/(\d+)$' }
+      title: { css: ".blocoproduto__title", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { css: "a.blocoproduto__link", attr: href, required: true, transform: absolute_url }
+      price:
+        css: ".blocoproduto__price"
+        transform:
+          - { type: regex_extract, pattern: '(R\$\s*[\d.]+,\d{2})' }
+          - { type: money, locale: pt-BR, currency: BRL }
+      previous_price:
+        css: ".blocoproduto__oldprice"
+        transform:
+          - { type: regex_extract, pattern: '(R\$\s*[\d.]+,\d{2})' }
+          - { type: money, locale: pt-BR, currency: BRL }
+      installments: { css: ".blocoproduto__box p.blocoproduto__text--small", transform: { type: installments, locale: pt-BR, currency: BRL } }
+      image:
+        css: "a.blocoproduto__link"
+        attr: href
+        transform:
+          - { type: regex_replace, pattern: '^.*/(\d+)$', replacement: 'https://img.kalunga.com.br/fotosdeprodutos/$1.jpg' }
+          - absolute_url

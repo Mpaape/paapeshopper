@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "2599252",
+  "productName": "Furadeira de Impacto Novipro 550W 127V",
+  "brand": "Novipro",
+  "linkText": "furadeira-de-impacto-127v-450w-azul-novipro-2599252",
+  "categories": [
+   "/Ferramentas/"
+  ],
+  "items": [
+   {
+    "itemId": "2599252",
+    "ean": "6931679602209",
+    "images": [
+     {
+      "imageUrl": "https://telhanorte.vteximg.com.br/arquivos/ids/1358181/2599252-Image-1.jpg?v=639154003972100000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 149.9,
+       "ListPrice": 149.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 149.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 142.4,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "2642026",
+  "productName": "Furadeira Parafusadeira  21V Com Impacto  Razi",
+  "brand": "Razi",
+  "linkText": "furadeira-parafusadeira-21v-com-impacto-razi-2642026",
+  "categories": [
+   "/Ferramentas/"
+  ],
+  "items": [
+   {
+    "itemId": "2642026",
+    "ean": "7908459388300",
+    "images": [
+     {
+      "imageUrl": "https://telhanorte.vteximg.com.br/arquivos/ids/1395574/Furadeira-Parafusadeira-21V-Com-Impacto-Razi-2642026-1.jpg?v=639335629642130000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 209.9,
+       "ListPrice": 209.9,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 104.95,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 2,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 209.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

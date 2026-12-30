@@ -1,0 +1,18 @@
+# The public catalogue of a VTEX store. The answer is read by the vtex_products
+# transport; the address of a product is its name in the store.
+search:
+  transport: vtex_products
+  supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+  request:
+    path: "{root}/api/catalog_system/pub/products/search"
+    query:
+      ft: { from: query.text }
+      _from: { value: "0" }
+      _to: { value: "{last}" }
+  item_url: "{product_path}"
+get_listing:
+  transport: vtex_products
+  supports: { currencies: [BRL] }
+  request:
+    path: "{root}/api/catalog_system/pub/products/search/{native_id}/p"
+  item_url: "{product_path}"

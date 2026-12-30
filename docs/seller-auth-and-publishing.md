@@ -70,7 +70,7 @@ claimed as certified.
 
 | Marketplace | Preferred authentication | Publishing path | Notes |
 |---|---|---|---|
-| Mercado Livre | OAuth 2.0 authorization code + PKCE; client credentials from a developer application; refresh token rotation | Official seller items API (create/update item, pictures, categories, attributes) | Best first API target; search API also accepts the user token instead of anonymous calls |
+| Mercado Livre | OAuth 2.0 authorization code + PKCE; client credentials from a developer application; refresh token rotation | Official seller items API (create/update item, pictures, categories, attributes) | Best first API target. The search of listings no longer answers a buyer, and reading the catalogue to compare prices needs a written permission (ADR 0011) |
 | Shopee | Seller Open Platform authorization (partner onboarding) | Official seller API | Requires partner credentials/approval; verify eligibility before coding |
 | Amazon Brasil | Selling Partner API: Login with Amazon OAuth + AWS SigV4/role | Listings Items / Feeds API | Heavy onboarding and IAM setup; separate regional requirements |
 | AliExpress | Seller Open Platform OAuth | Official seller API | Verify seller eligibility and app review |

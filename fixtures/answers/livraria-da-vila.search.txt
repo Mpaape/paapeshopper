@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "871269",
+  "productName": "Harry Potter: o Almanaque Mágico: o Livro Mágico Oficial da Série Harry Potter",
+  "brand": "Rocco",
+  "linkText": "871269-harry-potter-o-almanaque-magico-o-livr",
+  "categories": [
+   "/Livros/Crianças/Atividades e Brincadeiras/"
+  ],
+  "items": [
+   {
+    "itemId": "871269",
+    "ean": "9786555323238",
+    "images": [
+     {
+      "imageUrl": "https://livrariadavila.vteximg.com.br/arquivos/ids/9960501/9786555323238.jpg?v=639319226955830000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 229.9,
+       "ListPrice": 229.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 114.95,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 2,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 229.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "804852",
+  "productName": "Harry Potter e a Câmara Secreta",
+  "brand": "Rocco",
+  "linkText": "804852-harry-potter-e-a-camara-secreta",
+  "categories": [
+   "/Livros/Crianças/Atividades e Brincadeiras/"
+  ],
+  "items": [
+   {
+    "itemId": "804852",
+    "ean": "9786555320848",
+    "images": [
+     {
+      "imageUrl": "https://livrariadavila.vteximg.com.br/arquivos/ids/9934209/9786555320848.jpg?v=639313888768570000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 339.9,
+       "ListPrice": 339.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 84.97,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 4,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 339.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

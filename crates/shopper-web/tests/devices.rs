@@ -446,7 +446,7 @@ async fn a_page_that_refreshes_itself_does_not_start_a_search() {
             .id
     };
     let before = count().await;
-    let refreshed = get("x-refresh", "1").await.unwrap();
+    let refreshed = get("x-seen", "").await.unwrap();
     assert_eq!(refreshed.status(), StatusCode::OK);
     assert_eq!(count().await, before);
 }

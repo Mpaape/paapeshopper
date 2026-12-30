@@ -3,9 +3,10 @@
 
 use maud::{html, Html};
 use shopper_domain::ports::{AlertView, FavoriteView, PriceDrop};
-use shopper_engine::storefront::PastSearch;
+use shopper_engine::storefront::{Absent, PastSearch};
 
 use crate::ask::Ask;
+use crate::connect;
 use crate::pages::alert_reason;
 use crate::shell::{
     ago, count, department_href, icon, layout, money, offer, offer_card, search_box, Frame, Shell,
@@ -20,6 +21,8 @@ pub struct Shelves {
     pub stores: Vec<(String, Vec<String>)>,
     /// Stores that can be searched now.
     pub searchable: usize,
+    /// Stores that take no part in the searches.
+    pub absent: Vec<Absent>,
     /// Synthetic test origins that are loaded.
     pub fixtures: Vec<String>,
 }
@@ -38,6 +41,7 @@ pub fn page(shell: &Shell, shelves: &Shelves) -> Html {
         shell,
         html! {
             @if first_visit { (welcome(shell, shelves)) }
+            (connect::missing(&shelves.absent))
             (past(shell, &shelves.past))
             (found(shell, &shelves.alerts))
             (drops(shell, &shelves.drops))

@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "7752",
+  "productName": "Tênis Olympikus Delta",
+  "brand": "Olympikus",
+  "linkText": "tenis-olympikus-delta-43321122-1-062",
+  "categories": [
+   "/Masculino/Calçados/Caminhada/"
+  ],
+  "items": [
+   {
+    "itemId": "46368",
+    "ean": "7893659614161",
+    "images": [
+     {
+      "imageUrl": "https://vulcabras.vteximg.com.br/arquivos/ids/239947/TAªnis-Olympikus-Delta-Masculino.jpg?v=637853059022300000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 149.99,
+       "ListPrice": 229.99,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 12.49,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 149.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "12308",
+  "productName": "Tênis Olympikus Percurso",
+  "brand": "Olympikus",
+  "linkText": "tenis-olympikus-percurso-unissex-preto-12308",
+  "categories": [
+   "/Masculino/Calçados/Caminhada/"
+  ],
+  "items": [
+   {
+    "itemId": "70397",
+    "ean": "7894929489847",
+    "images": [
+     {
+      "imageUrl": "https://vulcabras.vteximg.com.br/arquivos/ids/374333/43432488_3-030-02.jpg?v=639186010653700000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 189.99,
+       "ListPrice": 329.99,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 15.83,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 189.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

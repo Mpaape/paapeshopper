@@ -1,0 +1,41 @@
+<!doctype html>
+<script id="__NEXT_DATA__" type="application/json">{
+ "props": {
+  "pageProps": {
+   "searchResult": {
+    "products": [
+     {
+      "name": "Ração GranPlus Performance Cães Filhotes Mini e Pequeno Frango e Arroz",
+      "url": "/racao-granplus-performance-caes-filhotes-mini-e-pequeno-frango-e-arroz-31197487/p",
+      "price": 91.99,
+      "oldPrice": 91.99,
+      "image": "//cobasi.vtexassets.com/arquivos/ids/1110493/Racao-GranPlus-Performance-Caes-Filhotes-Mini-e-Pequeno-Frango-e-Arroz-2.5kg-frente.webp?v=639179879674070000",
+      "seller": [
+       {
+        "sku": "1197487",
+        "sellerName": "Cobasi"
+       }
+      ],
+      "status": "AVAILABLE",
+      "brand": "Gran Plus"
+     },
+     {
+      "name": "Ração Fórmula Natural Fresh Meat Cães Adultos Mini e Pequeno Frango",
+      "url": "/racao-formula-natural-fresh-meat-adulto-mini-e-pequeno-frango-3934097/p",
+      "price": 59.99,
+      "oldPrice": 74.99,
+      "image": "//cobasi.vtexassets.com/arquivos/ids/1062004/Racao-Formula-Natural-Fresh-Meat-Caes-Adultos-Mini-e-Pequeno-Frango.png?v=638912022582200000",
+      "seller": [
+       {
+        "sku": "934097",
+        "sellerName": "Cobasi"
+       }
+      ],
+      "status": "AVAILABLE",
+      "brand": "Formula Natural"
+     }
+    ]
+   }
+  }
+ }
+}</script>

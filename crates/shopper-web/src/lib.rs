@@ -4,6 +4,7 @@
 
 mod ask;
 pub mod caller;
+mod connect;
 mod devices;
 mod home;
 mod offer;
@@ -86,6 +87,7 @@ pub fn routes_with(web: WebConfig) -> Router<EngineState> {
         .route("/alerts", get(alerts_page))
         .route("/ui/alerts/{id}/read", post(ui_alert_read))
         .route("/sources", get(sources_page))
+        .route("/ui/sources", post(ui_source_group))
         .route("/ui/sources/{id}/action", post(ui_source_action))
         .route("/devices/stores/{app}", get(devices::store_page))
         .route("/ui/devices", post(devices::act))
@@ -101,6 +103,14 @@ pub fn routes_with(web: WebConfig) -> Router<EngineState> {
         .route("/ui/accounts/connect", post(ui_account_connect))
         .route("/ui/accounts/{id}/verify", post(ui_account_verify))
         .route("/ui/accounts/{id}/revoke", post(ui_account_revoke))
+        .route("/connect/{source}", get(connect_page))
+        .route("/connect/{source}/callback", get(connect_callback))
+        .route(
+            "/ui/connect/{source}/permission",
+            post(ui_connect_permission),
+        )
+        .route("/ui/connect/{source}/app", post(ui_connect_app))
+        .route("/ui/connect/{source}/start", post(ui_connect_start))
         .route("/admin", get(admin_page))
         .layer(axum::middleware::from_fn_with_state(Arc::new(web), vouch))
         .layer(axum::middleware::map_response(security_headers))
@@ -480,6 +490,10 @@ async fn home_page(State(engine): State<EngineState>, caller: Caller) -> Respons
         favorites: Vec::new(),
         stores: departments(&sources),
         searchable: sources.iter().filter(|view| searchable(view)).count(),
+        absent: engine
+            .absent_stores(&principal, &[])
+            .await
+            .unwrap_or_default(),
         fixtures: sources
             .iter()
             .filter(|view| view.fixture)
@@ -542,7 +556,8 @@ async fn search_page(
             .collect::<Vec<_>>();
         return html_response(StatusCode::OK, results::start(&shell, &ask, &stores));
     }
-    let last = match caller.refreshes() {
+    // Only a person starts a search: a refresh shows the one there is.
+    let last = match caller.seen().is_some() {
         true => engine.last_search(&principal, &ask.query).await,
         false => Ok(None),
     };
@@ -559,6 +574,15 @@ async fn search_page(
         Ok(run) => run,
         Err(error) => return search_failed(&shell, &error),
     };
+    // The script says what its page already shows: when no other store has
+    // answered since, there is nothing to draw, and nothing is.
+    if let Some(seen) = caller.seen() {
+        if let Ok(status) = engine.search_status(&principal, &run.id).await {
+            if results::answers(&status) == seen {
+                return StatusCode::NO_CONTENT.into_response();
+            }
+        }
+    }
     // A store that answers at once is on the first page already.
     let _ = engine.wait_for_search(&run.id, FIRST_PAGE_WAIT).await;
     let found = match engine
@@ -773,6 +797,7 @@ async fn listing_page(
                 collections: &collections,
                 elsewhere: &elsewhere,
                 back: back.as_deref(),
+                followed: !by_device && engine.reads_one_listing(&detail.card.source_id),
                 by_device,
                 link: read.link.as_deref(),
             },
@@ -1113,25 +1138,59 @@ async fn sources_page(
     let Some((principal, token)) = session(&engine, &caller).await else {
         return to_login(&caller);
     };
-    let sources = engine.list_sources().await.unwrap_or_default();
     let shell = shell_for(&engine, &caller, &principal, &token).await;
     let devices = devices::section(&shell, &engine, &principal);
     if caller.wants_part() {
         return html_response(StatusCode::OK, devices);
     }
-    let catalog: serde_json::Value =
-        serde_json::from_str(include_str!("../../../catalog/candidates.json"))
-            .unwrap_or(serde_json::Value::Null);
+    let sources = engine.sources_for(&principal).await.unwrap_or_default();
+    let mut connections = Vec::new();
+    if let Some(id) = engine.official_source() {
+        let connection = engine.official_connection(&principal.person_id, &id).await;
+        connections.extend(connection.map(|connection| (id, connection)));
+    }
     html_response(
         StatusCode::OK,
         pages::sources(
             &shell,
             &sources,
-            &catalog,
             filter.tag.as_deref().filter(|tag| !tag.is_empty()),
+            &connections,
             &devices,
         ),
     )
+}
+
+/// Turns every store of a group on or off.
+async fn ui_source_group(
+    State(engine): State<EngineState>,
+    caller: Caller,
+    body: Bytes,
+) -> Response {
+    let Some((principal, token)) = session(&engine, &caller).await else {
+        return to_login(&caller);
+    };
+    let form = FormData::parse(&body);
+    if !verify_csrf(&token, &form) || !principal.has(Scope::AdminSources) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
+    }
+    let (group, tag) = (form.get("group").unwrap_or(""), form.get("tag"));
+    let enabled = match form.get("action") {
+        Some("enable") => true,
+        Some("disable") => false,
+        _ => return redirect("/sources"),
+    };
+    let ids: Vec<SourceId> = engine
+        .list_sources()
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|view| view.group() == group && (!enabled || pages::can_switch(view)))
+        .filter(|view| view.matches_tags(tag.as_slice()))
+        .map(|view| view.descriptor.id)
+        .collect();
+    let _ = engine.set_sources_enabled(&principal, &ids, enabled).await;
+    redirect("/sources")
 }
 
 async fn ui_source_action(
@@ -1209,10 +1268,22 @@ async fn render_accounts(
     let sources = api_key_sources(engine).await;
     let browser_sources =
         sources_with_auth(engine, shopper_domain::source::AuthKind::WebSession).await;
+    let mut official = Vec::new();
+    if let Some(id) = engine.official_source() {
+        let view = engine.official_view(principal, &id).await;
+        official.extend(view.ok().and_then(|view| view.account));
+    }
     let shell = shell_for(engine, caller, principal, token).await;
     html_response(
         StatusCode::OK,
-        pages::accounts(&shell, &accounts, &sources, &browser_sources, message),
+        pages::accounts(
+            &shell,
+            &accounts,
+            &sources,
+            &browser_sources,
+            &official,
+            message,
+        ),
     )
 }
 
@@ -1605,6 +1676,209 @@ async fn ui_account_query(
             };
             render_accounts(&engine, &caller, &principal, &token, Some(message)).await
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A store with an official API
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, Default)]
+struct ConnectQuery {
+    #[serde(default)]
+    said: Option<String>,
+}
+
+async fn connect_page(
+    State(engine): State<EngineState>,
+    caller: Caller,
+    Path(source): Path<String>,
+    Query(query): Query<ConnectQuery>,
+) -> Response {
+    let Some((principal, token)) = accounts_session(&engine, &caller).await else {
+        return to_login(&caller);
+    };
+    let Ok(source) = SourceId::parse(&source) else {
+        return not_found_page("Loja não encontrada.");
+    };
+    let Ok(view) = engine.official_view(&principal, &source).await else {
+        return not_found_page("Esta loja não tem uma conexão oficial neste servidor.");
+    };
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
+    html_response(
+        StatusCode::OK,
+        connect::page(&shell, &view, query.said.as_deref()),
+    )
+}
+
+/// Who sent a form of the connection page, when it may be acted on.
+async fn connect_form(
+    engine: &Arc<Engine>,
+    caller: &Caller,
+    source: &str,
+    body: &Bytes,
+) -> Result<(Principal, String, SourceId, FormData), Response> {
+    let Some((principal, token)) = accounts_session(engine, caller).await else {
+        return Err(to_login(caller));
+    };
+    let form = FormData::parse(body);
+    if !verify_csrf(&token, &form) {
+        return Err(forbidden_page(engine, caller, &principal, &token).await);
+    }
+    match SourceId::parse(source) {
+        Ok(source) => Ok((principal, token, source, form)),
+        Err(_) => Err(not_found_page("Loja não encontrada.")),
+    }
+}
+
+fn connect_said(source: &SourceId, word: &str) -> Response {
+    redirect(&format!("{}?said={word}", connect::href(source)))
+}
+
+fn connect_problem(error: &shopper_engine::EngineError) -> &'static str {
+    use shopper_domain::ErrorCode::*;
+    match error.code() {
+        PolicyBlocked => "nao-aceita",
+        InvalidRequest | AuthExpired | AuthRequired => "vencida",
+        _ => "fora",
+    }
+}
+
+async fn ui_connect_permission(
+    State(engine): State<EngineState>,
+    caller: Caller,
+    Path(source): Path<String>,
+    body: Bytes,
+) -> Response {
+    let (principal, token, source, form) =
+        match connect_form(&engine, &caller, &source, &body).await {
+            Ok(sent) => sent,
+            Err(response) => return response,
+        };
+    if !principal_can(&principal, Scope::AdminSources) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
+    }
+    let withdraw = form.get("action") == Some("withdraw");
+    let day = time::Date::parse(
+        form.get("granted_on").unwrap_or(""),
+        &time::format_description::well_known::Iso8601::DATE,
+    );
+    let permission = match day {
+        _ if withdraw => None,
+        Ok(day) if form.get("confirm") == Some("yes") => {
+            Some((form.get("reference").unwrap_or(""), day))
+        }
+        _ => return connect_said(&source, "dados"),
+    };
+    match engine
+        .record_permission(&principal, &source, permission)
+        .await
+    {
+        Ok(()) if withdraw => connect_said(&source, "retirada"),
+        Ok(()) => connect_said(&source, "autorizacao"),
+        Err(_) => connect_said(&source, "dados"),
+    }
+}
+
+async fn ui_connect_app(
+    State(engine): State<EngineState>,
+    caller: Caller,
+    Path(source): Path<String>,
+    body: Bytes,
+) -> Response {
+    let (principal, token, source, form) =
+        match connect_form(&engine, &caller, &source, &body).await {
+            Ok(sent) => sent,
+            Err(response) => return response,
+        };
+    if !principal_can(&principal, Scope::AdminSources) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
+    }
+    let stored = engine
+        .set_official_app(
+            &principal,
+            &source,
+            form.get("client_id").unwrap_or(""),
+            form.get("client_secret").unwrap_or(""),
+        )
+        .await;
+    connect_said(
+        &source,
+        if stored.is_ok() {
+            "aplicativo"
+        } else {
+            "dados"
+        },
+    )
+}
+
+async fn ui_connect_start(
+    State(engine): State<EngineState>,
+    caller: Caller,
+    Path(source): Path<String>,
+    body: Bytes,
+) -> Response {
+    let (principal, token, source, _) = match connect_form(&engine, &caller, &source, &body).await {
+        Ok(sent) => sent,
+        Err(response) => return response,
+    };
+    if !principal_can(&principal, Scope::AccountsManage) {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
+    }
+    let address = match engine.start_connection(&principal, &source).await {
+        Ok(address) => address,
+        Err(error) => return connect_said(&source, connect_problem(&error)),
+    };
+    let Ok(view) = engine.official_view(&principal, &source).await else {
+        return not_found_page("Loja não encontrada.");
+    };
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
+    html_response(StatusCode::OK, connect::leaving(&shell, &view, &address))
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct CallbackQuery {
+    #[serde(default)]
+    code: String,
+    #[serde(default)]
+    state: String,
+    /// Set by the link of this server, so the page is shown only once.
+    #[serde(default)]
+    here: Option<String>,
+}
+
+async fn connect_callback(
+    State(engine): State<EngineState>,
+    caller: Caller,
+    Path(source): Path<String>,
+    Query(query): Query<CallbackQuery>,
+) -> Response {
+    let Ok(source) = SourceId::parse(&source) else {
+        return not_found_page("Loja não encontrada.");
+    };
+    let Some((principal, _)) = accounts_session(&engine, &caller).await else {
+        if query.here.is_some() {
+            return redirect("/login");
+        }
+        let fields: String = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("code", &query.code)
+            .append_pair("state", &query.state)
+            .append_pair("here", "1")
+            .finish();
+        return html_response(
+            StatusCode::OK,
+            connect::returning(&format!("{}/callback?{fields}", connect::href(&source))),
+        );
+    };
+    if query.code.is_empty() {
+        return connect_said(&source, "recusada");
+    }
+    match engine
+        .finish_connection(&principal, &source, &query.state, &query.code)
+        .await
+    {
+        Ok(()) => connect_said(&source, "conectada"),
+        Err(error) => connect_said(&source, connect_problem(&error)),
     }
 }
 

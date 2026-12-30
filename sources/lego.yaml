@@ -1,0 +1,19 @@
+schema_version: 1
+id: lego
+name: "LEGO"
+version: 0.1.0
+type: retail
+domains: ["www.lego.com.br", "lego.com.br"]
+platform:
+  kind: vtex_search
+ask: "star"
+policy:
+  access_basis: public_html
+  # robots.txt closes the search pages and says nothing of this address: a
+  # person decides whether to turn the store on.
+  enabled: false
+  min_interval_ms: 1500
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000

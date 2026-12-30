@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "56855",
+  "productName": "Café em Cápsula L'OR Espresso Hazelnut 52g",
+  "brand": "L'OR",
+  "linkText": "cafe-em-capsula-l-or-espresso-hazelnut-4015",
+  "categories": [
+   "/Mercearia/Cafés, chás e achocolatados/Cápsula/"
+  ],
+  "items": [
+   {
+    "itemId": "56695",
+    "ean": "8711000712580",
+    "images": [
+     {
+      "imageUrl": "https://atacadaobr.vteximg.com.br/arquivos/ids/2312998/g.jpg.jpg?v=639325919888970000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 16.9,
+       "ListPrice": 16.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 16.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 16.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "169755",
+  "productName": "Café em Cápsula L'OR Espresso Santorini 52g",
+  "brand": "L'OR",
+  "linkText": "cafe-em-capsula-l-or-espresso-santorini-16409",
+  "categories": [
+   "/Mercearia/Cafés, chás e achocolatados/Cápsula/"
+  ],
+  "items": [
+   {
+    "itemId": "62743",
+    "ean": "8711000603697",
+    "images": [
+     {
+      "imageUrl": "https://atacadaobr.vteximg.com.br/arquivos/ids/2321204/g.jpg.jpg?v=639325962358300000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 16.9,
+       "ListPrice": 16.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 16.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 16.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

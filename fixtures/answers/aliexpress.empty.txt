@@ -1,0 +1,37 @@
+<!doctype html>
+<script>window._dida_config_ = {}; window._dida_config_._init_data_= { data: {"mods":{"itemList":{
+ "content": [
+  {
+   "productId": "1005003072254281",
+   "title": {
+    "displayTitle": "Pulseira de relógio de borracha de liberação rápida pulseira"
+   },
+   "image": {
+    "imgUrl": "//ae-pic-a1.aliexpress-media.com/kf/S83a0e2f673ec4fa1b4da1c20e1d92b0dJ.jpg"
+   },
+   "prices": {
+    "salePrice": {
+     "formattedPrice": "R$ 31,79",
+     "cent": 3179,
+     "currencyCode": "BRL"
+    }
+   }
+  },
+  {
+   "productId": "1005002004103676",
+   "title": {
+    "displayTitle": "XPPen Deco Mini7W V2 Novo Tablet Gráfico Bluetooth Sem Fio, "
+   },
+   "image": {
+    "imgUrl": "//ae-pic-a1.aliexpress-media.com/kf/Sd4b617d2acb34d5ab7d8abab4606ab2eZ.jpg"
+   },
+   "prices": {
+    "salePrice": {
+     "formattedPrice": "R$ 332,53",
+     "cent": 33253,
+     "currencyCode": "BRL"
+    }
+   }
+  }
+ ]
+},"rest":true}} }</script>

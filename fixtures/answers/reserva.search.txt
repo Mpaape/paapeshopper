@@ -1,0 +1,120 @@
+{
+ "products": [
+  {
+   "productId": "39597",
+   "productName": "Polo Piquet Classica",
+   "brand": "RESERVA",
+   "linkText": "polo-piquet-classica-0067587-312",
+   "categories": [
+    "/Reserva/Masculino/Polos/Coleção/"
+   ],
+   "items": [
+    {
+     "itemId": "413202",
+     "ean": "006758731205",
+     "images": [
+      {
+       "imageUrl": "https://lojausereserva.vtexassets.com/arquivos/ids/12960189/0067587312_01.jpg?v=639205133896930000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": false,
+       "commertialOffer": {
+        "Price": 299,
+        "ListPrice": 299,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 149.5,
+          "InterestRate": 0,
+          "NumberOfInstallments": 2,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 299,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "89229",
+   "productName": "Polo Regular Soft Touch",
+   "brand": "RESERVA",
+   "linkText": "polo-regular-soft-touch-0098397-040",
+   "categories": [
+    "/Reserva/Masculino/Polos/Coleção/"
+   ],
+   "items": [
+    {
+     "itemId": "595854",
+     "ean": "009839704005",
+     "images": [
+      {
+       "imageUrl": "https://lojausereserva.vtexassets.com/arquivos/ids/12436039/0098397040_01.jpg?v=639071926463930000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 459,
+        "ListPrice": 459,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 114.75,
+          "InterestRate": 0,
+          "NumberOfInstallments": 4,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 459,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      },
+      {
+       "sellerId": "2",
+       "sellerName": "Loja Parceira Exemplo",
+       "sellerDefault": false,
+       "commertialOffer": {
+        "Price": 459,
+        "ListPrice": 459,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 114.75,
+          "InterestRate": 0,
+          "NumberOfInstallments": 4,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 459,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

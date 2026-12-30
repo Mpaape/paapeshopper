@@ -1,35 +1,41 @@
 schema_version: 1
 id: aliexpress
-name: AliExpress
+name: "AliExpress"
 version: 0.1.0
 type: marketplace
-domains: ["aliexpress.com"]
-# Read only by a paired Android device of the person who searches. The page is
-# not collected: the operation below exists because the contract asks for one,
-# and stays disabled.
+domains: ["pt.aliexpress.com", "aliexpress.com"]
+image_domains: ["aliexpress-media.com"]
+ask: "ssd"
 policy:
-  access_basis: user_session
-  enabled: false
-  max_concurrent: 1
-  min_interval_ms: 1500
-  cache_ttl_seconds: 300
-  detail_cache_ttl_seconds: 300
-  request_timeout_ms: 15000
-  max_body_bytes: 3000000
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 5000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
 operations:
   search:
-    transport: http_html
-    auth: web_session
-    supports:
-      filters: [text]
-      currencies: [BRL, USD]
+    transport: http_embedded_json
+    script: { after: '"itemList":' }
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
     request:
-      method: GET
-      path: /
-      query:
-        SearchText: { from: query.text }
-    items: { css: ".search-item" }
+      path: /w/wholesale-{query}.html
+    # It answers any word with something else and does not say so.
+    require_words: true
+    items: { json: "content" }
+    max_items: 24
+    # One listing has many sizes, and the price is of the cheapest offer in it.
+    price_kind: from
+    item_url: "/item/{native_id}.html"
     fields:
-      native_id: { css: ".search-item", attr: "data-id", required: true }
-      title: { css: "h3", required: true }
-      url: { css: "a", attr: "href", transform: absolute_url }
+      native_id: { json: "productId", required: true }
+      title: { json: "title.displayTitle", required: true, transform: [decode_html, collapse_whitespace] }
+      # The store picks the currency by where it is read from: only an amount
+      # written in reais is one.
+      price:
+        json: "prices.salePrice.formattedPrice"
+        transform:
+          - { type: regex_extract, pattern: '^R\$\s*([\d.]+,\d{2})$' }
+          - { type: money, locale: pt-BR, currency: BRL }
+      image: { json: "image.imgUrl", transform: absolute_url }

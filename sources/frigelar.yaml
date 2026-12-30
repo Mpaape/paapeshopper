@@ -1,0 +1,18 @@
+schema_version: 1
+id: frigelar
+name: "Frigelar"
+version: 0.1.0
+type: specialized
+domains: ["www.frigelar.com.br", "frigelar.com.br"]
+platform: { kind: oracle_commerce, page_size: 12 }
+ask: "split"
+policy:
+  access_basis: public_html
+  # robots.txt closes the search pages and says nothing of this address: a
+  # person decides whether to turn the store on.
+  enabled: false
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000

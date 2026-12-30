@@ -1,0 +1,56 @@
+<!doctype html>
+<div class="produtoWrapper" key="162473" slug="adaptador-lynus-afl-6cp-para-motosserra-6-para-furadeira-00000523-0">
+<div class="imagem" key="162473" slug="adaptador-lynus-afl-6cp-para-motosserra-6-para-furadeira-00000523-0">
+<img alt="387775_adaptador_motosserra_para_furadeira_6_afl_6cp" id="img-icon-cart-162473" loading="lazy" src="/shared/img/produto/thumbnail/387775_adaptador_motosserra_para_furadeira_6_afl_6cp.jpg"/>
+<div class="produto-162473 produto">
+<a alt='Adaptador Lynus AFL-6CP para motosserra 6" para furadeira' href="/p/adaptador-lynus-afl-6cp-para-motosserra-6-para-furadeira-00000523-0" title='Adaptador Lynus AFL-6CP para motosserra 6" para furadeira'><img alt='Adaptador Lynus AFL-6CP para motosserra 6" para furadeira' class="img-webp lazy" data-original="/shared/img/produto/grande/387775_adaptador_motosserra_para_furadeira_6_afl_6cp.jpg" data-webp="/shared/img/produto/grande/387775_adaptador_motosserra_para_furadeira_6_afl_6cp.webp" height="155" loading="lazy" title='Adaptador Lynus AFL-6CP para motosserra 6" para furadeira' width="155"/></a>
+</div>
+<div class="parcelamento-msg">
+<ul>
+<li> 2x de R$43,45 s/ juros</li>
+</ul>
+</div>
+</div>
+<div class="infos" key="162473" slug="adaptador-lynus-afl-6cp-para-motosserra-6-para-furadeira-00000523-0">
+<div class="texto">
+<h3><a alt='Adaptador Lynus AFL-6CP para motosserra 6" para furadeira' href="/p/adaptador-lynus-afl-6cp-para-motosserra-6-para-furadeira-00000523-0" title='Adaptador Lynus AFL-6CP para motosserra 6" para furadeira'>Adaptador Lynus AFL-6CP para motosserra 6" para furadeira</a></h3>
+<div class="rating-produto">
+<i class="fa fa-star"></i>
+<i class="fa fa-star"></i>
+<i class="fa fa-star"></i>
+<i class="fa fa-star"></i>
+<i class="fa fa-star"></i>
+</div>
+</div>
+<div class="valor">
+<div class="valor_de ln_2">R$ 102,24</div>
+<div class="valor-total"><span>R$ </span>82<span>,56</span> <span class="flag-forma-pagamento"><br/></span></div>
+</div>
+<form class="storageCartData" id="storageCartData[]" key="162473" name="storageCartData[]">
+ </form>
+<div class="btn-comprar-direto btn_adiciona_carrinho" id="btn-add-carrinho-162473" key="162473" var="1"><i class="fa fa-shopping-cart"></i></div>
+</div>
+</div>
+<div class="produtoWrapper" key="182694" slug="combo-dewalt-furadeira-parafusadeira-impacto-1-2-dcd7781-parafusadeira-impacto-1-4-dcf7871-dck276d2-br">
+<div class="imagem" key="182694" slug="combo-dewalt-furadeira-parafusadeira-impacto-1-2-dcd7781-parafusadeira-impacto-1-4-dcf7871-dck276d2-br">
+<img alt="571784_combo_furadeira_parafusadeira_de_impacto_1_2_dcd7781_parafusadeira_de_impacto_1_4_dcf7871_20v_max_dck276d2" id="img-icon-cart-182694" loading="lazy" src="/shared/img/produto/thumbnail/571784_combo_furadeira_parafusadeira_de_impacto_1_2_dcd7781_parafusadeira_de_impacto_1_4_dcf7871_20v_max_dck276d2.jpg"/>
+<div class="produto-182694 produto">
+<a alt='Combo Dewalt Furadeira Parafusadeira impacto 1/2" DCD7781 + Parafusadeira impacto 1/4" DCF7871' href="/p/combo-dewalt-furadeira-parafusadeira-impacto-1-2-dcd7781-parafusadeira-impacto-1-4-dcf7871-dck276d2-br" title='Combo Dewalt Furadeira Parafusadeira impacto 1/2" DCD7781 + Parafusadeira impacto 1/4" DCF7871'><img alt='Combo Dewalt Furadeira Parafusadeira impacto 1/2" DCD7781 + Parafusadeira impacto 1/4" DCF7871' class="img-webp lazy" data-original="/shared/img/produto/grande/571784_combo_furadeira_parafusadeira_de_impacto_1_2_dcd7781_parafusadeira_de_impacto_1_4_dcf7871_20v_max_dck276d2.jpg" data-webp="/shared/img/produto/grande/571784_combo_furadeira_parafusadeira_de_impacto_1_2_dcd7781_parafusadeira_de_impacto_1_4_dcf7871_20v_max_dck276d2.webp" height="155" loading="lazy" title='Combo Dewalt Furadeira Parafusadeira impacto 1/2" DCD7781 + Parafusadeira impacto 1/4" DCF7871' width="155"/></a>
+</div>
+</div>
+<div class="infos" key="182694" slug="combo-dewalt-furadeira-parafusadeira-impacto-1-2-dcd7781-parafusadeira-impacto-1-4-dcf7871-dck276d2-br">
+<div class="texto">
+<h3><a alt='Combo Dewalt Furadeira Parafusadeira impacto 1/2" DCD7781 + Parafusadeira impacto 1/4" DCF7871' href="/p/combo-dewalt-furadeira-parafusadeira-impacto-1-2-dcd7781-parafusadeira-impacto-1-4-dcf7871-dck276d2-br" title='Combo Dewalt Furadeira Parafusadeira impacto 1/2" DCD7781 + Parafusadeira impacto 1/4" DCF7871'>Combo Dewalt Furadeira Parafusadeira impacto 1/2" DCD7781...</a></h3>
+<div class="rating-produto">
+</div>
+</div>
+<div class="valor">
+<div class="valor_de ln_3">R$ 1.881,18</div>
+<div class="valor-total ln_2"><span>R$ </span>1.599<span>,00</span></div>
+<div class="parcela">ou 10x de R$159,90 s/ juros</div>
+</div>
+<form class="storageCartData" id="storageCartData[]" key="182694" name="storageCartData[]">
+ </form>
+<div class="btn-comprar-direto btn_adiciona_carrinho" id="btn-add-carrinho-182694" key="182694" var="1"><i class="fa fa-shopping-cart"></i></div>
+</div>
+</div>

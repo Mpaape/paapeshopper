@@ -1,0 +1,4 @@
+{"keywords":"snes","paging":{"total":3,"limit":10,"offset":0},"results":[
+ {"id":"MLB90000001","status":"active","domain_id":"MLB-GAME_CONSOLES","name":"Console Super Nintendo Exemplo"},
+ {"id":"MLB90000002","status":"active","domain_id":"MLB-GAME_CONSOLES","name":"Controle Super Nintendo Exemplo"},
+ {"id":"MLB90000003","status":"active","domain_id":"MLB-GAME_CONSOLES","name":"Cartucho sem oferta Exemplo"}]}

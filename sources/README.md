@@ -1,17 +1,26 @@
 # Reviewed source manifests
 
-This directory holds **reviewed, real-origin manifests** shipped with a
-release. It is intentionally empty of real origins in this build: no origin
-has completed the authorization and certification gates of
-`docs/certification-matrix.md`, and listing a name here without evidence would
-claim coverage that does not exist.
+One small manifest for each real store shipped with a release. Most of them
+name a **platform** (`platform: { kind: vtex_catalog }`), whose operations are
+written once in `crates/shopper-extract/platforms/`; the rest describe their own
+page.
+
+- `enabled: true` is on from the start. `enabled: false` with an access basis
+  that permits collection comes turned off, says why in a comment and in the
+  catalogue, and a person may turn it on.
+- `carrefour` and `havan` have no `search`: their robots.txt closes it.
+- `ask` is a word the store certainly sells, used by probes and by
+  `paapeshopperd source ask`.
+
+To see whether they still answer:
+
+```sh
+paapeshopperd source ask                    # one search each, and what changed
+paapeshopperd source ask --full --only waz  # also an empty word, one listing, link and picture
+```
 
 The synthetic origins used by tests and local exploration live in
-`../fixtures/sources/` (`loja-exemplo`, `classificados-exemplo`,
-`fonte-expirada`) on `example.invalid`; they are always loaded with
-`--fixtures` and marked as fixtures.
+`../fixtures/sources/` and are only loaded with `--fixtures`.
 
-See `docs/source-manifest.md` for the manifest contract and the steps to add a
-reviewed source, and `docs/certification-matrix.md` for the evidence each
-origin needs before it can be marked certified for `search`, `get_listing` or
-watch operations.
+See `docs/source-manifest.md` for the format and the steps to add a store, and
+`docs/certification-matrix.md` for the evidence each one needs.

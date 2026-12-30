@@ -1,0 +1,17 @@
+# The search API of a VTEX store, for the ones whose robots.txt closes the
+# `ft=` addresses of the catalogue and leaves this one open.
+search:
+  transport: vtex_products
+  supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+  request:
+    path: "{root}/api/io/_v/api/intelligent-search/product_search/"
+    query:
+      query: { from: query.text }
+      count: { value: "{page_size}" }
+  item_url: "{product_path}"
+get_listing:
+  transport: vtex_products
+  supports: { currencies: [BRL] }
+  request:
+    path: "{root}/api/catalog_system/pub/products/search/{native_id}/p"
+  item_url: "{product_path}"

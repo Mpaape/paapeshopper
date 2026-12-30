@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "1003168175",
+  "productName": "LEGO - Minecraft - O Encontro com o Guarda - 21274",
+  "brand": "LEGO",
+  "linkText": "lego-minecraft-o-encontro-com-o-guarda-21274",
+  "categories": [
+   "/BRINQUEDOS/BLOCOS DE MONTAR/LEGO/"
+  ],
+  "items": [
+   {
+    "itemId": "1003044977",
+    "ean": "673419404747",
+    "images": [
+     {
+      "imageUrl": "https://rihappy.vteximg.com.br/arquivos/ids/8346704/LEGO---Minecraft---O-Encontro-com-o-Guarda---21274-0.jpg?v=638846683679570000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 114.99,
+       "ListPrice": 199.99,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 38.33,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 3,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 109.24,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "1003073031",
+  "productName": "LEGO - Minecraft - A Batalha de Lava no Nether - 21266",
+  "brand": "LEGO",
+  "linkText": "lego-minecraft-a-batalha-de-lava-no-nether-21266",
+  "categories": [
+   "/BRINQUEDOS/BLOCOS DE MONTAR/LEGO/"
+  ],
+  "items": [
+   {
+    "itemId": "1002940917",
+    "ean": "673419404662",
+    "images": [
+     {
+      "imageUrl": "https://rihappy.vteximg.com.br/arquivos/ids/7114937/LEGO---Minecraft---A-Batalha-de-Lava-no-Nether---21266-0.jpg?v=639329594903470000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 48.99,
+       "ListPrice": 89.99,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 48.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 46.54,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

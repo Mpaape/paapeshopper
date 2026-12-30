@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "48736",
+  "productName": "Ar Condicionado Split Teto Inverter LG 36.000 Btus Frio 220v R-32",
+  "brand": "LG",
+  "linkText": "ar-condicionado-split-teto-inverter-lg-36-000-btus-frio-220v-r-32",
+  "categories": [
+   "/Ar Condicionado/Ar Condicionado Piso Teto/36.000 BTU h/"
+  ],
+  "items": [
+   {
+    "itemId": "48736",
+    "ean": "7893299966552",
+    "images": [
+     {
+      "imageUrl": "https://climario.vteximg.com.br/arquivos/ids/204643/ar-condicionado-split-teto-inverter-lg-f-220v-r32-08.jpg?v=639046035457230000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 9227.16,
+       "ListPrice": 10485.41,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 922.71,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 8119.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "30831",
+  "productName": "Ar Condicionado Split Cassete Inverter LG 47.000 Btus Quente e Frio 220v",
+  "brand": "LG",
+  "linkText": "ar-condicionado-split-cassete-inverter-lg-47-000-btus-quente-e-frio-220v-atuw48gmlp1-awgzbrz",
+  "categories": [
+   "/Ar Condicionado/Ar Condicionado Hi Wall Inverter/"
+  ],
+  "items": [
+   {
+    "itemId": "30831",
+    "ean": "7893299925320",
+    "images": [
+     {
+      "imageUrl": "https://climario.vteximg.com.br/arquivos/ids/189690/kit.png?v=638213149234330000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 22999.0,
+       "ListPrice": 22999.0,
+       "AvailableQuantity": 1,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 2299.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 20239.12,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

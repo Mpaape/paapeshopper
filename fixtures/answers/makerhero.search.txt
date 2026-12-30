@@ -1,0 +1,48 @@
+[
+ {
+  "id": 592312,
+  "name": "Arduino Leonardo com Headers",
+  "permalink": "https://www.makerhero.com/produto/arduino-leonardo-com-headers/",
+  "is_in_stock": true,
+  "prices": {
+   "price": "22990",
+   "regular_price": "22990",
+   "currency_code": "BRL",
+   "currency_minor_unit": 2
+  },
+  "images": [
+   {
+    "src": "https://www.makerhero.com/wp-content/uploads/2026/02/Arduino-Leonardo-com-Headers-USB-1AC60-prod-foto-2.png"
+   }
+  ],
+  "categories": [
+   {
+    "name": "Arduino"
+   }
+  ],
+  "brands": []
+ },
+ {
+  "id": 592305,
+  "name": "Kit Arduino Uno Q Basic",
+  "permalink": "https://www.makerhero.com/produto/kit-arduino-uno-q-basic/",
+  "is_in_stock": false,
+  "prices": {
+   "price": "86490",
+   "regular_price": "86490",
+   "currency_code": "BRL",
+   "currency_minor_unit": 2
+  },
+  "images": [
+   {
+    "src": "https://www.makerhero.com/wp-content/uploads/2026/02/Kit-Arduino-Uno-Q-Basic-1AK30-prod-foto-1-.png"
+   }
+  ],
+  "categories": [
+   {
+    "name": "Arduino"
+   }
+  ],
+  "brands": []
+ }
+]

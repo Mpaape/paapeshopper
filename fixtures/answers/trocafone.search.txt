@@ -1,0 +1,96 @@
+{
+ "products": [
+  {
+   "productId": "74356",
+   "productName": "iPhone 14 128GB",
+   "brand": "Apple",
+   "linkText": "iphone-14-128gb",
+   "categories": [
+    "/Smartphones/Smartphones/Apple/iPhone 14/"
+   ],
+   "items": [
+    {
+     "itemId": "40761",
+     "ean": "194253488071",
+     "images": [
+      {
+       "imageUrl": "https://trocafone.vtexassets.com/arquivos/ids/440986/smpapl0033meno-p.jpg?v=639094496053600000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 2579,
+        "ListPrice": 3169,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 257.9,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 2269.52,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "95201",
+   "productName": "iPhone 16 Pro Max 256GB",
+   "brand": "Apple",
+   "linkText": "iphone-16-pro-max-256gb",
+   "categories": [
+    "/Smartphones/Smartphones/Apple/iPhone 16 Pro Max/"
+   ],
+   "items": [
+    {
+     "itemId": "70553",
+     "ean": "",
+     "images": [
+      {
+       "imageUrl": "https://trocafone.vtexassets.com/arquivos/ids/423972/smpapl0396tide-p.jpg?v=638857675452600000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 6289,
+        "ListPrice": 7739,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 628.9,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 5534.32,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

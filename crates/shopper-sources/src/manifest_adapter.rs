@@ -11,16 +11,25 @@ use shopper_domain::source::{
 };
 use shopper_domain::{ErrorCode, ListingDraft, SourceError, ValidatedUrl};
 use shopper_extract::execute::{
-    build_listing_request, build_search_request, extract_listing, extract_search_page,
+    build_listing_request, build_search_request, empty_page, extract_listing, extract_search_page,
     resolve_native_from_url,
 };
 use shopper_extract::{CompiledOperation, CompiledSource};
+use tokio::sync::Semaphore;
 
 use crate::policy::SourceGate;
 use crate::transport::{FetchRequest, Fetcher};
 
+/// Pages are read one at a time in the whole process: a page of megabytes
+/// takes many times its size while it is read, and a search asks dozens of
+/// stores.
+static READING: Semaphore = Semaphore::const_new(1);
+
+/// Word asked by a probe when the manifest names none.
+const PROBE_WORD: &str = "teste";
+
 pub struct ManifestAdapter {
-    source: CompiledSource,
+    source: Arc<CompiledSource>,
     fetcher: Arc<dyn Fetcher>,
     gate: SourceGate,
     credentials: Option<Arc<dyn AccountSecretResolver>>,
@@ -39,7 +48,7 @@ impl ManifestAdapter {
         let policy = &source.descriptor.policy;
         let gate = SourceGate::new(policy.max_concurrent, policy.min_interval_ms);
         Self {
-            source,
+            source: Arc::new(source),
             fetcher,
             gate,
             credentials,
@@ -51,12 +60,20 @@ impl ManifestAdapter {
     }
 
     fn require_collectible(&self) -> Result<(), SourceError> {
-        if self.source.descriptor.policy.permits_collection() {
+        // Whether the store is on is for who runs this to say, and the engine
+        // asks before it calls. Whether it may be read at all is settled here.
+        if self
+            .source
+            .descriptor
+            .policy
+            .access_basis
+            .permits_collection()
+        {
             Ok(())
         } else {
             Err(SourceError::new(
                 ErrorCode::PolicyBlocked,
-                "source is not authorized for collection (access basis under review, disabled or forbidden)",
+                "source is not authorized for collection (access basis under review or forbidden)",
             ))
         }
     }
@@ -116,18 +133,39 @@ impl ManifestAdapter {
             .await
     }
 
+    /// Reads what a page says, away from the threads that answer requests.
+    async fn extract<T: Send + 'static>(
+        &self,
+        read: impl FnOnce(&CompiledSource) -> Result<T, SourceError> + Send + 'static,
+    ) -> Result<T, SourceError> {
+        let turn = READING.acquire().await;
+        let source = self.source.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            let _turn = turn;
+            read(&source)
+        });
+        result.await.unwrap_or_else(|_| {
+            Err(SourceError::new(
+                ErrorCode::InternalError,
+                "reading the page failed",
+            ))
+        })
+    }
+
+    /// The body of a page, or nothing when a 404 is how this store says so.
     async fn read_page(
         &self,
         ctx: &ReadContext,
         op: &CompiledOperation,
         url: &ValidatedUrl,
-    ) -> Result<String, SourceError> {
+    ) -> Result<Option<String>, SourceError> {
         let policy = &self.source.descriptor.policy;
         let timeout_ms = self.timeout_for(ctx)?;
         let request = FetchRequest {
             url: url.clone(),
             timeout_ms,
             max_body_bytes: policy.max_body_bytes,
+            missing_is_answer: op.missing_is_empty,
             headers: self.credential_headers(ctx, op).await?,
         };
         let _permit = self.gate.acquire().await;
@@ -137,9 +175,21 @@ impl ManifestAdapter {
                 ErrorCode::UpstreamTimeout,
                 "the source did not answer before the deadline",
             )),
-            Ok(result) => result.map(|response| response.body),
+            Ok(result) => result.map(|response| (response.status != 404).then_some(response.body)),
         }
     }
+}
+
+fn operation(
+    source: &CompiledSource,
+    name: OperationName,
+) -> Result<&CompiledOperation, SourceError> {
+    source.operation(name).ok_or_else(|| {
+        SourceError::new(
+            ErrorCode::UnsupportedOperation,
+            "this source does not declare the operation",
+        )
+    })
 }
 
 #[async_trait]
@@ -167,8 +217,15 @@ impl SourceAdapter for ManifestAdapter {
             ));
         }
         let url = build_search_request(&self.source, op, query)?;
-        let body = self.read_page(ctx, op, &url).await?;
-        extract_search_page(&self.source, op, &url, query, &body)
+        let Some(body) = self.read_page(ctx, op, &url).await? else {
+            return Ok(empty_page(op));
+        };
+        let query = query.clone();
+        self.extract(move |source| {
+            let op = operation(source, OperationName::Search)?;
+            extract_search_page(source, op, &url, &query, &body)
+        })
+        .await
     }
 
     async fn get_listing(
@@ -190,8 +247,14 @@ impl SourceAdapter for ManifestAdapter {
             ));
         }
         let url = build_listing_request(&self.source, op, native_id)?;
-        let body = self.read_page(ctx, op, &url).await?;
-        let draft = extract_listing(&self.source, op, &url, native_id.trim(), &body)?;
+        let body = self.read_page(ctx, op, &url).await?.unwrap_or_default();
+        let wanted = native_id.trim().to_owned();
+        let draft = self
+            .extract(move |source| {
+                let op = operation(source, OperationName::GetListing)?;
+                extract_listing(source, op, &url, &wanted, &body)
+            })
+            .await?;
         if draft.native_id.trim() != native_id.trim() {
             return Err(SourceError::new(
                 ErrorCode::InvalidPayload,
@@ -207,14 +270,8 @@ impl SourceAdapter for ManifestAdapter {
         url: &ValidatedUrl,
     ) -> Result<ResolvedNativeKey, SourceError> {
         self.require_collectible()?;
-        if !self
-            .source
-            .descriptor
-            .operation_is_executable(OperationName::GetListing)
-            && !self
-                .source
-                .descriptor
-                .operation_is_executable(OperationName::Search)
+        if !self.source.descriptor.supports(OperationName::GetListing)
+            && !self.source.descriptor.supports(OperationName::Search)
         {
             return Err(SourceError::new(
                 ErrorCode::UnsupportedOperation,
@@ -233,7 +290,11 @@ impl SourceAdapter for ManifestAdapter {
     async fn probe(&self, ctx: &ReadContext) -> Result<SourceHealth, SourceError> {
         self.require_collectible()?;
         let query = SourceQuery {
-            text: "teste".to_owned(),
+            text: self
+                .source
+                .ask
+                .clone()
+                .unwrap_or_else(|| PROBE_WORD.to_owned()),
             page: 1,
             min_price: None,
             max_price: None,

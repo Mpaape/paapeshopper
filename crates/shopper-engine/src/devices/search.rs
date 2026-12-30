@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use shopper_domain::devices::Stage;
 use shopper_domain::filters::{evaluate_local_filters, FilterVerdict};
+use shopper_domain::matching::{Wanted, WordMatch};
 use shopper_domain::search::{ListingCard, SearchRun, SearchState, SourceRunState, SourceStatus};
 use shopper_domain::{ErrorCode, SourceError, SourceId};
 use tokio::sync::watch;
@@ -28,7 +29,9 @@ pub(crate) async fn run_on_device(
     mut status: SourceStatus,
 ) -> SourceContribution {
     let started = Instant::now();
+    let wanted = Wanted::new(&run.request.query);
     let mut eligible: Vec<ListingCard> = Vec::new();
+    let mut beside: Vec<ListingCard> = Vec::new();
     let mut excluded: BTreeMap<String, u32> = BTreeMap::new();
     let mut error = standing.error(name);
     // Without a letter or a digit an application cannot tell which list it
@@ -54,6 +57,9 @@ pub(crate) async fn run_on_device(
             let mut fresh = Vec::new();
             for card in &now.cards[taken..] {
                 match evaluate_local_filters(card, &run.request.filters) {
+                    FilterVerdict::Eligible if wanted.judge(card) == WordMatch::None => {
+                        beside.push(card.clone());
+                    }
                     FilterVerdict::Eligible => fresh.push(card.clone()),
                     FilterVerdict::Excluded(reason) => {
                         *excluded.entry(reason.to_owned()).or_insert(0) += 1;
@@ -108,7 +114,7 @@ pub(crate) async fn run_on_device(
             status.error_code = Some(ErrorCode::Cancelled);
         }
         // What was read stands; the message says that the list may be longer.
-        Some(error) if !eligible.is_empty() => {
+        Some(error) if !eligible.is_empty() || !beside.is_empty() => {
             status.status = SourceRunState::Ok;
             status.message = Some(format!("Lista incompleta. {}", error.message));
         }
@@ -127,6 +133,8 @@ pub(crate) async fn run_on_device(
     SourceContribution {
         status,
         eligible,
+        beside,
         excluded,
+        silent: None,
     }
 }

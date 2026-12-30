@@ -60,6 +60,7 @@ impl Ask {
                 "max" => max = value,
                 "sort" => ask.order = SortOrder::parse(&value).unwrap_or_default(),
                 "view" => ask.list = value == "list",
+                "words" => ask.refinement.part_of_words = value == "part",
                 "page" => ask.page = value.parse().unwrap_or(1),
                 name => {
                     if let Some(facet) = Facet::parse(name) {
@@ -113,6 +114,9 @@ impl Ask {
         if let Some(max) = &self.refinement.max_price {
             out.append_pair("max", &price_text(max));
         }
+        if self.refinement.part_of_words {
+            out.append_pair("words", "part");
+        }
         if self.order != SortOrder::Relevance {
             if let Some((_, name, _)) = ORDERS.iter().find(|(order, ..)| *order == self.order) {
                 out.append_pair("sort", name);
@@ -145,6 +149,11 @@ impl Ask {
             next.refinement.min_price = min;
             next.refinement.max_price = max;
         })
+    }
+
+    /// With the listings that have only part of the words, or without them.
+    pub fn with_part_of_words(&self, shown: bool) -> Self {
+        self.with(|next| next.refinement.part_of_words = shown)
     }
 
     pub fn ordered(&self, order: SortOrder) -> Self {
@@ -262,14 +271,14 @@ mod tests {
 
     #[test]
     fn an_address_says_the_whole_page_and_reads_back_the_same() {
-        let raw = "q=snes++original&store=loja-a&store=loja-b&condition=used&min=99,90&max=1.099&sort=price_asc&view=list&page=3";
+        let raw = "q=snes++original&store=loja-a&store=loja-b&condition=used&min=99,90&max=1.099&words=part&sort=price_asc&view=list&page=3";
         let ask = Ask::parse(raw);
         assert_eq!(ask.query, "snes original");
         assert_eq!(ask.refinement.len(), 4);
         let href = ask.href();
         assert_eq!(
             href,
-            "/search?q=snes+original&store=loja-a&store=loja-b&condition=used&min=99%2C90&max=1099&sort=price_asc&view=list&page=3"
+            "/search?q=snes+original&store=loja-a&store=loja-b&condition=used&min=99%2C90&max=1099&words=part&sort=price_asc&view=list&page=3"
         );
         assert_eq!(Ask::parse(href.split_once('?').unwrap().1).href(), href);
         // A change goes back to the first page and keeps the rest.

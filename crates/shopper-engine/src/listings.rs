@@ -53,8 +53,8 @@ impl Engine {
         candidates
             .iter()
             .find(|descriptor| {
-                descriptor.policy.permits_collection()
-                    && descriptor.operation_is_executable(OperationName::GetListing)
+                descriptor.policy.access_basis.permits_collection()
+                    && descriptor.supports(OperationName::GetListing)
             })
             .or_else(|| candidates.first())
             .cloned()
@@ -205,7 +205,7 @@ impl Engine {
                 "the source of this URL is not authorized or is disabled",
             ));
         }
-        if !descriptor.operation_is_executable(OperationName::GetListing) {
+        if !descriptor.supports(OperationName::GetListing) {
             return Err(EngineError::coded(
                 ErrorCode::UnsupportedOperation,
                 "the source of this URL does not support reading a listing from a URL",
@@ -253,13 +253,14 @@ impl Engine {
             .registry
             .descriptor(&source_id)
             .ok_or_else(|| source_not_found(&source_id))?;
-        if !self.effective_enabled(&descriptor).await? {
+        let official = self.official_ready(&principal.person_id, &source_id).await;
+        if !official && !self.reads_openly(&descriptor).await? {
             return Err(EngineError::coded(
                 ErrorCode::PolicyBlocked,
                 "the source of this listing is not authorized or is disabled",
             ));
         }
-        if !descriptor.operation_is_executable(OperationName::GetListing) {
+        if !official && !descriptor.supports(OperationName::GetListing) {
             return Err(EngineError::coded(
                 ErrorCode::UnsupportedOperation,
                 "the source does not support refreshing a listing",
@@ -276,7 +277,13 @@ impl Engine {
             deadline: Some(now + time::Duration::seconds(20)),
         };
         let started = std::time::Instant::now();
-        match adapter.get_listing(&ctx, &detail.card.native_id).await {
+        let read = if official {
+            self.official_listing(&principal.person_id, &source_id, &detail.card.native_id)
+                .await
+        } else {
+            adapter.get_listing(&ctx, &detail.card.native_id).await
+        };
+        match read {
             Ok(draft) => {
                 let version = format!("{}@{}", descriptor.id, descriptor.version);
                 match self

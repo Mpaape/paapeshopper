@@ -63,6 +63,12 @@ a logical alert (`AC-13`).
    search frees its slots and never creates a watch (`AC-29`). Disabling a
    source stops future calls while preserving allowed observations (`AC-30`).
 
+## Amended by ADR 0010
+
+`enabled: false` with an access basis that permits collection now means "off
+from the start": a person may turn it on. Slots are shared by every search, and
+a query watch that names no store has one baseline per store.
+
 ## Consequences
 
 - Limiting behaviour is testable with a fake clock and fixture transport.

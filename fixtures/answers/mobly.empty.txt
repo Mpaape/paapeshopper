@@ -1,0 +1,4 @@
+<!doctype html>
+<script>(self.__next_f=self.__next_f||[]).push([0])</script>
+<script>self.__next_f.push([1, "7:[\"$\",\"$L1\",null,{\"productsResponse\":{\"pagina"])</script>
+<script>self.__next_f.push([1, "tion\":{\"total\":0},\"products\":[],\"end\":true}}]\n"])</script>

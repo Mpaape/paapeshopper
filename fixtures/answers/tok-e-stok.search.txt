@@ -1,0 +1,35 @@
+<!doctype html>
+<script id="__NEXT_DATA__" type="application/json">{
+ "props": {
+  "pageProps": {
+   "category": {
+    "products": [
+     {
+      "name": "MESA DE JANTAR 2 M X 1,10 M ALLURE",
+      "path": "/mesa-2-m-x-1-10-m-freijo-freijo-allure/p",
+      "href": "/mesa-2-m-x-1-10-m-freijo-freijo-allure/p",
+      "price": 4799,
+      "oldPrice": 4799,
+      "images": {
+       "default": "https://imagensra.tokstok.com.br/catalog-images/7b9a59a75458d47274ad8cca1e8c6d96-401554_OK_V01.png",
+       "hover": "https://imagensra.tokstok.com.br/catalog-images/4e83cdabfe2215726b7adba75add2777-401554_OK_V03.png"
+      },
+      "status": "available"
+     },
+     {
+      "name": "MESA DE JANTAR 1,35 M X 90 CM ALLURE",
+      "path": "/mesa-1-35-m-x-90-cm-freijo-freijo-allure/p",
+      "href": "/mesa-1-35-m-x-90-cm-freijo-freijo-allure/p",
+      "price": 2899,
+      "oldPrice": 2899,
+      "images": {
+       "default": "https://imagensra.tokstok.com.br/catalog-images/55c5c3961b3d985a2a8763aff6fe4b2a-428195_OK_V01.png",
+       "hover": "https://imagensra.tokstok.com.br/catalog-images/3dd33db141e0ce8dcb934c27f9e1c80e-428195_OK_V04.png"
+      },
+      "status": "available"
+     }
+    ]
+   }
+  }
+ }
+}</script>

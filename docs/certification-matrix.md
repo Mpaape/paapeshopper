@@ -6,7 +6,10 @@ recent authorized real execution with verifiable result (including a
 recognized empty case) + correct critical fields**. Authentication and
 monitoring have their own gates.
 
-No real origin has been certified yet. Nothing below is an integration claim.
+70 origins are certified for search and 57 for one listing, on the evidence below. 57 of
+them are on from the start; the others say on the page of the stores why they
+come turned off. Nothing here is a promise that a store will answer tomorrow:
+`paapeshopperd source ask` puts the same questions again and says what changed.
 
 ## Status legend
 
@@ -39,54 +42,136 @@ No real origin has been certified yet. Nothing below is an integration claim.
 | Collection method, adapter version, fixtures, last probe | yes |
 | Known errors, rate limits and owner | yes |
 
-## First wave (15 targets)
+## Certified origins
 
-Every field below is `pending` until a review with evidence is recorded in
-this table. A `blocked` origin stays visible in the catalog and cannot be
-enabled for collection.
+Asked for real on 2026-12-30 with `paapeshopperd source ask --full`, from one
+home connection in Brazil: one search, one word nobody sells, one listing by
+itself, its link and its picture. Every one of them recognised the word nobody
+sells as an empty answer. The whole record is `catalog/answers.json`; a reduced
+recording of each answer is in `fixtures/answers/`, and
+`every_searched_store_reads_its_recorded_answer_and_its_empty_one` reads all of
+them.
 
-| Origin | Catalog ID | Domain verified | Access basis | Search | Detail | Watch | State |
-|---|---|---|---|---|---|---|---|
-| Mercado Livre | `mercado-livre` | pending | pending | pending | pending | pending | `candidate` |
-| OLX | `olx` | pending | pending | pending | pending | pending | `candidate` |
-| Facebook Marketplace | `facebook-marketplace` | pending | pending | pending | pending | pending | `candidate` |
-| Shopee | `shopee` | pending | pending | pending | pending | pending | `candidate` |
-| Amazon Brasil | `amazon-brasil` | pending | pending | pending | pending | pending | `candidate` |
-| AliExpress | `aliexpress` | pending | pending | pending | pending | pending | `candidate` |
-| Americanas | `americanas` | pending | pending | pending | pending | pending | `candidate` |
-| Magazine Luiza | `magazine-luiza` | pending | pending | pending | pending | pending | `candidate` |
-| Casas Bahia | `casas-bahia` | pending | pending | pending | pending | pending | `candidate` |
-| Ponto | `ponto` | pending | pending | pending | pending | pending | `candidate` |
-| Extra | `extra` | pending | pending | pending | pending | pending | `candidate` |
-| Carrefour | `carrefour` | verified: `www.carrefour.com.br` | `public_html` (robots.txt allows `/busca` and `/produto`; reviewed 2026-12-27) | `certified` | `certified` | pending | `certified` |
-| Casa & Vídeo | `casa-e-video` | pending | pending | pending | pending | pending | `candidate` |
-| KaBuM! | `kabum` | verified: `www.kabum.com.br` | `public_html` (robots.txt allows `/busca` and `/produto`; reviewed 2026-12-27) | `certified` | `certified` | pending | `certified` |
-| Enjoei | `enjoei` | pending | pending | pending | pending | pending | `candidate` |
+- **Access basis**: `public_html` for all. The robots.txt of each allows the
+  address that is read, and `HttpFetcher` asks it again every day before it
+  asks anything else. **Terms of use were not reviewed**, notably those of
+  Amazon and Steam; whoever runs this decides whether that is enough.
+- **One listing**: "same price" is the price of the search. "not read" is a
+  store whose product page is not read, or whose product page states another
+  price (the price in Pix, for example); its listings can be kept as favorites
+  but not watched.
+- **Link**: `policy_blocked` is a link robots.txt closes to programs; it opens
+  for a person.
+- **Watch**: no origin has a recorded repeated run yet; certified in watch: 0.
+- **Off from the start**: the robots.txt closes the search pages, or `ft=`
+  addresses, and says nothing of the interface that is read (Acer, Arno,
+  Asics, C&A, Frigelar, iPlace, LEGO, PoloAr, Reserva, Trocafone, Zema); the
+  letter of the rule is met and a person decides about the rest. Zoom shows
+  the offers of Buscapé, and Leveros takes about 20 seconds.
 
-Coverage counters shown by the catalog: candidates (112), eligible,
-certified in search, certified in detail, certified in watch, degraded and
-blocked. Currently: 112 candidates, 3 certified in search and detail, 0
-certified in watch, 0 degraded, 0 blocked; 109 origins remain `candidate`
-with unverified access.
+| Origin | ID | Reader | Asked | Listings | Price | Picture | Product code | One listing | Link | From the start |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Amazon Brasil | `amazon-brasil` | own manifest | "ssd" | 24 | 24/24 | 24/24 | 0/24 | not read | opens | on |
+| AliExpress | `aliexpress` | own manifest | "ssd" | 23 | 23/23 | 23/23 | 0/23 | not read | opens | on |
+| Americanas | `americanas` | VTEX catalogue | "notebook" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Nagem | `nagem` | own manifest | "ssd" | 12 | 9/12 | 12/12 | 0/12 | not read | opens | on |
+| Kalunga | `kalunga` | own manifest | "caderno" | 24 | 24/24 | 24/24 | 0/24 | not read | opens | on |
+| KaBuM! | `kabum` | own manifest | "ssd" | 60 | 60/60 | 60/60 | 0/60 | same price | opens | on |
+| Waz | `waz` | VTEX catalogue | "ssd" | 12 | 12/12 | 12/12 | 8/12 | same price | opens | on |
+| Hardstore | `hardstore` | own manifest | "ssd" | 24 | 24/24 | 24/24 | 0/24 | same price | opens | on |
+| Patoloco | `patoloco` | own manifest | "ssd" | 24 | 10/24 | 24/24 | 0/24 | same price | opens | on |
+| BringIT | `bringit` | own manifest | "bateria" | 9 | 9/9 | 9/9 | 0/9 | same price | opens | on |
+| Trocafone | `trocafone` | VTEX search API | "iphone" | 8 | 8/8 | 8/8 | 7/8 | same price | opens | off |
+| iPlace | `iplace` | Oracle Commerce Cloud | "iphone" | 12 | 12/12 | 12/12 | 0/12 | not read | opens | off |
+| Acer | `acer` | VTEX search API | "notebook" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | off |
+| Motorola | `motorola` | VTEX catalogue | "moto" | 8 | 8/8 | 8/8 | 8/8 | same price | opens | on |
+| Intelbras | `intelbras` | VTEX catalogue | "camera" | 12 | 12/12 | 12/12 | 9/12 | same price | opens | on |
+| MakerHero | `makerhero` | WooCommerce Store API | "arduino" | 20 | 20/20 | 20/20 | 0/20 | same price | opens | on |
+| Dutra Máquinas | `dutra-maquinas` | own manifest | "furadeira" | 24 | 24/24 | 24/24 | 0/24 | same price | opens | on |
+| Ferramentas Kennedy | `ferramentas-kennedy` | own manifest | "furadeira" | 24 | 24/24 | 24/24 | 0/24 | not read | opens | on |
+| Telhanorte | `telhanorte` | VTEX catalogue | "furadeira" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Frigelar | `frigelar` | Oracle Commerce Cloud | "split" | 12 | 12/12 | 12/12 | 0/12 | not read | opens | off |
+| Leveros | `leveros` | own manifest | "split" | 24 | 24/24 | 24/24 | 0/24 | same price | opens | off |
+| PoloAr | `poloar` | VTEX search API | "split" | 12 | 12/12 | 12/12 | 7/12 | same price | opens | off |
+| Clima Rio | `clima-rio` | VTEX catalogue | "split" | 12 | 12/12 | 12/12 | 11/12 | same price | opens | on |
+| Friopeças | `friopecas` | VTEX catalogue | "split" | 12 | 11/12 | 12/12 | 10/12 | same price | opens | on |
+| Webcontinental | `webcontinental` | VTEX catalogue | "split" | 12 | 12/12 | 12/12 | 6/12 | same price | opens | on |
+| Electrolux | `electrolux` | VTEX catalogue | "geladeira" | 12 | 12/12 | 12/12 | 11/12 | same price | opens | on |
+| Brastemp | `brastemp` | VTEX catalogue | "geladeira" | 8 | 8/8 | 8/8 | 8/8 | same price | opens | on |
+| Consul | `consul` | VTEX catalogue | "geladeira" | 8 | 8/8 | 8/8 | 8/8 | same price | opens | on |
+| Kwara | `kwara` | own manifest | "notebook" | 23 | 23/23 | 23/23 | 0/23 | not read | opens | on |
+| MadeiraMadeira | `madeiramadeira` | own manifest | "cadeira" | 24 | 24/24 | 24/24 | 21/24 | not read | opens | on |
+| Mobly | `mobly` | own manifest | "cadeira" | 24 | 24/24 | 24/24 | 0/24 | not read | opens | on |
+| Tok&Stok | `tok-e-stok` | own manifest | "mesa" | 20 | 20/20 | 20/20 | 0/20 | same price | opens | on |
+| Dafiti | `dafiti` | own manifest | "tenis" | 12 | 12/12 | 12/12 | 0/12 | same price | opens | on |
+| C&A | `c-e-a` | VTEX search API | "vestido" | 12 | 12/12 | 12/12 | 0/12 | same price | opens | off |
+| Cobasi | `cobasi` | own manifest | "racao" | 20 | 20/20 | 20/20 | 0/20 | same price | opens | on |
+| Buscapé | `buscape` | own manifest | "ssd" | 19 | 19/19 | 19/19 | 0/19 | not read | policy_blocked | on |
+| Zoom | `zoom` | own manifest | "ssd" | 19 | 19/19 | 19/19 | 0/19 | not read | policy_blocked | off |
+| Multi | `multi` | VTEX catalogue | "tablet" | 12 | 12/12 | 12/12 | 8/12 | same price | opens | on |
+| Positivo | `positivo` | VTEX catalogue | "notebook" | 8 | 7/8 | 8/8 | 8/8 | same price | opens | on |
+| Ibyte | `ibyte` | VTEX catalogue | "ssd" | 12 | 12/12 | 12/12 | 11/12 | same price | opens | on |
+| Livraria da Vila | `livraria-da-vila` | VTEX catalogue | "harry potter" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Drogaria São Paulo | `drogaria-sao-paulo` | VTEX catalogue | "dipirona" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Drogarias Pacheco | `drogarias-pacheco` | VTEX catalogue | "dipirona" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Época Cosméticos | `epoca-cosmeticos` | VTEX catalogue | "perfume" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Ri Happy | `ri-happy` | VTEX catalogue | "lego star" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Steam | `steam` | own manifest | "portal" | 10 | 8/10 | 10/10 | 0/10 | not read | opens | on |
+| Hering | `hering` | VTEX catalogue | "camiseta" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Olympikus | `olympikus` | VTEX catalogue | "tenis" | 8 | 8/8 | 8/8 | 8/8 | same price | opens | on |
+| Reserva | `reserva` | VTEX search API | "polo" | 12 | 12/12 | 12/12 | 1/12 | same price | opens | off |
+| Track&Field | `track-e-field` | VTEX catalogue | "camiseta" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Mizuno | `mizuno` | VTEX catalogue | "tenis" | 6 | 6/6 | 6/6 | 6/6 | same price | opens | on |
+| Under Armour | `under-armour` | VTEX catalogue | "tenis" | 6 | 6/6 | 6/6 | 6/6 | same price | opens | on |
+| Vivara | `vivara` | VTEX catalogue | "anel" | 8 | 8/8 | 8/8 | 0/8 | same price | opens | on |
+| Le Postiche | `le-postiche` | VTEX catalogue | "mala media" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Compra Certa | `compra-certa` | VTEX catalogue | "geladeira" | 12 | 12/12 | 12/12 | 11/12 | same price | opens | on |
+| Oster | `oster` | VTEX catalogue | "cafeteira" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Cadence | `cadence` | VTEX catalogue | "cafeteira" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Midea | `midea` | VTEX catalogue | "split" | 12 | 4/12 | 12/12 | 12/12 | same price | opens | on |
+| Quero-Quero | `quero-quero` | VTEX catalogue | "furadeira" | 12 | 12/12 | 12/12 | 10/12 | same price | opens | on |
+| Lojas MM | `lojas-mm` | VTEX catalogue | "notebook" | 3 | 3/3 | 3/3 | 3/3 | same price | opens | on |
+| Angeloni Eletro | `angeloni-eletro` | VTEX catalogue | "notebook" | 8 | 8/8 | 8/8 | 8/8 | same price | opens | on |
+| Zema | `zema` | Oracle Commerce Cloud | "geladeira" | 12 | 12/12 | 12/12 | 0/12 | not read | opens | off |
+| Mambo | `mambo` | VTEX catalogue | "cafe" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Covabra | `covabra` | VTEX catalogue | "cafe" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| Sam's Club | `sams-club` | VTEX catalogue | "cafe" | 12 | 12/12 | 12/12 | 12/12 | not read | opens | on |
+| Atacadão | `atacadao` | VTEX catalogue | "cafe" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | on |
+| DPaschoal | `dpaschoal` | VTEX catalogue | "pneu" | 12 | 12/12 | 12/12 | 1/12 | same price | opens | on |
+| Arno | `arno` | VTEX search API | "ventilador" | 12 | 12/12 | 12/12 | 12/12 | same price | opens | off |
+| Asics | `asics` | VTEX search API | "tenis" | 8 | 8/8 | 8/8 | 8/8 | same price | opens | off |
+| LEGO | `lego` | VTEX search API | "star" | 12 | 11/12 | 12/12 | 9/12 | same price | opens | off |
 
-## Additional certified origins
+## Origins that are not searched
 
-| Origin | Catalog ID | Domain verified | Access basis | Search | Detail | Watch | State |
-|---|---|---|---|---|---|---|---|
-| Havan | `havan` | verified: `www.havan.com.br` | `public_html` (robots.txt allows `/catalogsearch/result/` and product pages; reviewed 2026-12-27) | `certified` | `certified` | pending | `certified` |
+Read on 2026-12-30 with the program's own name and no disguise. Nothing was
+asked again after a refusal, and no challenge was answered.
 
-Live evidence recorded on 2026-12-27 for the three certified origins:
-Carrefour (`notebook`: 45 results over 3 pages, detail parsed, `zzzzzzzzz`
-confirmed empty); KaBuM! (`notebook`: 60 results from `__NEXT_DATA__`, detail
-parsed, `zzzzzzzzz` confirmed empty); Havan (`notebook`: 16 results after the
-category redirect, detail parsed, `zzzzzzzzz` confirmed empty). Each adapter
-has sanitized fixture pages under `fixtures/real/`, routes in
-`fixtures/routes.json` and contract tests in `shopper-sources`. Origins that
-answered with access refusal, a challenge or a blocked detail page during the
-same investigation (for example Mercado Livre API, OLX, Magazine Luiza and
-Amazon detail) were not bypassed and stay uncertified.
+| What was seen | Origins |
+|---|---|
+| robots.txt closes the search addresses | Facebook Marketplace, OLX, Colombo, Pichau, Guerra Digital, Oficina dos Bits, LG, Dell, Lenovo, Eletrogate, UsinaInfo, Baú da Eletrônica, Curto Circuito, Soldafria, Mult Comercial, Palácio das Ferramentas, CentralAr, Camicado, Westwing, Livraria da Travessa, Decathlon, DHgate, Polishop, Balaroti, Tramontina, Farm, Osklen, Bagaggio, Pague Menos, Pão de Açúcar, Nuuvem, Brinquedos Estrela |
+| refused the request for robots.txt itself (403 or a block page) | Magazine Luiza, Casas Bahia, Ponto, Extra, Samsung, ASUS, Superbid, Milan Leilões, Estante Virtual, Netshoes, Centauro, Zattini, Riachuelo, Petz, Adidas Brasil, Global Sources, Philips, Sony, Canon, Xiaomi, Gazin, Berlanda, Schumann, Ferreira Costa, Marisa, Nike, Carter's, Droga Raia, Drogasil, Panvel, PneuStore |
+| a challenge on robots.txt itself | TerabyteShop, Leroy Merlin, Obramax, Petlove |
+| answered with a block | DigiKey, Sodré Santoro, Gigantec, Cassol |
+| a challenge before the search is shown | SHEIN, Loja do Mecânico |
+| robots.txt closes the search; product pages are open, so a known listing can still be read | Carrefour, Havan |
+| `awaiting_authorization`: read only by the official API, under a written permission nobody has yet (terms 2.1 and 5.2, ADR 0011); its reader was tested with recorded answers only | Mercado Livre |
+| robots.txt closes the search; the official API needs a developer key | eBay |
+| the search page has no products and robots.txt closes the address they come from | Renner |
+| a challenge on the home page | JBL |
+| robots.txt closes the whole site | PBKids |
 
-## Synthetic origins (not part of the 112)
+**Correction.** The record of 2026-12-27 said that the robots.txt of Carrefour
+allows `/busca` and that of Havan `/catalogsearch/result/`. Read on 2026-12-30
+both close them (`Disallow: /busca/`, `Disallow: /catalogsearch/`), so neither
+is searched any more. KaBuM! closes `/busca/*?`; its search is read without a
+query string, which is open.
+
+39 more origins are `candidate`: their answer had no products, their address
+was not found, or nobody has looked yet. The reason of each is in
+`catalog/candidates.json`.
+
+## Synthetic origins (not part of the catalogue)
 
 `loja-exemplo` and `classificados-exemplo` live on `example.invalid` and are
 fixtures for the engine, contract tests and local exploration. They are

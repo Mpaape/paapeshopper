@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "251",
+  "productName": "Cafeteira Oster Programável 1,5L Red Flavor",
+  "brand": "Oster",
+  "linkText": "cafeteira-oster-flavor-vermelha-programavel",
+  "categories": [
+   "/Cozinha/Cafeteiras/"
+  ],
+  "items": [
+   {
+    "itemId": "492",
+    "ean": "034264477513",
+    "images": [
+     {
+      "imageUrl": "https://jcsbrasil.vteximg.com.br/arquivos/ids/157084/BVSTDC4401RD_01.jpg?v=639039985046830000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 354.9,
+       "ListPrice": 519.9,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 35.49,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 319.41,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "4967",
+  "productName": "Cafeteira Oster Inox 1,2L",
+  "brand": "Oster",
+  "linkText": "cafeteira-oster-inox-12l",
+  "categories": [
+   "/Cozinha/Cafeteiras/"
+  ],
+  "items": [
+   {
+    "itemId": "6183",
+    "ean": "7898700210705",
+    "images": [
+     {
+      "imageUrl": "https://jcsbrasil.vteximg.com.br/arquivos/ids/183334/OCAF600-01--2-.jpg?v=639040156812330000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 179.9,
+       "ListPrice": 259.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 35.98,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 5,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 161.91,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

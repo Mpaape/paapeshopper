@@ -22,6 +22,8 @@ pub struct OfferPage<'a> {
     pub elsewhere: &'a [ListingCard],
     /// The results the person came from.
     pub back: Option<&'a str>,
+    /// The store lets one listing be read by itself.
+    pub followed: bool,
     /// Read in an application by a device of the person.
     pub by_device: bool,
     /// What became of reading its link there.
@@ -131,18 +133,21 @@ fn buy(shell: &Shell, offer: &OfferPage<'_>, here: &str) -> Html {
         (open_link(&format!("{} {}", if only_searches(card) { "Procurar em" } else { "Ver em" }, shell.store(&card.source_id)), card))
         p.seen { "Visto " (ago(shell.now, card.observed_at)) " em " (shell.store(&card.source_id)) @if offer.by_device { ", por um aparelho seu" } }
         @if offer.by_device { (link_form(shell, &card.listing_id, only_searches(card), offer.link)) }
-        // The price of what an application showed cannot be asked again alone.
-        @if !offer.by_device { details.act id="watch" {
-            summary { (icon("bell")) "Monitorar preço" }
-            form.fields method="post" action="/ui/watches" {
-                input type="hidden" name="_csrf" value=(shell.csrf);
-                input type="hidden" name="kind" value="listing";
-                input type="hidden" name="listing_id" value=(card.listing_id);
-                label { span { "Avisar abaixo de" } input type="text" name="target" inputmode="decimal" placeholder="R$ 250,00" required; }
-                label { span { "Conferir a cada" } (interval_select()) }
-                button.quiet-button type="submit" { "Criar monitor" }
+        @if offer.followed {
+            details.act id="watch" {
+                summary { (icon("bell")) "Monitorar preço" }
+                form.fields method="post" action="/ui/watches" {
+                    input type="hidden" name="_csrf" value=(shell.csrf);
+                    input type="hidden" name="kind" value="listing";
+                    input type="hidden" name="listing_id" value=(card.listing_id);
+                    label { span { "Avisar abaixo de" } input type="text" name="target" inputmode="decimal" placeholder="R$ 250,00" required; }
+                    label { span { "Conferir a cada" } (interval_select()) }
+                    button.quiet-button type="submit" { "Criar monitor" }
+                }
             }
-        } }
+        } @else if !offer.by_device {
+            p.muted { "Esta loja só responde a buscas: um anúncio dela não pode ser conferido sozinho. Para acompanhar o preço, use “Avisar novidades” em uma busca." }
+        }
         @if !offer.collections.is_empty() {
             details.act id="collect" {
                 summary { (icon("star")) "Salvar em uma coleção" }
@@ -156,7 +161,7 @@ fn buy(shell: &Shell, offer: &OfferPage<'_>, here: &str) -> Html {
                 }
             }
         }
-        @if !offer.by_device {
+        @if offer.followed {
             form method="post" action=(format!("/ui/listings/{}/refresh", card.listing_id)) {
                 input type="hidden" name="_csrf" value=(shell.csrf);
                 button.quiet-button.wide type="submit" { (icon("again")) "Conferir na loja agora" }

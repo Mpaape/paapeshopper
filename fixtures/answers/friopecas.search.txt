@@ -1,0 +1,84 @@
+[
+ {
+  "productId": "1027317",
+  "productName": "Placa Eletrônica para Split Consul W10502080 – Bivolt",
+  "brand": "CONSUL",
+  "linkText": "placa-elet-brastemp-w10502080-1027317",
+  "categories": [
+   "/Peças e Serviços/Peças Ar Condicionado/"
+  ],
+  "items": [
+   {
+    "itemId": "1027317",
+    "ean": "7891129271005",
+    "images": [
+     {
+      "imageUrl": "https://friopecas.vteximg.com.br/arquivos/ids/230321/Placa-Eletronica-para-Split.jpg?v=638385043797500000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 644.22,
+       "ListPrice": 644.22,
+       "AvailableQuantity": 10,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 80.52,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 8,
+         "PaymentSystemName": "American Express"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "154081",
+  "productName": "Suporte Split Mirasteel 30000 BTUs a 36000 BTUs 500mm Reforçado Branco",
+  "brand": "Mirasteel",
+  "linkText": "suporte-split-mirasteel-30000-btus-a-36000-btus-500mm-reforcado-branco",
+  "categories": [
+   "/Peças e Serviços/Acessórios Ar Condicionado/"
+  ],
+  "items": [
+   {
+    "itemId": "154081",
+    "ean": "619205263662",
+    "images": [
+     {
+      "imageUrl": "https://friopecas.vteximg.com.br/arquivos/ids/216748/suporte.jpg?v=638110222761970000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 59.99,
+       "ListPrice": 59.99,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 29.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 2,
+         "PaymentSystemName": "American Express"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]
