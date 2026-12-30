@@ -71,6 +71,55 @@ const FITTING: &[&str] = &[
     "for",
 ];
 
+/// Names of parts and of things made for another product, when they stand
+/// before its name (`lâmpada geladeira`, `capa iphone`).
+const PARTS: &[&str] = &[
+    "adaptador",
+    "adesivo",
+    "armario",
+    "bebedouro",
+    "bolinha",
+    "bolsa",
+    "borracha",
+    "brinquedo",
+    "cabo",
+    "capa",
+    "capinha",
+    "carregador",
+    "carrinho",
+    "case",
+    "comedouro",
+    "compressor",
+    "controle",
+    "desempenadeira",
+    "dispensador",
+    "dispenser",
+    "dissipador",
+    "emblema",
+    "filtro",
+    "gaveta",
+    "helice",
+    "lampada",
+    "limpa",
+    "luminaria",
+    "manual",
+    "motoventilador",
+    "organizador",
+    "peca",
+    "pelicula",
+    "porta",
+    "pote",
+    "prateleira",
+    "puxador",
+    "refil",
+    "suporte",
+    "tampa",
+    "tapete",
+    "termostato",
+    "trava",
+    "ventilador",
+];
+
 const UNITS: &[(&str, &str)] = &[
     ("tb", "tb"),
     ("gb", "gb"),
@@ -303,7 +352,13 @@ impl Wanted {
         });
         match first {
             Some(0) => true,
-            Some(at) => at <= 3 && !FITTING.contains(&title[at - 1].as_str()),
+            Some(at) => {
+                at <= 3
+                    && !FITTING.contains(&title[at - 1].as_str())
+                    && !title[..at]
+                        .iter()
+                        .any(|word| PARTS.contains(&word.as_str()))
+            }
             None => false,
         }
     }
@@ -383,6 +438,13 @@ mod tests {
             ("geladeira", "Kit Geladeira Frost Free 570L", true),
             ("geladeira", "Emblema para Geladeira Brastemp", false),
             ("geladeira", "Armário de Geladeira p/ Cozinha", false),
+            ("geladeira", "Lâmpada Tubular Geladeira Sadokin", false),
+            (
+                "lampada geladeira",
+                "Lâmpada Tubular Geladeira Sadokin",
+                true,
+            ),
+            ("geladeira", "Mini Geladeira 4L", true),
             (
                 "ssd 1tb",
                 "Computador Completo Intel Core i7 16GB SSD 1TB",

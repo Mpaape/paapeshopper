@@ -72,7 +72,21 @@ pub fn part(shell: &Shell, ask: &Ask, results: &Results) -> Html {
 
 fn head(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     let narrowed = results.total != results.collected;
-    let by_price = matches!(ask.order, SortOrder::PriceAsc | SortOrder::PriceDesc);
+    // Prices of another kind, and what is not the product, are not mixed into
+    // a price order: a person has to know that the list starts again.
+    let mut after = Vec::new();
+    if matches!(ask.order, SortOrder::PriceAsc | SortOrder::PriceDesc) {
+        let some = |n: usize| 0 < n && n < results.total;
+        if some(results.pix_only) {
+            after.push(format!("{} com preço no Pix", results.pix_only));
+        }
+        if some(results.only_mentioned) {
+            after.push(format!(
+                "{} que só citam “{}”",
+                results.only_mentioned, ask.query
+            ));
+        }
+    }
     html! {
         div.found-head {
             div {
@@ -89,13 +103,13 @@ fn head(shell: &Shell, ask: &Ask, results: &Results) -> Html {
                     @if results.without_price > 0 {
                         " · " (count(results.without_price, "sem preço ficou", "sem preço ficaram")) " fora da faixa"
                     }
-                    @if by_price && results.pix_only > 0 && results.pix_only < results.total {
-                        " · " (count(results.pix_only, "com preço no Pix vem", "com preço no Pix vêm")) " depois dos outros"
-                    }
-                    @if results.part_of_words > 0 {
-                        " · " a.text-link href=(ask.with_part_of_words(!ask.refinement.part_of_words).href()) data-swap data-key="words" {
-                            @if ask.refinement.part_of_words { "ocultar " (results.part_of_words) " com parte das palavras" }
-                            @else { "ver mais " (results.part_of_words) " com parte das palavras" }
+                    @if !after.is_empty() { " · por último: " (after.join(" e ")) }
+                }
+                @if results.part_of_words > 0 {
+                    p.tally {
+                        a.text-link href=(ask.with_part_of_words(!ask.refinement.part_of_words).href()) data-swap data-key="words" {
+                            @if ask.refinement.part_of_words { "Ocultar " (results.part_of_words) " com parte das palavras" }
+                            @else { "Ver mais " (results.part_of_words) " com parte das palavras" }
                         }
                     }
                 }
@@ -167,12 +181,27 @@ fn order_links(ask: &Ask) -> Html {
 fn facet_title(facet: Facet) -> &'static str {
     match facet {
         Facet::Store => "Loja",
+        Facet::Kind => "Tipo de produto",
         Facet::Tag => "Categoria da loja",
+        Facet::Payment => "Tipo de preço",
         Facet::Condition => "Condição",
         Facet::Shipping => "Frete",
         Facet::Place => "Localização",
         Facet::Seller => "Vendedor",
         Facet::Availability => "Disponibilidade",
+    }
+}
+
+fn payment_name(kind: &str) -> &str {
+    match kind {
+        "fixed" => "Comum",
+        "pix" => "Só no Pix",
+        "card" => "Só no cartão",
+        "from" => "A partir de",
+        "bid" => "Lance de leilão",
+        "installment" => "Parcela",
+        "coupon" => "Com cupom",
+        other => other,
     }
 }
 
@@ -184,6 +213,8 @@ fn choice_name(shell: &Shell, facet: Facet, value: &str) -> String {
             .find(|(source, _)| source.as_str() == id)
             .map_or_else(|| id.to_owned(), |(_, name)| name.clone()),
         (Facet::Condition, value) => condition_name(value).to_owned(),
+        (Facet::Payment, UNKNOWN) => "Sem preço".to_owned(),
+        (Facet::Payment, value) => payment_name(value).to_owned(),
         (Facet::Availability, value) => availability_name(value).to_owned(),
         (Facet::Shipping, SHIPPING_FREE) => "Grátis".to_owned(),
         (Facet::Shipping, SHIPPING_STATED) => "Com valor ou regra".to_owned(),

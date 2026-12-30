@@ -384,3 +384,29 @@ async fn a_connection_taken_back_at_the_store_asks_to_connect_again() {
     shop.api.answer(TOKEN, 200, recorded("token-renewed.json"));
     assert_eq!(shop.search(&bia).await.1, Some(SourceRunState::Ok));
 }
+
+#[tokio::test]
+async fn each_person_is_served_with_their_own_token_and_nobody_elses() {
+    let shop = shop().await;
+    let (ana, bia) = (common::principal("ana"), common::principal("bia"));
+    shop.set_up(&ana).await;
+    shop.connect(&ana).await;
+    shop.api.answer(TOKEN, 200, recorded("token-renewed.json"));
+    shop.connect(&bia).await;
+
+    let used_by = |calls: Vec<String>| calls.last().cloned().unwrap();
+    shop.search(&ana).await;
+    assert!(used_by(shop.calls_to(SEARCH)).contains("[APP_USR-first]"));
+    shop.search(&bia).await;
+    assert!(used_by(shop.calls_to(SEARCH)).contains("[APP_USR-second]"));
+
+    // Neither may take the account of the other, and one that leaves takes
+    // nothing with it.
+    let account = &shop.engine.list_accounts(&ana).await.unwrap()[0];
+    assert!(shop.engine.revoke_account(&bia, &account.id).await.is_err());
+    let own = &shop.engine.list_accounts(&bia).await.unwrap()[0];
+    shop.engine.revoke_account(&bia, &own.id).await.unwrap();
+    assert_eq!(shop.connection(&bia).await, Connection::NotConnected);
+    assert_eq!(shop.search(&bia).await, (Vec::new(), None));
+    assert_eq!(shop.search(&ana).await.1, Some(SourceRunState::Ok));
+}

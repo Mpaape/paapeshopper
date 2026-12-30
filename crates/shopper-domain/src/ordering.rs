@@ -96,6 +96,7 @@ struct Key {
     /// It has a price and is not said to be sold out.
     cannot_buy: bool,
     not_named: bool,
+    no_picture: bool,
     score: Reverse<u32>,
     price: Option<(u8, u8, String, i64)>,
     /// Its turn among the listings of its store.
@@ -106,7 +107,8 @@ struct Key {
 /// for (or BRL by default).
 ///
 /// Relevance: listings with every word first, then what can be bought, then
-/// what the title names as the product, and there the stores take turns, each
+/// what the title names as the product, then what has a picture, and there the
+/// stores take turns, each
 /// with its best-scored listing, equal ones in the order the store gave them.
 /// The order in which stores answered changes nothing.
 pub fn sort_cards(
@@ -125,6 +127,7 @@ pub fn sort_cards(
                 not_first: !first,
                 cannot_buy: card.price.is_none() || card.availability == Availability::OutOfStock,
                 not_named: !wanted.names(&card.title),
+                no_picture: card.image_url.is_none(),
                 score: Reverse(card_relevance(query, card)),
                 price: price_key(card, reference_currency),
                 turn: 0,
@@ -132,7 +135,15 @@ pub fn sort_cards(
             (key, card.clone())
         })
         .collect();
-    let place = |key: &Key| (key.words, key.not_first, key.cannot_buy, key.not_named);
+    let place = |key: &Key| {
+        (
+            key.words,
+            key.not_first,
+            key.cannot_buy,
+            key.not_named,
+            key.no_picture,
+        )
+    };
     match order {
         SortOrder::Relevance | SortOrder::DistanceAsc => {
             // Stable: what a store ranks first stays first among its equals.
@@ -160,8 +171,9 @@ pub fn sort_cards(
                 .then_with(|| x.listing_id.as_str().cmp(y.listing_id.as_str()))
         }),
         SortOrder::PriceAsc | SortOrder::PriceDesc => keyed.sort_by(|(a, x), (b, y)| {
-            (a.words, a.not_first)
-                .cmp(&(b.words, b.not_first))
+            // A lamp for it is not the cheapest refrigerator.
+            (a.words, a.not_first, a.not_named)
+                .cmp(&(b.words, b.not_first, b.not_named))
                 .then_with(|| {
                     known_first(&a.price, &b.price, |x, y| {
                         let price = if order == SortOrder::PriceAsc {
@@ -172,7 +184,7 @@ pub fn sort_cards(
                         (x.0, x.1, &x.2).cmp(&(y.0, y.1, &y.2)).then(price)
                     })
                 })
-                .then_with(|| (a.not_named, a.score).cmp(&(b.not_named, b.score)))
+                .then_with(|| a.score.cmp(&b.score))
                 .then_with(|| x.listing_id.as_str().cmp(y.listing_id.as_str()))
         }),
     }
@@ -345,7 +357,7 @@ pub(crate) mod tests {
         // The cheapest is the cheapest of what was asked for.
         assert_eq!(
             sorted(cards, SortOrder::PriceAsc),
-            vec!["3", "5", "2", "1", "4", "6"]
+            vec!["3", "5", "2", "4", "1", "6"]
         );
     }
 }

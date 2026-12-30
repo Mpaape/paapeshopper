@@ -213,9 +213,10 @@ fn draft(
     let url = item_url(source, op, &native_id)?;
     let currency = op.spec.currencies.first()?;
 
-    // The first variant one can buy, from the store's own seller when it has
-    // it, otherwise from the cheapest one.
-    let chosen = product.items.iter().find_map(|item| {
+    // What one can buy of each variant, from the store's own seller when it
+    // has it, otherwise from the cheapest one.
+    let in_units = |offer: &Offer| offer.price.unwrap_or(f64::MAX);
+    let variants = product.items.iter().filter_map(|item| {
         let open = || {
             item.sellers.iter().filter_map(|seller| {
                 let offer = seller.offer.as_ref().filter(|offer| offer.available())?;
@@ -224,15 +225,22 @@ fn draft(
         };
         open()
             .find(|(seller, _)| seller.default == Some(true))
-            .or_else(|| {
-                open().min_by(|(_, a), (_, b)| {
-                    a.price
-                        .unwrap_or(f64::MAX)
-                        .total_cmp(&b.price.unwrap_or(f64::MAX))
-                })
-            })
+            .or_else(|| open().min_by(|(_, a), (_, b)| in_units(a).total_cmp(&in_units(b))))
             .map(|(seller, offer)| (item, seller, offer))
     });
+    // The title names the product and not the variant: when a bottle of 50 ml
+    // and one of 100 ml have two prices, the lowest is where it starts from.
+    let variants: Vec<_> = variants.collect();
+    let from = variants
+        .windows(2)
+        .any(|pair| in_units(pair[0].2) != in_units(pair[1].2));
+    let chosen = if from {
+        variants
+            .into_iter()
+            .min_by(|a, b| in_units(a.2).total_cmp(&in_units(b.2)))
+    } else {
+        variants.into_iter().next()
+    };
     let item = chosen.map(|(item, ..)| item).or(product.items.first());
     let offer = chosen.map(|(.., offer)| offer);
     let price = offer.and_then(|offer| amount(offer.price?, currency));
@@ -291,10 +299,10 @@ fn draft(
         native_id,
         title,
         url,
-        price_kind: if price.is_some() {
-            PriceKind::Fixed
-        } else {
-            PriceKind::Unknown
+        price_kind: match (&price, from) {
+            (None, _) => PriceKind::Unknown,
+            (Some(_), true) => PriceKind::From,
+            (Some(_), false) => PriceKind::Fixed,
         },
         price,
         previous_price,

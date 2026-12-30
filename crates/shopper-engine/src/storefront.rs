@@ -169,6 +169,9 @@ pub struct Results {
     /// Listings with a price of another kind than the usual one, which a
     /// price order puts after the others.
     pub pix_only: usize,
+    /// Listings whose title has the words as something they are made for or
+    /// have inside; a price order puts them last.
+    pub only_mentioned: usize,
     /// Listings a price range leaves out only because their price is unknown.
     pub without_price: usize,
     pub page: usize,
@@ -362,6 +365,11 @@ impl Engine {
             .iter()
             .filter(|card| card.price_kind == PriceKind::Pix)
             .count();
+        let wanted = Wanted::new(&run.request.query);
+        let only_mentioned = kept
+            .iter()
+            .filter(|card| !wanted.names(&card.title))
+            .count();
         let kept = together(kept, &currency);
         let products = kept.len();
         let pages = products.div_ceil(RESULTS_PER_PAGE).max(1);
@@ -384,6 +392,7 @@ impl Engine {
             part_of_words: behind,
             words,
             pix_only,
+            only_mentioned,
             without_price,
             page,
             pages,

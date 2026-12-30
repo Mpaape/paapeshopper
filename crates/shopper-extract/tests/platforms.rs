@@ -307,3 +307,28 @@ fn a_price_only_for_pix_is_never_told_as_the_price_of_every_payment() {
     let both = manifest(&html.replace("fields: {", "price_kind: pix, fields: {"));
     assert!(load_manifest_str(&both).is_err());
 }
+
+#[test]
+fn a_product_with_variants_of_two_prices_starts_from_the_lowest() {
+    let source = store("platform: { kind: vtex_catalog }");
+    let product = |second: f64, stock: u32| {
+        format!(
+            r#"[{{"productName":"Perfume Alfa","linkText":"alfa","items":[
+            {{"ean":"7891129594487","sellers":[{}]}},{{"ean":"7891129594494","sellers":[{}]}}]}}]"#,
+            seller("Loja", true, 895.07, 3, ""),
+            seller("Loja", true, second, stock, ""),
+        )
+    };
+    let read = |body: String| {
+        let item = search(&source, "perfume", &body)
+            .unwrap()
+            .listings
+            .remove(0);
+        (item.price.unwrap().minor_units(), item.price_kind)
+    };
+    use shopper_domain::PriceKind::{Fixed, From};
+    assert_eq!(read(product(750.87, 3)), (75_087, From));
+    assert_eq!(read(product(895.07, 3)), (89_507, Fixed));
+    // One that is sold out has no price to start from.
+    assert_eq!(read(product(750.87, 0)), (89_507, Fixed));
+}
