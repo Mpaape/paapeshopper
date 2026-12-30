@@ -6,6 +6,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
 ### Added
 
 - Android devices that call the shop (`paapeshopper-aparelho`, Windows and
