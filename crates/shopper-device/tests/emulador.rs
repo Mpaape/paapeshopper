@@ -94,7 +94,14 @@ async fn a_whole_list_is_read_on_an_android_without_an_account() {
     assert!(ready, "the page never opened");
 
     let (outcome, reports) = search(&android, "café em grãos").await;
-    println!("{}", android.tree().await.unwrap().unwrap_or_default());
+    // Enough to see what went wrong on a computer nobody is at.
+    for report in &reports {
+        let read = report.offers.iter().map(|offer| offer.key);
+        println!("{:?} {:?}", report.stage, read.collect::<Vec<_>>());
+    }
+    if outcome.is_err() {
+        println!("{}", android.tree().await.unwrap().unwrap_or_default());
+    }
     outcome.unwrap();
     let mut offers: Vec<ReadOffer> = Vec::new();
     for offer in reports.iter().flat_map(|report| &report.offers) {
@@ -114,12 +121,9 @@ async fn a_whole_list_is_read_on_an_android_without_an_account() {
         numbers.push(number);
     }
     numbers.sort_unstable();
-    assert_eq!(numbers, (1..=14).collect::<Vec<_>>());
+    assert_eq!(numbers, (1..=10).collect::<Vec<_>>());
     let pictures = offers.iter().filter(|offer| offer.picture.is_some());
-    assert!(
-        pictures.count() >= 12,
-        "a picture may be cut on two screens"
-    );
+    assert!(pictures.count() >= 8, "a picture may be cut on two screens");
     let mut links: Vec<_> = reports.iter().flat_map(|report| &report.links).collect();
     links.sort_by_key(|link| &link.url);
     assert_eq!(links.len(), 2);

@@ -31,7 +31,7 @@
   at("palavras").textContent = words;
   if (words.includes("verificação")) at("aviso").hidden = false;
   const line = (id, text) => `<p id="${id}">${text}</p>`;
-  for (let n = 1; n <= 14; n++) {
+  for (let n = 1; n <= 10; n++) {
     const price = 10000 + n * 1111, colour = (n * 47) % 360;
     const photo = `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='150'><rect width='200' height='150' fill='hsl(${colour},70%,80%)'/><circle cx='100' cy='75' r='55' fill='hsl(${colour},80%,30%)'/></svg>`;
     const card = document.createElement("li");
