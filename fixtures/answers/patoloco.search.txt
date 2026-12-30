@@ -1,0 +1,119 @@
+<!doctype html>
+<div class="container-product-list"><article class="product clearfix col-xs-12 col-sm-6 col-md-3 col-xl-3" id="variacao4046">
+<form action="https://patoloco.com.br/carrinho/actions/adicionar/" class="form-ajax-adicionar-ao-carrinho" data-modal="false" method="post">
+<div class="row clearfix">
+<a href="https://patoloco.com.br/ssd-480gb-netac-n535s-25-sata-iii-3d-nand-540-490mb-s-nt01n535s-480g-s3x" title="SSD 480GB Netac N535S, 2.5'' SATA III 3D NAND 540/490MB/S - NT01N535S-480G-S3X">
+<div class="product-image col-xs-12 aspect-ratio-1x1">
+<img alt="SSD 480GB Netac N535S, 2.5'' SATA III 3D NAND 540/490MB/S - NT01N535S-480G-S3X" class="img-responsive center-block" data-alt-src="https://patoloco.com.br/resize/imagecache/d27c57ae8af03fd86c3502fb657ab1c0.jpeg" loading="lazy" src="https://patoloco.com.br/resize/imagecache/9a67d48fe98ecca049d596578aeaee93.jpeg"/>
+<div class="tags">
+<div class="tag imagem">
+                -13%            </div>
+</div>
+</div>
+</a>
+<div class="product-info col-xs-12">
+<a class="" href="https://patoloco.com.br/ssd-480gb-netac-n535s-25-sata-iii-3d-nand-540-490mb-s-nt01n535s-480g-s3x" title="SSD 480GB Netac N535S, 2.5'' SATA III 3D NAND 540/490MB/S - NT01N535S-480G-S3X">
+<h3 class="tit" itemprop="name">
+        SSD 480GB Netac N535S, 2.5'' SATA III 3D NAND 540/490MB/S - NT01N535S-480G-S3X</h3>
+<p class="description">
+        SSD 480GB Netac N535S, 2.5'' SATA III 3D NAND 540/490MB/S - NT01N535S-480G-S3X
+ . 
+O SSD... <br/>
+</p>
+</a>
+<div class="wapper-product-price">
+<div>
+<div class="tag-promotion-2 promo0">
+<i class="fa fa-tag"></i> <span>13%</span><br/>
+<span>DE DESCONTO</span>
+</div>
+</div>
+<a href="https://patoloco.com.br/ssd-480gb-netac-n535s-25-sata-iii-3d-nand-540-490mb-s-nt01n535s-480g-s3x" title="SSD 480GB Netac N535S, 2.5'' SATA III 3D NAND 540/490MB/S - NT01N535S-480G-S3X">
+<p class="price-old">
+<del class="text-muted">R$ 543,66</del> </p>
+<p class="price-new">
+<span class="text-success">R$ </span>
+<span class="h1 text-success">
+                            392,58                        </span>
+<span class="text-success">à vista </span><br/><span class="text-success"> no PIX<br/> c/ 17% de desconto</span>
+</p>
+<p class="price-installment">
+                        em até <b class="text-success">12x</b> de <b class="text-success">R$ 38,63</b> </p></a>
+</div>
+<div class="wapper-product-price">
+<a href="https://patoloco.com.br/ssd-480gb-netac-n535s-25-sata-iii-3d-nand-540-490mb-s-nt01n535s-480g-s3x" title="SSD 480GB Netac N535S, 2.5'' SATA III 3D NAND 540/490MB/S - NT01N535S-480G-S3X">
+<div class="timer-promocao-especial4046 botaoComprar">
+<div class="btn btn-outline-success" id="relogioPromo4046">
+<span>Esta promoção acaba em:</span>
+<br/>
+<i class="fa fa-clock-o"></i>
+<span class="dias"></span> <span class="tempo"></span>
+<span class="horas"></span>:<span class="minutos"></span>:<span class="segundos"></span>
+</div>
+<div class="esconderRelogio" id="botao_4046">
+</div>
+</div>
+</a></div>
+</div>
+<div data-content-id="campo_produto_variacao_id_4046">
+</div>
+</div></form></article>
+<article class="product clearfix col-xs-12 col-sm-6 col-md-3 col-xl-3" id="variacao4152">
+<form action="https://patoloco.com.br/carrinho/actions/adicionar/" class="form-ajax-adicionar-ao-carrinho" data-modal="false" method="post">
+<div class="row clearfix">
+<a href="https://patoloco.com.br/ssd-g-storm-256gb-sata-iii-modelo-gs-fls-s256" title="SSD G-Storm 256GB SATA III (Modelo: GS-FLS-S256)">
+<div class="product-image col-xs-12 aspect-ratio-1x1">
+<img alt="SSD G-Storm 256GB SATA III (Modelo: GS-FLS-S256)" class="img-responsive center-block" data-alt-src="https://patoloco.com.br/resize/imagecache/f85cb85ffb489b83c171ab5ee4a63e66.jpeg" loading="lazy" src="https://patoloco.com.br/resize/imagecache/91c87ed09f90509e97e0654d38ff8bd6.jpeg"/>
+<div class="tags">
+<div class="tag imagem">
+                -10%            </div>
+</div>
+</div>
+</a>
+<div class="product-info col-xs-12">
+<a class="" href="https://patoloco.com.br/ssd-g-storm-256gb-sata-iii-modelo-gs-fls-s256" title="SSD G-Storm 256GB SATA III (Modelo: GS-FLS-S256)">
+<h3 class="tit" itemprop="name">
+        SSD G-Storm 256GB SATA III (Modelo: GS-FLS-S256)</h3>
+<p class="description">
+        SSD G-Storm 256GB SATA III (Modelo: GS-FLS-S256)
+.
+ Ele é ideal para quem busca uma alternativa... <br/>
+</p>
+</a>
+<div class="wapper-product-price">
+<div>
+<div class="tag-promotion-2 promo0">
+<i class="fa fa-tag"></i> <span>10%</span><br/>
+<span>DE DESCONTO</span>
+</div>
+</div>
+<a href="https://patoloco.com.br/ssd-g-storm-256gb-sata-iii-modelo-gs-fls-s256" title="SSD G-Storm 256GB SATA III (Modelo: GS-FLS-S256)">
+<p class="price-old">
+<del class="text-muted">R$ 363,25</del> </p>
+<p class="price-new">
+<span class="text-success">R$ </span>
+<span class="h1 text-success">
+                            271,35                        </span>
+<span class="text-success">à vista </span><br/><span class="text-success"> no PIX<br/> c/ 17% de desconto</span>
+</p>
+<p class="price-installment">
+                        em até <b class="text-success">12x</b> de <b class="text-success">R$ 26,70</b> </p></a>
+</div>
+<div class="wapper-product-price">
+<a href="https://patoloco.com.br/ssd-g-storm-256gb-sata-iii-modelo-gs-fls-s256" title="SSD G-Storm 256GB SATA III (Modelo: GS-FLS-S256)">
+<div class="timer-promocao-especial4152 botaoComprar">
+<div class="btn btn-outline-success" id="relogioPromo4152">
+<span>Esta promoção acaba em:</span>
+<br/>
+<i class="fa fa-clock-o"></i>
+<span class="dias"></span> <span class="tempo"></span>
+<span class="horas"></span>:<span class="minutos"></span>:<span class="segundos"></span>
+</div>
+<div class="esconderRelogio" id="botao_4152">
+</div>
+</div>
+</a></div>
+</div>
+<div data-content-id="campo_produto_variacao_id_4152">
+</div>
+</div></form></article></div>

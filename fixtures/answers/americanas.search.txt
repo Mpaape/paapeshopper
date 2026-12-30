@@ -1,0 +1,120 @@
+[
+ {
+  "productId": "971349",
+  "productName": "Escrivaninha Para Notebook Kappesberg S970 Branco",
+  "brand": "Kappesberg",
+  "linkText": "escrivaninha-para-notebook-kappesberg-s970-branco-13180493",
+  "categories": [
+   "/Móveis/Mesa/Mesa de escritório/"
+  ],
+  "items": [
+   {
+    "itemId": "1033790",
+    "ean": "7895155018542",
+    "images": [
+     {
+      "imageUrl": "https://americanas.vteximg.com.br/arquivos/ids/7511032/13180493_1_xlarge.jpg?v=638751760286670000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 685.97,
+       "ListPrice": 959.97,
+       "AvailableQuantity": 1,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 85.74,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 8,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 548.78,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     },
+     {
+      "sellerId": "2",
+      "sellerName": "Loja Parceira Exemplo",
+      "sellerDefault": false,
+      "commertialOffer": {
+       "Price": 0.0,
+       "ListPrice": 0.0,
+       "AvailableQuantity": 0,
+       "IsAvailable": false,
+       "Installments": []
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "417664",
+  "productName": "Mesa Notebook Escritório Office-Politorno Branco",
+  "brand": "Não Disponível",
+  "linkText": "mesa-notebook-escritorio-office-politorno-branco-7504394041",
+  "categories": [
+   "/Móveis/Mesa/Mesa de escritório/"
+  ],
+  "items": [
+   {
+    "itemId": "444521",
+    "ean": "7899885069560",
+    "images": [
+     {
+      "imageUrl": "https://americanas.vteximg.com.br/arquivos/ids/21122723/7504394041_1_xlarge.jpg?v=638755121675970000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 419.97,
+       "ListPrice": 587.97,
+       "AvailableQuantity": 1,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 52.49,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 8,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 335.98,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     },
+     {
+      "sellerId": "2",
+      "sellerName": "Loja Parceira Exemplo",
+      "sellerDefault": false,
+      "commertialOffer": {
+       "Price": 0.0,
+       "ListPrice": 0.0,
+       "AvailableQuantity": 0,
+       "IsAvailable": false,
+       "Installments": []
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

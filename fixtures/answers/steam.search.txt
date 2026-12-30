@@ -1,0 +1,25 @@
+{
+ "total": 10,
+ "items": [
+  {
+   "id": 620,
+   "name": "Portal 2",
+   "price": {
+    "currency": "BRL",
+    "initial": 3399,
+    "final": 679
+   },
+   "tiny_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/bd23943dcd0280aa2cdc066e2f86d2185cfd4cce/capsule_231x87.jpg?t=1790187113"
+  },
+  {
+   "id": 400,
+   "name": "Portal",
+   "price": {
+    "currency": "BRL",
+    "initial": 3399,
+    "final": 679
+   },
+   "tiny_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/400/capsule_231x87.jpg?t=1745368554"
+  }
+ ]
+}

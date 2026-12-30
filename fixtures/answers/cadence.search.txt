@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "1547",
+  "productName": "Cafeteira Elétrica Cadence Urban Pop Inox",
+  "brand": "Cadence",
+  "linkText": "cafeteira-eletrica-cadence-urban-pop-inox",
+  "categories": [
+   "/Cozinha/Cafeteiras/"
+  ],
+  "items": [
+   {
+    "itemId": "2221",
+    "ean": "7898615985651",
+    "images": [
+     {
+      "imageUrl": "https://jcsbrasil.vteximg.com.br/arquivos/ids/169816/CAF810-02.jpg?v=638894102971130000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 169.9,
+       "ListPrice": 299.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 33.98,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 5,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 161.4,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "17946",
+  "productName": "Cafeteira Elétrica Cadence Achegue Azul com Copo Térmico",
+  "brand": "Cadence",
+  "linkText": "cafeteira-eletrica-cadence-achegue-azul-com-copo-termico",
+  "categories": [
+   "/Cozinha/Cafeteiras/"
+  ],
+  "items": [
+   {
+    "itemId": "19961",
+    "ean": "7896098865316",
+    "images": [
+     {
+      "imageUrl": "https://jcsbrasil.vteximg.com.br/arquivos/ids/247114/CAF208.1.jpg?v=639258485382200000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 129.9,
+       "ListPrice": 169.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 32.47,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 4,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 123.4,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

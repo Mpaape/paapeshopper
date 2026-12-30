@@ -1,0 +1,17 @@
+schema_version: 1
+id: intelbras
+name: "Intelbras"
+version: 0.1.0
+type: retail
+domains: ["loja.intelbras.com.br"]
+platform:
+  kind: vtex_catalog
+ask: "camera"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 1500
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000

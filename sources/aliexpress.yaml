@@ -1,0 +1,34 @@
+schema_version: 1
+id: aliexpress
+name: "AliExpress"
+version: 0.1.0
+type: marketplace
+domains: ["pt.aliexpress.com", "aliexpress.com"]
+image_domains: ["aliexpress-media.com"]
+ask: "ssd"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 5000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_embedded_json
+    script: { after: '"itemList":' }
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /w/wholesale-{query}.html
+    # It answers any word with something else and does not say so.
+    require_words: true
+    items: { json: "content" }
+    max_items: 24
+    item_url: "/item/{native_id}.html"
+    fields:
+      native_id: { json: "productId", required: true }
+      title: { json: "title.displayTitle", required: true, transform: [decode_html, collapse_whitespace] }
+      price: { json: "prices.salePrice.cent", transform: { type: money_minor, currency: BRL } }
+      previous_price: { json: "prices.originalPrice.cent", transform: { type: money_minor, currency: BRL } }
+      image: { json: "image.imgUrl", transform: absolute_url }

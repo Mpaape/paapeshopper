@@ -1,0 +1,2 @@
+<!doctype html>
+<p class="text-xl font-semibold">Nenhum produto encontrado.</p>

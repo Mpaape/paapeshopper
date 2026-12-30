@@ -11,7 +11,7 @@ use shopper_domain::source::{
 };
 use shopper_domain::{ErrorCode, ListingDraft, SourceError, ValidatedUrl};
 use shopper_extract::execute::{
-    build_listing_request, build_search_request, extract_listing, extract_search_page,
+    build_listing_request, build_search_request, empty_page, extract_listing, extract_search_page,
     resolve_native_from_url,
 };
 use shopper_extract::{CompiledOperation, CompiledSource};
@@ -152,18 +152,20 @@ impl ManifestAdapter {
         })
     }
 
+    /// The body of a page, or nothing when a 404 is how this store says so.
     async fn read_page(
         &self,
         ctx: &ReadContext,
         op: &CompiledOperation,
         url: &ValidatedUrl,
-    ) -> Result<String, SourceError> {
+    ) -> Result<Option<String>, SourceError> {
         let policy = &self.source.descriptor.policy;
         let timeout_ms = self.timeout_for(ctx)?;
         let request = FetchRequest {
             url: url.clone(),
             timeout_ms,
             max_body_bytes: policy.max_body_bytes,
+            missing_is_answer: op.missing_is_empty,
             headers: self.credential_headers(ctx, op).await?,
         };
         let _permit = self.gate.acquire().await;
@@ -173,7 +175,7 @@ impl ManifestAdapter {
                 ErrorCode::UpstreamTimeout,
                 "the source did not answer before the deadline",
             )),
-            Ok(result) => result.map(|response| response.body),
+            Ok(result) => result.map(|response| (response.status != 404).then_some(response.body)),
         }
     }
 }
@@ -215,7 +217,9 @@ impl SourceAdapter for ManifestAdapter {
             ));
         }
         let url = build_search_request(&self.source, op, query)?;
-        let body = self.read_page(ctx, op, &url).await?;
+        let Some(body) = self.read_page(ctx, op, &url).await? else {
+            return Ok(empty_page(op));
+        };
         let query = query.clone();
         self.extract(move |source| {
             let op = operation(source, OperationName::Search)?;
@@ -243,7 +247,7 @@ impl SourceAdapter for ManifestAdapter {
             ));
         }
         let url = build_listing_request(&self.source, op, native_id)?;
-        let body = self.read_page(ctx, op, &url).await?;
+        let body = self.read_page(ctx, op, &url).await?.unwrap_or_default();
         let wanted = native_id.trim().to_owned();
         let draft = self
             .extract(move |source| {

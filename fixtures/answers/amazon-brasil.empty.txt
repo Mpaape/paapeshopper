@@ -1,0 +1,2 @@
+<!doctype html>
+<h2 class="a-size-base"><span class="a-size-medium a-color-base a-text-normal">Nenhum resultado para sua consulta de pesquisa.</span></h2>

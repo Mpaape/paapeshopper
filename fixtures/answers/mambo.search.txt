@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "17661",
+  "productName": "Suplemento Alimentar em Pó Vanilla Latte Supercoffee Caffeine Army 220g",
+  "brand": "Caffeine Army",
+  "linkText": "suplemento-alimentar-em-po-vanilla-latte-supercoffee-caffeine-army-220g",
+  "categories": [
+   "/Mambo/Mercearia/Suplemento/Pré Treino e Suplemento/"
+  ],
+  "items": [
+   {
+    "itemId": "17677",
+    "ean": "0751320460882",
+    "images": [
+     {
+      "imageUrl": "https://mambodelivery.vteximg.com.br/arquivos/ids/226458/267208.jpg.jpg?v=638745287353230000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 119.98,
+       "ListPrice": 158.98,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 119.98,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 119.98,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "2768",
+  "productName": "Café Torrado e Moído Exportação Café Do Ponto 500g",
+  "brand": "Café do Ponto",
+  "linkText": "cafe-torrado-e-moido-exportacao-do-ponto-500g",
+  "categories": [
+   "/Mambo/Mercearia/Café e Chá/Café Torrado e Moído/"
+  ],
+  "items": [
+   {
+    "itemId": "2775",
+    "ean": "7896089029475",
+    "images": [
+     {
+      "imageUrl": "https://mambodelivery.vteximg.com.br/arquivos/ids/189821/140825.png?v=638097574928500000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 49.98,
+       "ListPrice": 49.98,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 49.98,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 49.98,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

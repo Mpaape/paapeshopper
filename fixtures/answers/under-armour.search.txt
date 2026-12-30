@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "11938",
+  "productName": "Tênis Under Armour Hooper",
+  "brand": "Under Armour",
+  "linkText": "tenis-under-armour-hooper-masculino-preto-11938",
+  "categories": [
+   "/Masculino/Calçados/Basquete/"
+  ],
+  "items": [
+   {
+    "itemId": "58037",
+    "ean": "198633763758",
+    "images": [
+     {
+      "imageUrl": "https://underarmourbr.vteximg.com.br/arquivos/ids/397331/6009909-002-01.jpg?v=638882032698900000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 349.99,
+       "ListPrice": 599.99,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 29.16,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 349.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "10554",
+  "productName": "Tênis Under Armour Slipspeed",
+  "brand": "Under Armour",
+  "linkText": "tenis-under-armour-slipspeed-3027049-120",
+  "categories": [
+   "/Masculino/Calçados/Treino/"
+  ],
+  "items": [
+   {
+    "itemId": "50864",
+    "ean": "196886360571",
+    "images": [
+     {
+      "imageUrl": "https://underarmourbr.vteximg.com.br/arquivos/ids/332524/3027049-120-01.jpg?v=639312238564730000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 609.99,
+       "ListPrice": 799.99,
+       "AvailableQuantity": 1,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 50.83,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 609.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

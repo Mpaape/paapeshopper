@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "2312",
+  "productName": "Ar Condicionado Split 12000 BTUs Inverter Lite Conectado Frio Midea",
+  "brand": "Midea",
+  "linkText": "ar-condicionado-split-12000-btus-inverter-lite-conectado-frio-midea",
+  "categories": [
+   "/Ar e Climatização/Ar Condicionado Split/"
+  ],
+  "items": [
+   {
+    "itemId": "2931",
+    "ean": "7898943240095",
+    "images": [
+     {
+      "imageUrl": "https://mideabr.vteximg.com.br/arquivos/ids/191473/10-ar-condicionado-12k-frio-split-inverter-midea-capa.jpg?v=639264837690730000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 2299.0,
+       "ListPrice": 2299.0,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 191.58,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 2184.05,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "2306",
+  "productName": "Ar Condicionado Split 9000 BTUs Inverter Lite Conectado Frio Midea",
+  "brand": "Midea",
+  "linkText": "ar-condicionado-split-9000-btus-inverter-lite-conectado-frio-midea",
+  "categories": [
+   "/Ar e Climatização/Ar Condicionado Split/"
+  ],
+  "items": [
+   {
+    "itemId": "2925",
+    "ean": "7898943240071",
+    "images": [
+     {
+      "imageUrl": "https://mideabr.vteximg.com.br/arquivos/ids/191499/10-ar-condicionado-12k-frio-split-inverter-midea-capa.jpg?v=639264838869500000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 1899.0,
+       "ListPrice": 1899.0,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 158.25,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 1804.05,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

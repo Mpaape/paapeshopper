@@ -1,0 +1,96 @@
+{
+ "products": [
+  {
+   "productId": "1268",
+   "productName": "Ar Condicionado Split Hi-Wall Inverter Fujitsu Airstage Premium 18.000 Btu/h Frio 220v | Gás R32",
+   "brand": "Fujitsu",
+   "linkText": "ar-condicionado-split-hi-wall-inverter-fujitsu-airstage-18000-btu-h-frio-220v-gas-r32",
+   "categories": [
+    "/Ar Condicionado/Inverter/18000-btus/"
+   ],
+   "items": [
+    {
+     "itemId": "1224",
+     "ean": "4974437072632",
+     "images": [
+      {
+       "imageUrl": "https://poloar.vtexassets.com/arquivos/ids/177184/ar-condicionado-split-hw-inverter-fujitsu-airstage-18k.jpg?v=639041691986970000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 4617.99,
+        "ListPrice": 5125.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 461.79,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 4617.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "1264",
+   "productName": "Ar Condicionado Split Hi-Wall Inverter Fujitsu Airstage Premium 9.000 Btu/h Frio 220v | Gás R32",
+   "brand": "Fujitsu",
+   "linkText": "ar-condicionado-split-hi-wall-inverter-fujitsu-airstage-9000-btu-h-frio-220v-gas-r32",
+   "categories": [
+    "/Ar Condicionado/Inverter/9000-btus/"
+   ],
+   "items": [
+    {
+     "itemId": "1220",
+     "ean": "4974437071840",
+     "images": [
+      {
+       "imageUrl": "https://poloar.vtexassets.com/arquivos/ids/177160/ar-condicionado-split-hw-inverter-fujitsu-airstage-9k-12k.jpg?v=639041689815630000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 2643.99,
+        "ListPrice": 2933.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 264.39,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 2643.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

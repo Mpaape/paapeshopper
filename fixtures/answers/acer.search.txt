@@ -1,0 +1,96 @@
+{
+ "products": [
+  {
+   "productId": "1558",
+   "productName": "Notebook Acer Aspire Go 16 AI",
+   "brand": "Acer",
+   "linkText": "notebook-acer-aspire-go-16-ag16-i51p-52cf-intel-core-5-320-16gb-ram-512gb-ssd-linux-16-wuxga",
+   "categories": [
+    "/Notebook/Notebook para o dia a dia/"
+   ],
+   "items": [
+    {
+     "itemId": "1597",
+     "ean": "4711721186039",
+     "images": [
+      {
+       "imageUrl": "https://acerstore.vtexassets.com/arquivos/ids/169264/9156dbcd-5944-4437-bdff-883dad40c462.jpg?v=639329354737900000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 5680.68,
+        "ListPrice": 6499,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 473.39,
+          "InterestRate": 0,
+          "NumberOfInstallments": 12,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 4999,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "1549",
+   "productName": "Notebook Acer Aspire Go 15",
+   "brand": "Acer",
+   "linkText": "notebook-acer-aspire-go-15-ag15-51p-53vz-intel-core-5-120u-8gb-ram-256gb-ssd-windows-11-home-15-3-wuxga",
+   "categories": [
+    "/Notebook/Notebook para o dia a dia/"
+   ],
+   "items": [
+    {
+     "itemId": "1588",
+     "ean": "4711474990594",
+     "images": [
+      {
+       "imageUrl": "https://acerstore.vtexassets.com/arquivos/ids/169167/pack-1.jpg?v=639323299157630000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 5112.5,
+        "ListPrice": 5999,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 426.04,
+          "InterestRate": 0,
+          "NumberOfInstallments": 12,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 4499,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

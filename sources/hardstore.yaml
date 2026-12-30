@@ -1,0 +1,45 @@
+schema_version: 1
+id: hardstore
+name: "Hardstore"
+version: 0.1.0
+type: specialized
+domains: ["hardstore.com.br"]
+image_domains: ["fotos.hardstore.com.br"]
+ask: "ssd"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /shop/catalog
+      query:
+        filter_search: { from: query.text }
+    items: { css: "div.product-card" }
+    empty_marker: { css: ".products-view__empty-title" }
+    max_items: 24
+    price_kind: pix
+    fields:
+      native_id:
+        css: ".product-card__name a"
+        attr: href
+        required: true
+        transform: { type: strip_prefix, value: "/shop/products/" }
+      title: { css: ".product-card__name a", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { css: ".product-card__name a", attr: href, required: true, transform: absolute_url }
+      price: { css: ".oferta-precos__valor", transform: { type: money, locale: pt-BR, currency: BRL } }
+      installments: { css: ".oferta-precos__parcela", transform: { type: installments, locale: pt-BR, currency: BRL } }
+      image: { css: "img.product-image__img", attr: src, transform: absolute_url }
+      availability: { css: ".product-card__availability span", transform: availability }
+  get_listing:
+    transport: http_product_page
+    supports: { currencies: [BRL] }
+    request: { path: "/shop/products/{native_id}" }
+    item_url: "/shop/products/{native_id}"

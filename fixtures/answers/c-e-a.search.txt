@@ -1,0 +1,96 @@
+{
+ "products": [
+  {
+   "productId": "4555931",
+   "productName": "vestido midi com linho decote quadrado azul",
+   "brand": "C&A",
+   "linkText": "vestido-midi-com-linho-decote-quadrado-azul-1075684-marinho_e3",
+   "categories": [
+    "/Moda Feminina/Roupas/Vestidos/"
+   ],
+   "items": [
+    {
+     "itemId": "6575971",
+     "ean": "",
+     "images": [
+      {
+       "imageUrl": "https://cea.vtexassets.com/arquivos/ids/59386988/Foto-0.jpg?v=639208630491530000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 159.99,
+        "ListPrice": 159.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 53.33,
+          "InterestRate": 0,
+          "NumberOfInstallments": 3,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 159.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "4506839",
+   "productName": "vestido midi decote v com recorte listrado off white",
+   "brand": "C&A",
+   "linkText": "vestido-midi-decote-v-com-recorte-listrado-off-white-1078772-off-white",
+   "categories": [
+    "/Moda Feminina/Roupas/Vestidos/"
+   ],
+   "items": [
+    {
+     "itemId": "6381605",
+     "ean": "",
+     "images": [
+      {
+       "imageUrl": "https://cea.vtexassets.com/arquivos/ids/59360663/Foto-0.jpg?v=639147121758600000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 219.99,
+        "ListPrice": 239.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 73.33,
+          "InterestRate": 0,
+          "NumberOfInstallments": 3,
+          "PaymentSystemName": "American Express"
+         },
+         {
+          "Value": 219.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Pix"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

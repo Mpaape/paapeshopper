@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "2003785",
+  "productName": "Motoventilador Geladeira Electrolux",
+  "brand": "Electrolux",
+  "linkText": "motoventilador-geladeira",
+  "categories": [
+   "/Peças e Acessórios/Peças para geladeira/"
+  ],
+  "items": [
+   {
+    "itemId": "310119530",
+    "ean": "7909569304297",
+    "images": [
+     {
+      "imageUrl": "https://electrolux.vteximg.com.br/arquivos/ids/221370/41040831-1-1500.jpg?v=637974006624370000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 109.9,
+       "ListPrice": 142.9,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 54.95,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 2,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 109.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "2003836",
+  "productName": "Tampa Traseira Evaporador Geladeira",
+  "brand": "Electrolux",
+  "linkText": "tampa-traseira-evaporador-geladeira",
+  "categories": [
+   "/Peças e Acessórios/Peças para geladeira/"
+  ],
+  "items": [
+   {
+    "itemId": "310119582",
+    "ean": "7909569058176",
+    "images": [
+     {
+      "imageUrl": "https://electrolux.vteximg.com.br/arquivos/ids/224914/41019331-7530.jpg?v=638197798932370000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 34.9,
+       "ListPrice": 39.9,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 34.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 29.66,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

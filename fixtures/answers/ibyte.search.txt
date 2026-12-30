@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "59669",
+  "productName": "Pc Completo Intel Core i3 4° Geração RAM 8GB SSD 240GB TCN + Monitor 20\" TCN Oneview HD LED 60Hz 5ms + Teclado Slim USB TCN 950 + Mouse TCN USB",
+  "brand": "Goldentec",
+  "linkText": "pc-intel-core-i3-4-geracao-ram-8gb-tcn-monitor-20-tcn-oneview-hd-led-60hz-5ms-teclado-tcn-950-mouse-tcn",
+  "categories": [
+   "/PCs e Notebooks/Computador/"
+  ],
+  "items": [
+   {
+    "itemId": "100023819",
+    "ean": "",
+    "images": [
+     {
+      "imageUrl": "https://lojaibyte.vteximg.com.br/arquivos/ids/454883/pc-intel-core-i3-4-geracao-ram-8gb-tcn-monitor-20-tcn-oneview-hd-led-60hz-5ms-teclado-tcn-950-mouse-tcn-01 -1-.jpg?v=639191317578530000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 1209.9,
+       "ListPrice": 1209.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 120.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 1149.4,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "58488",
+  "productName": "Computador Intel® Core™ i3-2120, 4GB, 240GB SSD, Linux | Goldentec",
+  "brand": "Goldentec",
+  "linkText": "computador-i3-4gb-240gb-linux-goldentec",
+  "categories": [
+   "/PCs e Notebooks/Computador/Desktop/"
+  ],
+  "items": [
+   {
+    "itemId": "100022635",
+    "ean": "7899555656489",
+    "images": [
+     {
+      "imageUrl": "https://lojaibyte.vteximg.com.br/arquivos/ids/438581/Computador-Intel®-Core™-i3-2120-4GB-240GB-SSD-Linux-Goldentec-2.png?v=638822389988070000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 949.9,
+       "ListPrice": 949.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 94.99,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 902.4,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

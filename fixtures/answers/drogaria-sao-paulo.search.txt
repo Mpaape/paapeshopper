@@ -1,0 +1,108 @@
+[
+ {
+  "productId": "999871176",
+  "productName": "DIPIRONA 20ML GEOLAB",
+  "brand": "GEOLAB",
+  "linkText": "dipirona-20ml-geolab-999871176",
+  "categories": [
+   "/Medicamentos/"
+  ],
+  "items": [
+   {
+    "itemId": "999871185",
+    "ean": "7899095203136",
+    "images": [
+     {
+      "imageUrl": "https://drogariasp.vteximg.com.br/arquivos/ids/2305691/17978688207392.jpg?v=639335588580500000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 6.19,
+       "ListPrice": 12.38,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 6.19,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 6.19,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     },
+     {
+      "sellerId": "2",
+      "sellerName": "Loja Parceira Exemplo",
+      "sellerDefault": false,
+      "commertialOffer": {
+       "Price": 0.0,
+       "ListPrice": 0.0,
+       "AvailableQuantity": 0,
+       "IsAvailable": false,
+       "Installments": []
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "883646",
+  "productName": "Dipirona Monoidratada 500mg/ml Genérico Neo Química Abacaxi 20ml Gotas",
+  "brand": "Neo Química",
+  "linkText": "dipirona-monoidratada-500mg-ml-generico-neo-quimica-abacaxi-20ml-gotas",
+  "categories": [
+   "/Remédios/"
+  ],
+  "items": [
+   {
+    "itemId": "883646",
+    "ean": "7896714296074",
+    "images": [
+     {
+      "imageUrl": "https://drogariasp.vteximg.com.br/arquivos/ids/2210661/883646---dipirona-monoidratada-500mg-ml-generico-neo-quimica-abacaxi-20ml-gotas-1.jpg?v=639257787811000000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 24.84,
+       "ListPrice": 24.84,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 24.84,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 24.84,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

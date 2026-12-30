@@ -1,0 +1,48 @@
+schema_version: 1
+id: dutra-maquinas
+name: "Dutra Máquinas"
+version: 0.1.0
+type: specialized
+domains: ["www.dutramaquinas.com.br", "dutramaquinas.com.br"]
+ask: "furadeira"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /busca
+      query:
+        q: { from: query.text }
+    no_results: { css: ".txt-sem-resultado" }
+    items: { css: "div.produtoWrapper" }
+    max_items: 24
+    fields:
+      native_id:
+        css: "div.infos h3 a"
+        attr: href
+        required: true
+        transform: { type: strip_prefix, value: "/p/" }
+      title: { css: "div.infos h3 a", attr: title, required: true, transform: [decode_html, collapse_whitespace] }
+      url: { css: "div.infos h3 a", attr: href, required: true, transform: absolute_url }
+      price: { css: "div.valor-total", transform: [collapse_whitespace, { type: regex_replace, pattern: ' ', replacement: '' }, { type: money, locale: pt-BR, currency: BRL }] }
+      previous_price: { css: "div.valor_de", transform: { type: money, locale: pt-BR, currency: BRL } }
+      installments:
+        css: "div.parcela"
+        transform:
+          - { type: regex_extract, pattern: '(\d+x de\s*R\$\s*[\d.]+,\d{2})' }
+          - { type: installments, locale: pt-BR, currency: BRL }
+      image: { css: "div.imagem img.img-webp", attr: data-original, transform: absolute_url }
+      attr.marca: { css: 'input[name="scd_vc_fornecedor"]', attr: value, transform: trim }
+  get_listing:
+    transport: http_product_page
+    supports: { currencies: [BRL] }
+    request: { path: "/p/{native_id}" }
+    item_url: "/p/{native_id}"

@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "20123894",
+  "productName": "Geladeira Frost Free Duplex 399 Litros Consul com Freezer Embaixo - CRE45MB",
+  "brand": "Consul",
+  "linkText": "geladeira-consul-frost-free-duplex-com-freezer-embaixo-cre45mb",
+  "categories": [
+   "/Eletrodomésticos/Geladeira - Refrigerador/"
+  ],
+  "items": [
+   {
+    "itemId": "326195040",
+    "ean": "7891129588936",
+    "images": [
+     {
+      "imageUrl": "https://consul.vteximg.com.br/arquivos/ids/274163/Consul_Geladeira_CRE45MB_Imagem_Frontal_1.jpg?v=639014244898670000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 3659.0,
+       "ListPrice": 4579.0,
+       "AvailableQuantity": 465,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 365.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 3659.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "20124874",
+  "productName": "Geladeira Frost Free 412 Litros Branca Consul com Compartimentos Removíveis - CRM50MB",
+  "brand": "Consul",
+  "linkText": "geladeira-frost-free-412-litros-branca-consul-compartimentos-removiveis-crm50mb",
+  "categories": [
+   "/Eletrodomésticos/Geladeira - Refrigerador/"
+  ],
+  "items": [
+   {
+    "itemId": "326196073",
+    "ean": "7891129589018",
+    "images": [
+     {
+      "imageUrl": "https://consul.vteximg.com.br/arquivos/ids/285206/01_Consul_Geladeira_CRM50MB_Frontal.jpg?v=639120295869870000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 3391.0,
+       "ListPrice": 3403.0,
+       "AvailableQuantity": 102,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 339.1,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 10,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 3289.27,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -5,6 +5,7 @@ version: 0.1.0
 type: retail
 domains: ["www.kabum.com.br", "kabum.com.br"]
 image_domains: ["images.kabum.com.br", "kabum.com.br"]
+ask: "ssd"
 policy:
   access_basis: public_html
   enabled: true

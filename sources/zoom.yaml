@@ -1,0 +1,34 @@
+schema_version: 1
+id: zoom
+name: "Zoom"
+version: 0.1.0
+type: comparator
+domains: ["www.zoom.com.br", "zoom.com.br"]
+image_domains: ["image.zst.com.br"]
+ask: "ssd"
+policy:
+  access_basis: public_html
+  # It shows the offers Buscapé shows: with both on, each one comes twice.
+  enabled: false
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_embedded_json
+    script: { css: 'script#__NEXT_DATA__' }
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /busca/{query}
+    items: { json: "props.initialReduxState.hits.hits" }
+    max_items: 24
+    fields:
+      native_id: { json: "objectId", required: true }
+      title: { json: "name", required: true, transform: [decode_html, collapse_whitespace] }
+      url: { json: "url", required: true, transform: absolute_url }
+      price: { json: "price", transform: { type: money, locale: en-US, currency: BRL } }
+      image: { json: "image", transform: absolute_url }
+      seller: { json: "bestOffer.merchantName|merchantName", transform: trim }
+      category: { json: "categoryName", transform: trim }

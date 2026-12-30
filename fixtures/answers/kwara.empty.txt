@@ -1,0 +1,2 @@
+<!doctype html>
+<main><div><p class="text-sm text-gray-500">Nenhum item encontrado</p></div></main>

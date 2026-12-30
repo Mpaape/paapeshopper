@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "419",
+  "productName": "Smartwatch Moto Watch",
+  "brand": "Motorola",
+  "linkText": "smartwatch-motorola-moto-watch",
+  "categories": [
+   "/Acessórios/Smartwatch/Smartwatch Moto watch/"
+  ],
+  "items": [
+   {
+    "itemId": "1816",
+    "ean": "7892597452002",
+    "images": [
+     {
+      "imageUrl": "https://brmotorolanew.vteximg.com.br/arquivos/ids/179025/PRETO.png?v=639090242629400000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 1499.0,
+       "ListPrice": 1499.0,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 124.91,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 1349.1,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "453",
+  "productName": "Moto Pen Ultra",
+  "brand": "Motorola",
+  "linkText": "moto-pen-ultra",
+  "categories": [
+   "/Acessórios/Moto pen ultra/"
+  ],
+  "items": [
+   {
+    "itemId": "1895",
+    "ean": "7892597451999",
+    "images": [
+     {
+      "imageUrl": "https://brmotorolanew.vteximg.com.br/arquivos/ids/179656/MOTOPEN_1200X1200PX_01-1.png?v=639134929361800000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 999.0,
+       "ListPrice": 999.0,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 83.25,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 899.1,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

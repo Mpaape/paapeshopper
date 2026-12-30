@@ -24,6 +24,8 @@ pub struct FetchRequest {
     pub url: ValidatedUrl,
     pub timeout_ms: u64,
     pub max_body_bytes: u64,
+    /// The caller knows what a 404 means here and takes it as an answer.
+    pub missing_is_answer: bool,
     /// Per-request headers. Values may be credentials: Debug prints only the
     /// header names so logs never contain a secret.
     pub headers: Vec<(String, String)>,
@@ -258,6 +260,46 @@ impl HttpFetcher {
         })
     }
 
+    /// Whether an address opens, and as what. The body is not read. Redirects
+    /// are followed with the same checks as any page.
+    pub async fn opens(&self, url: &ValidatedUrl) -> Result<(u16, Option<String>), SourceError> {
+        const TIMEOUT: Duration = Duration::from_secs(15);
+        let mut current = url.clone();
+        for _ in 0..=MAX_REDIRECTS {
+            ensure_target_allowed(&current).await?;
+            self.ensure_robots_allow(&current, TIMEOUT).await?;
+            let send = self.client.get(current.as_str()).send();
+            let response = tokio::time::timeout(TIMEOUT, send)
+                .await
+                .map_err(|_| {
+                    SourceError::new(ErrorCode::UpstreamTimeout, "the address did not answer")
+                })?
+                .map_err(|_| {
+                    SourceError::new(ErrorCode::UpstreamUnavailable, "the address is unreachable")
+                })?;
+            let header = |name| {
+                let value = response.headers().get(name)?;
+                value.to_str().ok().map(str::to_owned)
+            };
+            if response.status().is_redirection() {
+                if let Some(next) = header(reqwest::header::LOCATION)
+                    .and_then(|location| current.join(&location).ok())
+                {
+                    current = next;
+                    continue;
+                }
+            }
+            return Ok((
+                response.status().as_u16(),
+                header(reqwest::header::CONTENT_TYPE),
+            ));
+        }
+        Err(SourceError::new(
+            ErrorCode::InvalidPayload,
+            "too many redirects",
+        ))
+    }
+
     /// Asks the store's robots.txt whether this address may be read. Every
     /// hop of a redirect passes here too.
     async fn ensure_robots_allow(
@@ -343,12 +385,19 @@ const CHALLENGE_MARKERS: [&str; 6] = [
     "recaptcha",
 ];
 
+/// A page this long that was served as any other is a page, even when its
+/// forms use reCAPTCHA; a page that only asks for a challenge is short.
+const CHALLENGE_PAGE_BYTES: usize = 64 * 1024;
+
 fn looks_like_challenge(body: &str) -> bool {
-    let sample: String = body
+    let mut sample: String = body
         .chars()
         .take(4096)
         .collect::<String>()
         .to_ascii_lowercase();
+    if body.len() > CHALLENGE_PAGE_BYTES {
+        sample = sample.replace("recaptcha", "");
+    }
     CHALLENGE_MARKERS
         .iter()
         .any(|marker| sample.contains(marker))
@@ -575,7 +624,9 @@ impl Fetcher for HttpFetcher {
             }
             let body = decode_body(&body_bytes, content_type_raw.as_deref());
             drop(body_bytes);
-            classify_status(status, &headers, &body, missing_listing)?;
+            if !(status == 404 && request.missing_is_answer) {
+                classify_status(status, &headers, &body, missing_listing)?;
+            }
             if !allowed_content_type(content_type_raw.as_deref()) {
                 return Err(SourceError::new(
                     ErrorCode::InvalidPayload,
@@ -772,6 +823,7 @@ mod tests {
                 url: ValidatedUrl::parse("http://127.0.0.1:9/secret").unwrap(),
                 timeout_ms: 500,
                 max_body_bytes: 10_000,
+                missing_is_answer: false,
                 headers: Vec::new(),
             })
             .await

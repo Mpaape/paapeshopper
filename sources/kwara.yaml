@@ -1,0 +1,44 @@
+schema_version: 1
+id: kwara
+name: "Kwara"
+version: 0.1.0
+type: auction
+domains: ["www.kwara.com.br", "kwara.com.br"]
+image_domains: ["cdn.kwara.com.br"]
+ask: "notebook"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /busca
+      query:
+        q: { from: query.text }
+    items: { css: "div[data-point-key]" }
+    empty_marker: { css: "main p", pattern: "^Nenhum item encontrado" }
+    price_kind: bid
+    fields:
+      native_id:
+        css: 'a[href^="/bens/"]'
+        attr: href
+        required: true
+        transform: { type: regex_extract, pattern: '^/bens/([^/?]+)' }
+      title:
+        css: "img[alt]"
+        attr: alt
+        required: true
+        transform:
+          - collapse_whitespace
+          - { type: regex_replace, pattern: ' - foto \d+$', replacement: '' }
+      price: { css: ".grid-cols-6 p.w-min", transform: { type: money, locale: pt-BR, currency: BRL } }
+      image: { css: "img[data-nimg]", attr: src, transform: absolute_url }
+      state: { css: "a .rounded-full.border", transform: trim }
+    item_url: "/bens/{native_id}"

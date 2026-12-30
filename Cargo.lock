@@ -2569,8 +2569,10 @@ name = "shopperd"
 version = "0.2.2"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
  "clap",
+ "futures-util",
  "paapeos-app-sdk",
  "reqwest",
  "serde",

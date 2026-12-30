@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "24266",
+  "productName": "Anel Life Patuás",
+  "brand": "Life",
+  "linkText": "anel-life-patuas-al00095000",
+  "categories": [
+   "/Life/Joias/Anéis/Anéis com Textura/"
+  ],
+  "items": [
+   {
+    "itemId": "28740",
+    "ean": "",
+    "images": [
+     {
+      "imageUrl": "https://lojavivara.vteximg.com.br/arquivos/ids/833580/Anel-Life-Patuas-15617_1_set.jpg?v=638470134800770000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 175.0,
+       "ListPrice": 250.0,
+       "AvailableQuantity": 1,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 87.5,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 2,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 175.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "58378",
+  "productName": "Anel Life em Prata 925",
+  "brand": "Life",
+  "linkText": "anel-life-em-prata-925-al09055000",
+  "categories": [
+   "/Life/Joias/Anéis/Delicados/"
+  ],
+  "items": [
+   {
+    "itemId": "97248",
+    "ean": "",
+    "images": [
+     {
+      "imageUrl": "https://lojavivara.vteximg.com.br/arquivos/ids/2606826/Anel-Life-em-Prata-925-1285231796835032876_1_set.jpg?v=639324318332470000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 190.0,
+       "ListPrice": 190.0,
+       "AvailableQuantity": 10,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 95.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 2,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 190.0,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "890090",
+  "productName": "Pneu Aro 25 Goodyear 17.5R25 Rl-2+",
+  "brand": "GOODYEAR",
+  "linkText": "pneu-aro-25-goodyear-17-5r25-rl-2",
+  "categories": [
+   "/PNEUS E CÂMARAS/CAMINHÃO E ÔNIBUS/ARO 25/"
+  ],
+  "items": [
+   {
+    "itemId": "890090",
+    "ean": "2000008900904",
+    "images": [
+     {
+      "imageUrl": "https://dpaschoal.vteximg.com.br/arquivos/ids/157561/Pneu-Aro-25-Goodyear-17.5R25-Rl-2--SKU-890090-Hires-01.jpg?v=637481366952200000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 15256.7,
+       "ListPrice": 15256.7,
+       "AvailableQuantity": 10,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 1271.39,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 12,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 13425.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "9900136",
+  "productName": "Rodizio De Pneu Para Frota Loja DPaschoal",
+  "brand": "DPASCHOAL",
+  "linkText": "rodizio-de-pneu-para-frota-loja-dpaschoal",
+  "categories": [
+   "/SERVIÇOS AUTOMOTIVOS/CAMINHÃO E ÔNIBUS/RODÍZIO DE PNEU/"
+  ],
+  "items": [
+   {
+    "itemId": "9900136",
+    "ean": "",
+    "images": [
+     {
+      "imageUrl": "https://dpaschoal.vteximg.com.br/arquivos/ids/267703/rodizio-de-pneus_LP.jpg?v=637586829277370000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 25.76,
+       "ListPrice": 25.76,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 25.76,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 22.67,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

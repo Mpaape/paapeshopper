@@ -1,0 +1,2 @@
+<!doctype html>
+<div class="container"><h1 class="nao-encontrado">Nenhum produto encontrado nesta busca.</h1></div>

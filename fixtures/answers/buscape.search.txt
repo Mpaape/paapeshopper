@@ -1,0 +1,33 @@
+<!doctype html>
+<script id="__NEXT_DATA__" type="application/json">{
+ "props": {
+  "initialReduxState": {
+   "hits": {
+    "hits": [
+     {
+      "objectId": "offer1445697973",
+      "name": "HD SSD M.2 1TB NVME Kingston NV3 PCIe 4.0 SNV3S/1000G, 1TB",
+      "url": "/lead?oid=1445697973",
+      "price": 809.1,
+      "image": "https://image.zst.com.br/DFB712CC54382FF7A3ED241F845D9625_375_375.jpg",
+      "bestOffer": {
+       "merchantName": "Loja Parceira Exemplo"
+      },
+      "categoryName": "HD e SSD"
+     },
+     {
+      "objectId": "product13992679",
+      "name": "SSD Kingston NV3 1TB M.2 2280 NVMe SNV3S/1000G",
+      "url": "/hd/ssd-kingston-nv3-1tb-m-2-2280-nvme-snv3s-1000g",
+      "price": 1079.99,
+      "image": "https://image.zst.com.br/7B82584C6885CC9C3D7C562D75057453_235_235.jpg",
+      "bestOffer": {
+       "merchantName": "Loja Parceira Exemplo"
+      },
+      "categoryName": "HD e SSD"
+     }
+    ]
+   }
+  }
+ }
+}</script>

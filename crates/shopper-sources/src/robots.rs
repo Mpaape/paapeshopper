@@ -33,8 +33,8 @@ pub enum RobotsAnswer {
     Rules(String),
     /// There is none: every address is open.
     Missing,
-    /// The store refused to show it.
-    Refused,
+    /// The store refused to show it, with this status.
+    Refused(u16),
     /// It could not be read now.
     Failed,
 }
@@ -42,9 +42,9 @@ pub enum RobotsAnswer {
 impl RobotsAnswer {
     pub fn from_status(status: u16, body: String, challenged: bool) -> Self {
         match status {
-            _ if challenged => Self::Refused,
-            200..=299 => Self::Rules(body),
-            401 | 403 | 429 => Self::Refused,
+            _ if challenged => Self::Refused(status),
+            200..=299 => Self::Rules(in_ascii(&body)),
+            401 | 403 | 429 => Self::Refused(status),
             400..=499 => Self::Missing,
             _ => Self::Failed,
         }
@@ -54,6 +54,14 @@ impl RobotsAnswer {
     pub fn check(&self, url: &str) -> Result<(), SourceError> {
         let (code, message) = match self {
             Self::Missing => return Ok(()),
+            Self::Refused(status) => {
+                return Err(SourceError::new(
+                    ErrorCode::PolicyBlocked,
+                    format!(
+                    "the store refused to show its robots.txt ({status}); nothing else was asked"
+                ),
+                ))
+            }
             Self::Rules(rules) => {
                 if DefaultMatcher::default().one_agent_allowed_by_robots(rules, AGENT_NAME, url) {
                     return Ok(());
@@ -63,10 +71,6 @@ impl RobotsAnswer {
                     "the store's robots.txt does not allow this address",
                 )
             }
-            Self::Refused => (
-                ErrorCode::PolicyBlocked,
-                "the store refused to show its robots.txt; nothing else was asked",
-            ),
             Self::Failed => (
                 ErrorCode::UpstreamUnavailable,
                 "the store's robots.txt could not be read, so nothing else was asked",
@@ -74,6 +78,24 @@ impl RobotsAnswer {
         };
         Err(SourceError::new(code, message))
     }
+}
+
+/// Paths are compared in the form they travel in, so anything outside ASCII is
+/// written as its escaped bytes. The parser also cuts long lines by bytes and
+/// must never meet half a letter: the file is written by strangers.
+fn in_ascii(text: &str) -> String {
+    let mut plain = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c.is_ascii() {
+            plain.push(c);
+        } else {
+            let mut bytes = [0; 4];
+            for byte in c.encode_utf8(&mut bytes).bytes() {
+                plain.push_str(&format!("%{byte:02X}"));
+            }
+        }
+    }
+    plain
 }
 
 type Kept = Arc<Mutex<Option<(Instant, RobotsAnswer)>>>;
@@ -137,6 +159,17 @@ mod tests {
     }
 
     #[test]
+    fn a_long_line_of_broken_letters_is_read_without_falling() {
+        let body = format!(
+            "User-agent: *\nDisallow: /caf\u{e9}\n# {}\n",
+            "\u{fffd}".repeat(9000)
+        );
+        let rules = RobotsAnswer::from_status(200, body, false);
+        assert!(rules.check("https://example.invalid/caf%C3%A9/1").is_err());
+        assert!(rules.check("https://example.invalid/x").is_ok());
+    }
+
+    #[test]
     fn a_refused_file_is_a_refusal_and_a_missing_one_is_not() {
         let answer = |status| RobotsAnswer::from_status(status, String::new(), false);
         assert_eq!(answer(404), RobotsAnswer::Missing);
@@ -148,7 +181,7 @@ mod tests {
         }
         assert_eq!(
             RobotsAnswer::from_status(200, "captcha".into(), true),
-            RobotsAnswer::Refused
+            RobotsAnswer::Refused(200)
         );
         let error = answer(503).check("https://example.invalid/").unwrap_err();
         assert_eq!(error.code, ErrorCode::UpstreamUnavailable);

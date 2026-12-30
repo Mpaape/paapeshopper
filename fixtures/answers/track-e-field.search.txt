@@ -1,0 +1,96 @@
+[
+ {
+  "productId": "168567",
+  "productName": "Vestido Camiseta",
+  "brand": "TRACK & FIELD",
+  "linkText": "vestido-camiseta-preto",
+  "categories": [
+   "/ROUPAS  FEMININAS/VESTIDOS/"
+  ],
+  "items": [
+   {
+    "itemId": "181465",
+    "ean": "7909563148286",
+    "images": [
+     {
+      "imageUrl": "https://trackfield.vteximg.com.br/arquivos/ids/311518/vestido_camiseta_feminino_preto_para_praia_001_TF860243_0003.jpg?v=638605563948900000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 229.9,
+       "ListPrice": 329.9,
+       "AvailableQuantity": 99999,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 114.95,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 2,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 229.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "productId": "171450",
+  "productName": "Camiseta Feminina Run",
+  "brand": "TRACK & FIELD",
+  "linkText": "camiseta-feminina-run-branco",
+  "categories": [
+   "/ROUPAS  FEMININAS/CAMISETAS/"
+  ],
+  "items": [
+   {
+    "itemId": "190161",
+    "ean": "7909563244797",
+    "images": [
+     {
+      "imageUrl": "https://trackfield.vteximg.com.br/arquivos/ids/468237/Copia de cam f mc run th_branco_tf041167_0001_v26_0150.jpg?v=638985560556300000"
+     }
+    ],
+    "sellers": [
+     {
+      "sellerId": "1",
+      "sellerName": "Loja Exemplo",
+      "sellerDefault": true,
+      "commertialOffer": {
+       "Price": 199.9,
+       "ListPrice": 199.9,
+       "AvailableQuantity": 100,
+       "IsAvailable": true,
+       "Installments": [
+        {
+         "Value": 199.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "American Express"
+        },
+        {
+         "Value": 199.9,
+         "InterestRate": 0.0,
+         "NumberOfInstallments": 1,
+         "PaymentSystemName": "Pix"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

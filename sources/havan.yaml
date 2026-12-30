@@ -1,7 +1,10 @@
+# robots.txt closes every search address (/catalogsearch/, /busca?q=,
+# /searchanise/) as read on 2026-12-30, so the store is not searched. Product
+# pages are open: a listing already known can still be read and watched.
 schema_version: 1
 id: havan
 name: Havan
-version: 0.1.0
+version: 0.2.0
 type: retail
 domains: ["www.havan.com.br", "havan.com.br"]
 image_domains: ["havan.com.br"]
@@ -15,58 +18,6 @@ policy:
   request_timeout_ms: 15000
   max_body_bytes: 3000000
 operations:
-  search:
-    transport: http_html
-    auth: none
-    supports:
-      filters: [text]
-      orders: [relevance]
-      currencies: [BRL]
-      pagination: false
-      max_pages: 1
-    request:
-      method: GET
-      path: /catalogsearch/result/
-      query:
-        q: { from: query.text }
-    items: { css: "li.product-item" }
-    empty_marker: { css: "h2.title-404" }
-    fields:
-      native_id:
-        css: "a.product-item-link"
-        attr: href
-        required: true
-        transform:
-          - type: strip_prefix
-            value: "https://www.havan.com.br/"
-          - type: strip_suffix
-            value: "/p"
-      title:
-        css: "a.product-item-link"
-        required: true
-        transform: [trim, collapse_whitespace]
-      url:
-        css: "a.product-item-link"
-        attr: href
-        required: true
-        transform: absolute_url
-      price:
-        css: '[data-price-type="finalPrice"]'
-        attr: data-price-amount
-        transform:
-          - type: money
-            locale: en-US
-            currency: BRL
-      installments:
-        css: ".installment-price"
-        transform:
-          - type: installments
-            locale: pt-BR
-            currency: BRL
-      image:
-        css: "img[src]"
-        attr: src
-        transform: absolute_url
   get_listing:
     transport: http_html
     auth: none

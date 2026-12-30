@@ -1,0 +1,77 @@
+{
+ "resultsList": {
+  "totalNumRecs": 1462,
+  "records": [
+   {
+    "records": [
+     {
+      "attributes": {
+       "sku.repositoryId": [
+        "kit13124"
+       ],
+       "sku.displayName": [
+        "kit13124"
+       ],
+       "product.displayName": [
+        "Ar-Condicionado Split Inverter 12000 BTUs Midea Lite High Wall Só Frio 42EBVCB12M5/38TBVCB12M5 220V"
+       ],
+       "product.route": [
+        "/ar-condicionado-split-inverter-12000-btus-midea-lite-high-wall-frio-42ebvcb12m5-38tbvcb12m5-220v/p/kit13124"
+       ],
+       "sku.activePrice": [
+        "2431.940000"
+       ],
+       "sku.listPrice": [
+        "2614.990000"
+       ],
+       "product.primaryFullImageURL": [
+        "/ccstore/v1/images/?source=/file/v191078112508342828/products/Ar-Condicionado_Split_Inverter_12000_BTUs_Midea_Lite_High_Wall_So_Frio_42EBVCB12M5_38TBVCB12M5_220V_kit13124_1.jpg"
+       ],
+       "sku.availabilityStatus": [
+        "INSTOCK"
+       ],
+       "product.brand": [
+        "Midea"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "records": [
+     {
+      "attributes": {
+       "sku.repositoryId": [
+        "kit9896"
+       ],
+       "sku.displayName": [
+        "kit9896"
+       ],
+       "product.displayName": [
+        "Ar-Condicionado Split 9000 BTUs EOS Master Comfort On/Off High Wall Só Frio EASM9000FI/EASM9000FE 220V"
+       ],
+       "product.route": [
+        "/ar-condicionado-split-9000-btus-eos-master-comfort-on-off-high-wall-frio-easm9000fi-easm9000fe-220v/p/kit9896"
+       ],
+       "sku.activePrice": [
+        "1799.080000"
+       ],
+       "sku.listPrice": [
+        "1934.490000"
+       ],
+       "product.primaryFullImageURL": [
+        "/ccstore/v1/images/?source=/file/v4707346184438164428/products/ar_condicionado_split_9000_btus_eos_master_comfort_on_off_high_wall_frio_EASM9000FI_EASM9000FE_220v_kit9896_01.jpg"
+       ],
+       "sku.availabilityStatus": [
+        "INSTOCK"
+       ],
+       "product.brand": [
+        "EOS"
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+schema_version: 1
+id: webcontinental
+name: "Webcontinental"
+version: 0.1.0
+type: specialized
+domains: ["www.webcontinental.com.br", "webcontinental.com.br"]
+platform:
+  kind: vtex_catalog
+ask: "split"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 1500
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
