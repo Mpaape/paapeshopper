@@ -653,6 +653,7 @@ mod tests {
             first_seen_at: at,
             last_seen_at: at,
             stale: false,
+            stated: Default::default(),
         }
     }
 

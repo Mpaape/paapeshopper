@@ -374,6 +374,7 @@ impl ReadOffer {
                 .is_some_and(|price| price.currency() == other.currency())
         };
         ListingDraft {
+            gtin: None,
             native_id: hash(&identity(self)),
             title: self.title.clone(),
             url,
