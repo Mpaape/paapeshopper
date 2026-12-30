@@ -24,7 +24,7 @@ says() {
     sleep 2
   done
   echo "the page never said: $1"
-  page | sed -n '/id="aparelhos"/,/<\/section>/p'
+  page | grep -o '<section[^>]*id="aparelhos".*' | sed 's/<\/section>.*//; s/<[^>]*>/ /g'
   cat "$folder"/*.log
   exit 1
 }
@@ -47,9 +47,17 @@ says "Ligado e livre"
 # A clean Android has no application of a store.
 says "Instale neste aparelho: Mercado Livre"
 
-# The Android restarts: the page says so, and it comes back by itself.
-adb reboot
+# The Android stops answering: the page says so, and it comes back by itself.
+adb emu avd pause
 says "O programa responde, mas o Android não" 60
-says "Ligado e livre" 120
+adb emu avd resume
+says "Ligado e livre" 60
+
+# A restart may be over between two calls of the program: it only has to go on.
+adb reboot
+sleep 10
+timeout 180 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+sleep 30
+says "Ligado e livre" 60
 grep -qe "$token" -e dvt_ "$folder"/*.log && { echo "a secret in the log"; exit 1; }
 echo "from the page to the device: done"
