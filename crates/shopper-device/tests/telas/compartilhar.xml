@@ -1,0 +1,9 @@
+<hierarchy rotation="0">
+ <node class="android.widget.FrameLayout" package="com.mercadolibre" bounds="[0,0][1080,2400]">
+  <node text="Compartilhe este produto" class="android.widget.TextView" package="com.mercadolibre" bounds="[42,1471][954,1537]" />
+  <node class="android.widget.ImageView" package="com.mercadolibre" content-desc="Cerrar" bounds="[954,1441][1080,1567]" />
+  <node text="WhatsApp" class="android.widget.TextView" package="com.mercadolibre" bounds="[66,2042][208,2090]" />
+  <node text="Copiar link" class="android.widget.TextView" package="com.mercadolibre" bounds="[63,2263][211,2311]" />
+  <node text="Mais" class="android.widget.TextView" package="com.mercadolibre" bounds="[303,2263][371,2311]" />
+ </node>
+</hierarchy>

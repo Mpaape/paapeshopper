@@ -556,9 +556,10 @@ impl Devices {
             } else {
                 device.app_needs.insert(job.app.clone(), (need, now));
             }
-            let (person, app) = (job.person.clone(), job.app.clone());
+            let (person, app, by) = (job.person.clone(), job.app.clone(), job.by.clone());
             let another = inner.devices.values().any(|other| {
-                other.record.person_id == person
+                Some(&other.record.id) != by.as_ref()
+                    && other.record.person_id == person
                     && other.online(now)
                     && other.app(&app).is_some()
                     && other.stopped(&app, now).is_none()

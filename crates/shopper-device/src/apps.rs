@@ -28,6 +28,12 @@ impl TryFrom<String> for Pattern {
     }
 }
 
+impl Pattern {
+    pub fn is_in(&self, text: &str) -> bool {
+        self.0.is_match(text)
+    }
+}
+
 impl PartialEq for Pattern {
     fn eq(&self, other: &Self) -> bool {
         self.0.as_str() == other.0.as_str()
@@ -45,6 +51,8 @@ pub struct Where {
     pub package: Option<String>,
     pub text: Option<Pattern>,
     pub described: Option<Pattern>,
+    /// Inside a node with such a name.
+    pub inside: Option<Pattern>,
     /// Not inside a node with such a name.
     pub outside: Option<Pattern>,
 }
@@ -63,6 +71,10 @@ impl Where {
                 .as_ref()
                 .is_some_and(|package| *package != node.package)
             || !named(&self.id, &node.id)
+            || self
+                .inside
+                .as_ref()
+                .is_some_and(|p| !node.within.iter().any(|name| p.0.is_match(name)))
             || self
                 .outside
                 .as_ref()
@@ -127,9 +139,12 @@ pub struct Parts {
     /// The price of the offer. Of several in a card, the highest on the
     /// screen: applications put other ways to buy below it.
     pub price: Vec<Where>,
-    /// Beside the price: it holds only for a payment by Pix.
+    /// On what the price depends, such as a way to pay.
     #[serde(default)]
-    pub pix: Vec<Where>,
+    pub price_note: Vec<Where>,
+    /// The note of a price that holds only for a payment by Pix.
+    #[serde(default)]
+    pub pix: Option<Pattern>,
     #[serde(default)]
     pub before: Vec<Where>,
     /// Two groups: how many, and how much each.

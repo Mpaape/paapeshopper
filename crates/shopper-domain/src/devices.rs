@@ -32,6 +32,8 @@ pub const STATED_SPONSORED: &str = "Anúncio patrocinado";
 pub const STATED_DELIVERY: &str = "Entrega";
 pub const STATED_PLAN: &str = "Parcelamento";
 pub const STATED_OTHER_PRICE: &str = "Em outros meios";
+/// On what the price depends, in the words of the application.
+pub const STATED_NOTE: &str = "Preço válido";
 pub const STATED_FROM: &str = "Lido em";
 /// Present only while the address opens a search for the title instead of the
 /// offer itself.
@@ -44,6 +46,7 @@ pub fn stated_on_card(attributes: &BTreeMap<String, String>) -> BTreeMap<String,
         STATED_SOLD,
         STATED_OFFICIAL,
         STATED_SPONSORED,
+        STATED_NOTE,
         STATED_LINK,
     ]
     .into_iter()
@@ -182,6 +185,9 @@ pub struct ReadOffer {
     pub price: Option<Money>,
     #[serde(default)]
     pub price_kind: PriceKind,
+    /// On what the price depends, such as a way to pay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_note: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before: Option<Money>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -332,6 +338,7 @@ impl ReadOffer {
         state(STATED_SOLD, self.sold.clone());
         state(STATED_OFFICIAL, self.official_store.clone());
         state(STATED_SPONSORED, self.sponsored.then(|| "Sim".to_owned()));
+        state(STATED_NOTE, self.price_note.clone());
         state(STATED_DELIVERY, self.delivery.clone());
         state(STATED_PLAN, self.plan.clone());
         state(
@@ -403,6 +410,7 @@ mod tests {
             title: "Cafeteira de teste 1 L".into(),
             price: Some(Money::new(Currency::parse("BRL").unwrap(), price).unwrap()),
             price_kind: PriceKind::Pix,
+            price_note: Some("no Pix".into()),
             before: None,
             installments: None,
             plan: None,

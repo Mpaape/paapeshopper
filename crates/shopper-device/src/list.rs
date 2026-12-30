@@ -49,32 +49,58 @@ pub struct List {
     /// How far down the list the top of the present screen is.
     down: i32,
     /// What the screen before had, by content and column.
-    marks: HashMap<(String, i32, i32), i32>,
+    marks: Vec<Mark>,
     cards: Vec<Card>,
     started: bool,
     visible: (i32, i32),
 }
 
-/// Texts that occur once on a screen, by where they stand: they tell how far
-/// the list moved.
-fn marks(app: &App, screen: &Screen, area: Rect) -> HashMap<(String, i32, i32), i32> {
-    let mut seen: HashMap<_, (i32, usize)> = HashMap::new();
-    for card in app.cards(screen) {
-        for node in screen.inside(card) {
-            let whole = node.rect.top > area.top && node.rect.bottom < area.bottom;
-            let content = format!("{}|{}", node.text, node.described);
-            if whole && content.len() > 1 {
-                let mark = (content, node.rect.left, node.rect.right);
-                seen.entry(mark)
-                    .and_modify(|(_, times)| *times += 1)
-                    .or_insert((node.rect.top, 1));
+/// One line or picture of a card that is whole on the screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Mark {
+    content: String,
+    left: i32,
+    right: i32,
+    height: i32,
+    top: i32,
+}
+
+fn marks(app: &App, screen: &Screen, area: Rect) -> Vec<Mark> {
+    app.cards(screen)
+        .into_iter()
+        .flat_map(|card| screen.inside(card))
+        .filter(|node| node.rect.top > area.top && node.rect.bottom < area.bottom)
+        .map(|node| Mark {
+            content: format!("{}|{}|{}", node.id, node.text, node.described),
+            left: node.rect.left,
+            right: node.rect.right,
+            height: node.rect.height(),
+            top: node.rect.top,
+        })
+        .collect()
+}
+
+/// How far the list moved between two screens: the distance that explains
+/// most of what both show. Prices and labels repeat from card to card, so
+/// one that is not clearly ahead of every other explains nothing.
+fn moved(before: &[Mark], now: &[Mark]) -> Option<i32> {
+    let mut votes: HashMap<i32, usize> = HashMap::new();
+    for new in now {
+        for old in before {
+            let same = old.content == new.content
+                && old.left == new.left
+                && old.right == new.right
+                && old.height == new.height;
+            if same {
+                *votes.entry(old.top - new.top).or_default() += 1;
             }
         }
     }
-    seen.into_iter()
-        .filter(|(_, (_, times))| *times == 1)
-        .map(|(mark, (top, _))| (mark, top))
-        .collect()
+    let (best, count) = votes.iter().max_by_key(|(_, count)| **count)?;
+    let ahead = votes
+        .iter()
+        .all(|(other, votes)| other == best || votes < count);
+    (ahead && *count >= 2).then_some(*best)
 }
 
 fn first<'n>(ways: &[Where], nodes: &[&'n Node]) -> Option<(&'n Node, Vec<String>)> {
@@ -111,13 +137,10 @@ fn read(app: &App, key: u32, nodes: &[Node]) -> Option<(ReadOffer, Option<Rect>)
         .as_ref()
         .and_then(|(_, found)| amount(found.first()?));
     let price_rect = price_node.map(|(node, _)| node.rect);
-    let beside = |node: &&Node| {
-        price_rect.is_some_and(|p| node.rect.top < p.bottom && node.rect.bottom > p.top)
-    };
-    let pix = mine
-        .iter()
-        .filter(|node| beside(node))
-        .any(|node| parts.pix.iter().any(|way| way.matches(node)));
+    let note = stated(&parts.price_note, &mine);
+    let pix = note
+        .as_deref()
+        .is_some_and(|note| parts.pix.as_ref().is_some_and(|pix| pix.is_in(note)));
     // The price before stands over the price or beside it, never under it.
     let over: Vec<&Node> = mine
         .iter()
@@ -157,6 +180,7 @@ fn read(app: &App, key: u32, nodes: &[Node]) -> Option<(ReadOffer, Option<Rect>)
             (_, true) => PriceKind::Pix,
             _ => PriceKind::Fixed,
         },
+        price_note: note,
         before,
         plan: plan
             .filter(|_| installments.is_some())
@@ -211,25 +235,16 @@ impl List {
         };
         let now = marks(app, screen, area);
         let followed = if self.started {
-            let mut votes: HashMap<i32, usize> = HashMap::new();
-            for (mark, top) in &now {
-                if let Some(before) = self.marks.get(mark) {
-                    *votes.entry(before - top).or_default() += 1;
-                }
-            }
-            match votes
-                .into_iter()
-                .max_by_key(|(moved, votes)| (*votes, -moved.abs()))
-            {
-                Some((0, _)) => Followed::Still,
-                Some((moved, votes)) if votes > 1 || now.len() == 1 => Followed::Moved(moved),
-                _ => Followed::Lost,
+            match moved(&self.marks, &now) {
+                Some(0) => Followed::Still,
+                Some(moved) => Followed::Moved(moved),
+                None => Followed::Lost,
             }
         } else {
             Followed::First
         };
         match followed {
-            Followed::Moved(moved) => self.down += moved,
+            Followed::Moved(down) => self.down += down,
             Followed::Lost => {
                 // Never whole, never told: their place in the list is kept,
                 // because it is the name the shop knows the others by.

@@ -1,0 +1,96 @@
+<hierarchy rotation="0">
+ <node class="android.widget.FrameLayout" package="com.mercadolibre" bounds="[0,0][1080,2400]">
+  <node text="cafeteira oster primalatte" resource-id="com.mercadolibre:id/top_bar_kit_core_search_text" class="android.widget.TextView" package="com.mercadolibre" bounds="[179,94][833,177]" />
+  <node resource-id="search_content" class="android.view.View" package="com.mercadolibre" bounds="[0,543][1080,2400]">
+   <node resource-id="polycard_component" class="android.view.View" package="com.mercadolibre" bounds="[0,945][539,1986]">
+    <node class="android.view.View" package="com.mercadolibre" bounds="[0,945][539,1986]" />
+    <node resource-id="picture" class="android.view.View" package="com.mercadolibre" bounds="[11,956][529,1474]">
+     <node class="android.view.View" package="com.mercadolibre" bounds="[11,956][529,1474]" />
+    </node>
+    <node resource-id="float_label" class="android.view.View" package="com.mercadolibre" bounds="[433,956][529,1040]">
+     <node text="Ad" class="android.widget.TextView" package="com.mercadolibre" content-desc="Patrocinado" bounds="[465,982][497,1014]" />
+    </node>
+    <node class="android.view.View" package="com.mercadolibre" bounds="[11,1348][529,1474]" />
+    <node text="Luminária de teste modelo 12 com nome inventado, 2,5&quot; e cor neutra" class="android.widget.TextView" package="com.mercadolibre" bounds="[32,1495][507,1579]" />
+    <node text="Loja Inventada 3 ﻿Loja oficial" class="android.widget.TextView" package="com.mercadolibre" content-desc="Loja Inventada 3 Loja oficial" bounds="[32,1584][141,1621]" />
+    <node text=" ﻿ 4.8 | +5mil vendidos" class="android.widget.TextView" package="com.mercadolibre" content-desc="Classificação 4.8 de 5 estrelas. Mais de 5mil produtos vendidos." bounds="[32,1626][348,1663]" />
+    <node resource-id="price labels" class="android.view.View" package="com.mercadolibre" bounds="[32,1684][179,1724]">
+     <node text="R$[gap_currency]799,00" resource-id="AndesMoneyAmount" class="android.widget.TextView" package="com.mercadolibre" content-desc="Antes: 799 Reais e 00 Centavos" bounds="[32,1684][179,1724]" />
+    </node>
+    <node class="android.view.View" package="com.mercadolibre" bounds="[32,1724][507,1830]">
+     <node text="R$[space]719[decimals]10" resource-id="current amount" class="android.widget.TextView" package="com.mercadolibre" content-desc="719 Reais e 10 Centavos" bounds="[32,1724][211,1790]" />
+     <node resource-id="polylabel discount" class="android.view.View" package="com.mercadolibre" bounds="[222,1734][352,1774]">
+      <node text="10%" class="android.widget.TextView" package="com.mercadolibre" content-desc="10% OFF" bounds="[227,1734][281,1774]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[289,1734][347,1774]" />
+     </node>
+     <node resource-id="discount complement polylabel" class="android.view.View" package="com.mercadolibre" bounds="[32,1790][501,1830]">
+      <node text="no" class="android.widget.TextView" package="com.mercadolibre" content-desc="no Pix ou Saldo no Mercado Pago" bounds="[32,1790][68,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[76,1790][117,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[125,1790][161,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[169,1790][247,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[255,1790][291,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[299,1790][421,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[429,1790][501,1830]" />
+     </node>
+    </node>
+    <node text="ou R$ ﻿799 em 10x R$ ﻿79,90 sem juros" resource-id="installments" class="android.widget.TextView" package="com.mercadolibre" content-desc="ou 799 Reais em 10x 79 Reais e 90 centavos sem juros" bounds="[32,1830][507,1904]" />
+    <node class="android.view.View" package="com.mercadolibre" bounds="[48,1929][80,1961]" />
+    <node text="Grátis" class="android.widget.TextView" package="com.mercadolibre" content-desc="Grátis" bounds="[88,1925][170,1965]" />
+    <node class="android.view.View" package="com.mercadolibre" content-desc="Enviado pelo FULL" bounds="[197,1926][292,1963]" />
+   </node>
+   <node resource-id="polycard_component" class="android.view.View" package="com.mercadolibre" bounds="[541,945][1080,1986]">
+    <node class="android.view.View" package="com.mercadolibre" bounds="[541,945][1080,1986]" />
+    <node resource-id="picture" class="android.view.View" package="com.mercadolibre" bounds="[552,956][1070,1474]">
+     <node class="android.view.View" package="com.mercadolibre" bounds="[552,956][1070,1474]" />
+    </node>
+    <node resource-id="float_label" class="android.view.View" package="com.mercadolibre" bounds="[974,956][1070,1040]">
+     <node text="Ad" class="android.widget.TextView" package="com.mercadolibre" content-desc="Patrocinado" bounds="[1006,982][1038,1014]" />
+    </node>
+    <node class="android.view.View" package="com.mercadolibre" bounds="[552,1348][1070,1474]" />
+    <node text="Mochila de teste modelo 13 com nome inventado, 2,5&quot; e cor neutra" class="android.widget.TextView" package="com.mercadolibre" bounds="[573,1495][1048,1579]" />
+    <node text="Loja Inventada 3 ﻿Loja oficial" class="android.widget.TextView" package="com.mercadolibre" content-desc="Loja Inventada 3 Loja oficial" bounds="[573,1584][682,1621]" />
+    <node text=" ﻿ 4.4 | +100 vendidos" class="android.widget.TextView" package="com.mercadolibre" content-desc="Classificação 4.4 de 5 estrelas. Mais de 100 produtos vendidos." bounds="[573,1626][880,1663]" />
+    <node resource-id="price labels" class="android.view.View" package="com.mercadolibre" bounds="[573,1684][693,1724]">
+     <node text="R$[gap_currency]2.199" resource-id="AndesMoneyAmount" class="android.widget.TextView" package="com.mercadolibre" content-desc="Antes: 2.199 Reais" bounds="[573,1684][693,1724]" />
+    </node>
+    <node class="android.view.View" package="com.mercadolibre" bounds="[573,1724][1048,1830]">
+     <node text="R$[space]1.979[decimals]" resource-id="current amount" class="android.widget.TextView" package="com.mercadolibre" content-desc="1.979 Reais" bounds="[573,1724][769,1790]" />
+     <node resource-id="polylabel discount" class="android.view.View" package="com.mercadolibre" bounds="[780,1734][910,1774]">
+      <node text="10%" class="android.widget.TextView" package="com.mercadolibre" content-desc="10% OFF" bounds="[785,1734][839,1774]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[847,1734][905,1774]" />
+     </node>
+     <node resource-id="discount complement polylabel" class="android.view.View" package="com.mercadolibre" bounds="[573,1790][1042,1830]">
+      <node text="no" class="android.widget.TextView" package="com.mercadolibre" content-desc="no Pix ou Saldo no Mercado Pago" bounds="[573,1790][609,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[617,1790][658,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[666,1790][702,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[710,1790][788,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[796,1790][832,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[840,1790][962,1830]" />
+      <node class="android.view.View" package="com.mercadolibre" bounds="[970,1790][1042,1830]" />
+     </node>
+    </node>
+    <node text="ou R$ ﻿2.199 em 10x R$ ﻿219,90 sem juros" resource-id="installments" class="android.widget.TextView" package="com.mercadolibre" content-desc="ou 2.199 Reais em 10x 219 Reais e 90 centavos sem juros" bounds="[573,1830][1048,1904]" />
+    <node class="android.view.View" package="com.mercadolibre" bounds="[589,1929][621,1961]" />
+    <node text="Domingo" class="android.widget.TextView" package="com.mercadolibre" content-desc="Domingo | Grátis" bounds="[629,1925][756,1965]" />
+    <node class="android.view.View" package="com.mercadolibre" bounds="[764,1925][771,1965]" />
+    <node class="android.view.View" package="com.mercadolibre" bounds="[779,1925][861,1965]" />
+    <node class="android.view.View" package="com.mercadolibre" content-desc="Enviado pelo FULL" bounds="[888,1926][983,1963]" />
+   </node>
+   <node resource-id="polycard_component" class="android.view.View" package="com.mercadolibre" bounds="[0,1989][539,2400]">
+    <node class="android.view.View" package="com.mercadolibre" bounds="[0,1989][539,2400]" />
+    <node resource-id="picture" class="android.view.View" package="com.mercadolibre" bounds="[11,2000][529,2400]">
+     <node class="android.view.View" package="com.mercadolibre" bounds="[11,2000][529,2400]" />
+    </node>
+    <node class="android.view.View" package="com.mercadolibre" bounds="[11,2392][529,2400]" />
+   </node>
+   <node resource-id="polycard_component" class="android.view.View" package="com.mercadolibre" bounds="[541,1989][1080,2400]">
+    <node class="android.view.View" package="com.mercadolibre" bounds="[541,1989][1080,2400]" />
+    <node resource-id="picture" class="android.view.View" package="com.mercadolibre" bounds="[552,2000][1070,2400]">
+     <node class="android.view.View" package="com.mercadolibre" bounds="[552,2000][1070,2400]" />
+    </node>
+    <node class="android.view.View" package="com.mercadolibre" bounds="[552,2392][1070,2400]" />
+   </node>
+  </node>
+  <node resource-id="com.mercadolibre:id/tabbar_ui" class="android.view.ViewGroup" package="com.mercadolibre" bounds="[0,2187][1080,2337]" />
+ </node>
+</hierarchy>

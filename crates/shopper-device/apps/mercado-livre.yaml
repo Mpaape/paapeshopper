@@ -20,14 +20,16 @@ parts:
     - { class: TextView, text: "^.{3,}$", described: "^$", outside: "^float_label$" }
   price:
     - { id: "^current amount$", described: "^\\d.* Rea(?:l|is)\\b.*$" }
-  pix:
-    - { described: "^no Pix$" }
+  # Beside the price or in the line under it.
+  price_note:
+    - { class: TextView, described: ".+", inside: "^discount complement polylabel$" }
+  pix: "(?i)^no Pix\\b"
   before:
     - { id: "^AndesMoneyAmount$", described: "^Antes: (.+)$" }
   installments:
-    - { id: "^installments$", described: "^(\\d+)x (.+?)(?: sem juros)?$" }
+    - { id: "^installments$", described: "^(?:ou .+ em )?(\\d+)x (.+?)(?: sem juros)?$" }
   other_price:
-    - { id: "^installments$", described: "^ou (.+) em outros meios$" }
+    - { id: "^installments$", described: "^ou (.+?) em (?:outros meios|\\d+x .+)$" }
   rating:
     - { described: "^Classificação ([\\d.,]+) de 5" }
   sold:
