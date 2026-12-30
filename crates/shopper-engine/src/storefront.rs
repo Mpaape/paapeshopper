@@ -56,6 +56,8 @@ pub struct Results {
     pub started_at: OffsetDateTime,
     /// Stores of this server that were not asked, and why.
     pub absent: Vec<Absent>,
+    /// Stores a person can connect an account of, asked or not.
+    pub connectable: Vec<SourceId>,
     pub cards: Vec<ListingCard>,
     pub groups: Vec<FacetGroup>,
     pub bands: Vec<PriceBand>,
@@ -222,6 +224,7 @@ impl Engine {
             .map(|source| source.source_id.clone())
             .collect();
         let absent = self.absent_stores(principal, &asked).await?;
+        let connectable = self.official_source().into_iter().collect();
         let tags = self.store_tags().await?;
         let groups = facet_groups(&cards, refinement, &tags);
         let bands = price_bands(&cards, refinement, &tags);
@@ -252,6 +255,7 @@ impl Engine {
             status,
             started_at: run.created_at,
             absent,
+            connectable,
             cards: kept
                 .into_iter()
                 .skip((page - 1) * RESULTS_PER_PAGE)

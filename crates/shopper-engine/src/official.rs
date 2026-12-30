@@ -45,6 +45,21 @@ pub enum Connection {
     Connected,
 }
 
+impl Connection {
+    /// What is missing, for a person to read; nothing when it works.
+    pub fn missing(self) -> Option<&'static str> {
+        match self {
+            Self::NoVault => Some("o servidor não tem a chave que guarda as contas"),
+            Self::NeedsPermission => Some("falta a autorização por escrito da loja"),
+            Self::NeedsApp => Some("falta cadastrar o aplicativo deste servidor"),
+            Self::SwitchedOff => Some("desabilitado por quem administra o servidor"),
+            Self::NotConnected => Some("falta conectar a sua conta"),
+            Self::Expired => Some("a conexão com a sua conta venceu"),
+            Self::Connected => None,
+        }
+    }
+}
+
 /// Everything the page that connects a store shows.
 #[derive(Debug, Clone)]
 pub struct OfficialView {
@@ -228,6 +243,13 @@ impl Engine {
             .official_api
             .as_ref()
             .filter(|api| api.source_id() == source)
+    }
+
+    /// The store of this server that is read through its own API.
+    pub fn official_source(&self) -> Option<SourceId> {
+        let api = self.config.official_api.as_ref()?;
+        let known = self.registry.descriptor(api.source_id()).is_some();
+        known.then(|| api.source_id().clone())
     }
 
     fn require_official(&self, source: &SourceId) -> Result<&Arc<dyn OfficialApi>, EngineError> {

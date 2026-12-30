@@ -7,9 +7,10 @@ use shopper_domain::facets::{
     Facet, FacetChoice, FacetGroup, SHIPPING_FREE, SHIPPING_STATED, UNKNOWN,
 };
 use shopper_domain::search::{SearchState, SourceRunState, SourceStatus};
-use shopper_engine::storefront::Results;
+use shopper_engine::storefront::{AbsentWhy, Results};
 
 use crate::ask::{price_text, Ask, ORDERS};
+use crate::connect;
 use crate::shell::{
     ago, availability_name, condition_name, count, icon, layout, money, offer_card, search_box,
     Frame, Shell,
@@ -43,6 +44,7 @@ pub fn part(shell: &Shell, ask: &Ask, results: &Results) -> Html {
     html! {
         div.shop #results data-running=(running) data-url=(ask.href()) {
             (progress(shell, ask, results))
+            (who_answered(shell, ask, results))
             div.shop-in.alone[bare] {
                 @if !bare {
                     aside.filters.sheet.glass #filters aria-label="Filtros" { (filters(shell, ask, results)) }
@@ -428,6 +430,86 @@ fn progress(shell: &Shell, ask: &Ask, results: &Results) -> Html {
                         input type="hidden" name="back" value=(ask.at_page(1).href());
                         button.quiet-button type="submit" { (icon("again")) "Buscar de novo nas lojas" }
                     }
+                }
+            }
+        }
+    }
+}
+
+/// The first of a list of stores, and how many more there are.
+fn listed(stores: &[String]) -> String {
+    const NAMED: usize = 6;
+    if stores.len() <= NAMED + 1 {
+        stores.join(", ")
+    } else {
+        format!(
+            "{} e mais {}",
+            stores[..NAMED].join(", "),
+            stores.len() - NAMED
+        )
+    }
+}
+
+fn why_absent(why: AbsentWhy) -> &'static str {
+    match why {
+        AbsentWhy::Connect(connection) => connection.missing().unwrap_or("ligada depois da busca"),
+        AbsentWhy::NotAuthorized => "leitura não autorizada pela loja",
+        AbsentWhy::SwitchedOff => "desabilitada",
+        AbsentWhy::NotAskedYet => "ligada depois da busca",
+    }
+}
+
+/// One line: who answered, who did not and why, and who was not asked.
+fn who_answered(shell: &Shell, ask: &Ask, results: &Results) -> Html {
+    if !results.status.status.is_terminal() {
+        return html! {};
+    }
+    let because = |name: &str, reason: &str| {
+        let mut letters = reason.chars();
+        let first = letters.next().map(|c| c.to_lowercase().to_string());
+        format!("{name} ({}{})", first.unwrap_or_default(), letters.as_str())
+    };
+    let (good, bad): (Vec<&SourceStatus>, Vec<&SourceStatus>) = results
+        .status
+        .sources
+        .iter()
+        .partition(|source| store_state(source.status).0 == "good");
+    let good: Vec<String> = good.iter().map(|s| shell.store(&s.source_id)).collect();
+    let failed: Vec<String> = bad
+        .iter()
+        .map(|s| because(&shell.store(&s.source_id), store_state(s.status).1))
+        .collect();
+    let absent: Vec<String> = results
+        .absent
+        .iter()
+        .map(|store| because(&store.name, why_absent(store.why)))
+        .collect();
+    // A store that can be connected and brought nothing has its way in here.
+    let without = results.connectable.iter().filter_map(|id| {
+        let ended = |s: &&SourceStatus| {
+            matches!(
+                s.status,
+                SourceRunState::AuthRequired | SourceRunState::AuthExpired
+            )
+        };
+        let failed = bad.iter().find(|s| s.source_id == *id).map(ended);
+        let absent = results.absent.iter().find(|store| store.source_id == *id);
+        failed
+            .or_else(|| absent.map(|store| matches!(store.why, AbsentWhy::Connect(_))))
+            .map(|connects| (id, connects))
+    });
+    html! {
+        div.who {
+            p {
+                @if !good.is_empty() { "Responderam: " (listed(&good)) ". " }
+                @if !failed.is_empty() { "Não responderam: " (listed(&failed)) ". " }
+                @if !absent.is_empty() { "Não consultadas: " (listed(&absent)) "." }
+            }
+            @for (id, connects) in without {
+                @let name = shell.store(id);
+                @if connects { (connect::button(id, &name)) }
+                @if let Some(there) = connect::search_there(id.as_str(), &ask.query) {
+                    a.text-link href=(there) target="_blank" rel="noopener noreferrer" { "Ver no " (name) }
                 }
             }
         }

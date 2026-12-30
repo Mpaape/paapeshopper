@@ -639,6 +639,39 @@ impl PaapeosApp {
                 }
             }
         }
+        if let (Some(person), Some(id)) = (principal, self.engine.official_source()) {
+            let connection = self
+                .engine
+                .official_connection(&person.person_id, &id)
+                .await;
+            let name = sources
+                .iter()
+                .find(|view| view.descriptor.id == id)
+                .map_or_else(|| id.to_string(), |view| view.descriptor.name.clone());
+            if let Some(missing) = connection.and_then(|connection| connection.missing()) {
+                blocks.push(Block::Notice {
+                    title: format!("{name} não entra nas buscas"),
+                    tone: Tone::NotConfigured,
+                    text: format!("O que falta: {missing}."),
+                    detail: Some(format!(
+                        "O passo a passo está em Conectar {name}, na loja do PaapeShopper."
+                    )),
+                    code: None,
+                });
+                if let Some(url) = self.web_url(&format!("/connect/{id}")) {
+                    blocks.push(Block::Cards {
+                        title: name.clone(),
+                        style: CardStyle::Row,
+                        cards: vec![Card {
+                            title: format!("Conectar {name}"),
+                            subtitle: Some("Passo a passo".to_owned()),
+                            url: Some(url),
+                            ..Card::default()
+                        }],
+                    });
+                }
+            }
+        }
         if has_account_source {
             if let Some(principal) = principal {
                 if let Ok(ticket) = self.engine.issue_portal_ticket(principal).await {

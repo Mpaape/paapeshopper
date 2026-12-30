@@ -7,6 +7,7 @@ use shopper_domain::source::{OperationName, ReadContext, SourceDescriptor, Sourc
 use shopper_domain::{AuditId, ErrorCode, SourceId};
 
 use crate::error::EngineError;
+use crate::official::Connection;
 use crate::{source_not_found, Engine};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -103,7 +104,8 @@ impl Engine {
         descriptor: &SourceDescriptor,
         person: &shopper_domain::PersonId,
     ) -> Result<bool, EngineError> {
-        if self.official_ready(person, &descriptor.id).await {
+        let connection = self.official_connection(person, &descriptor.id).await;
+        if connection == Some(Connection::Connected) {
             return Ok(true);
         }
         if self
@@ -119,7 +121,8 @@ impl Engine {
                     .map_err(EngineError::from)?
                     != Some(false));
         }
-        self.effective_enabled(descriptor).await
+        // Without a connection there is no other way into this store.
+        Ok(connection.is_none() && self.effective_enabled(descriptor).await?)
     }
 
     /// Only the owner can inspect the assigned Android. Health checks do not
@@ -135,10 +138,7 @@ impl Engine {
     pub async fn sources_for(&self, principal: &Principal) -> Result<Vec<SourceView>, EngineError> {
         let mut views = self.list_sources().await?;
         for view in &mut views {
-            let official = self
-                .official_ready(&principal.person_id, &view.descriptor.id)
-                .await;
-            if official
+            if self.official_source().as_ref() == Some(&view.descriptor.id)
                 || self
                     .device
                     .as_ref()
@@ -147,9 +147,11 @@ impl Engine {
                 view.enabled = self
                     .effective_search_enabled(&view.descriptor, &principal.person_id)
                     .await?;
-                if view.enabled {
-                    view.executable_operations = vec![OperationName::Search];
-                }
+                view.executable_operations = if view.enabled {
+                    vec![OperationName::Search]
+                } else {
+                    Vec::new()
+                };
             }
         }
         Ok(views)

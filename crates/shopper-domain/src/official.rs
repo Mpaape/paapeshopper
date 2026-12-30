@@ -10,6 +10,9 @@ use crate::ids::SourceId;
 use crate::listing::ListingDraft;
 use crate::source::{SourcePage, SourceQuery};
 
+/// What a connection asks for: reading, and staying connected.
+pub const READ_ONLY_SCOPES: &str = "offline_access read";
+
 /// The answer in which a store authorized this use of its API. Written down
 /// by an operator who holds it; PaapeShopper never assumes one.
 #[derive(Debug, Clone, PartialEq, Eq)]

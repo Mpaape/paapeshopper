@@ -9,10 +9,12 @@ use shopper_domain::accounts::SourceAccount;
 use shopper_domain::facets::Facet;
 use shopper_domain::ports::{AlertView, AuditEntry, Collection, FavoriteView};
 use shopper_domain::watch::{Watch, WatchKind, WatchRule, WatchState};
-use shopper_domain::ListingId;
+use shopper_domain::{AccountId, ListingId, SourceId};
+use shopper_engine::official::Connection;
 use shopper_engine::sources::SourceView;
 
 use crate::ask::Ask;
+use crate::connect;
 use crate::offer::interval_select;
 use crate::shell::{
     ago, bare, condition_name, count, icon, layout, moment as short_time, money, offer, offer_card,
@@ -348,6 +350,7 @@ pub fn sources(
     sources: &[SourceView],
     catalog: &serde_json::Value,
     selected: Option<&str>,
+    connections: &[(SourceId, Connection)],
 ) -> Html {
     let can_admin = shell
         .principal
@@ -394,6 +397,15 @@ pub fn sources(
                         @for tag in tags { option value=(tag) selected[selected == Some(tag)] { (tag) } }
                     }
                     button type="submit" { "Filtrar" }
+                }
+                @for (id, connection) in connections {
+                    @if filtered.iter().any(|view| view.descriptor.id == *id) {
+                        @let name = shell.store(id);
+                        div.unconnected {
+                            p { b { (name) } ": " (connection.missing().unwrap_or("conectado à sua conta")) "." }
+                            (connect::button(id, &name))
+                        }
+                    }
                 }
                 p.muted {
                     "Candidatas no catálogo: " (total)
@@ -505,6 +517,7 @@ pub fn accounts(
     accounts: &[SourceAccount],
     api_sources: &[(String, String)],
     browser_sources: &[(String, String)],
+    official: &[AccountId],
     message: Option<&str>,
 ) -> Html {
     layout(
@@ -576,7 +589,9 @@ pub fn accounts(
                                     td { (short_time(account.last_validated_at)) }
                                     td {
                                         @if account.state != shopper_domain::accounts::AccountState::Revoked && shell.principal.has(shopper_domain::auth::Scope::AccountsManage) {
-                                            @if browser_sources.iter().any(|(id, _)| id == account.source_id.as_str()) {
+                                            @if official.contains(&account.id) {
+                                                a href=(connect::href(&account.source_id)) { "ver conexão" } " "
+                                            } @else if browser_sources.iter().any(|(id, _)| id == account.source_id.as_str()) {
                                                 form.inline method="post" action=(format!("/ui/accounts/{}/query", account.id)) {
                                                     input type="hidden" name="_csrf" value=(shell.csrf);
                                                     button.link type="submit" { "consultar dados" }

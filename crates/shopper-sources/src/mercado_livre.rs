@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use futures_util::{stream, StreamExt};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
-use shopper_domain::official::{AppCredentials, Grant, OfficialApi};
+use shopper_domain::official::{AppCredentials, Grant, OfficialApi, READ_ONLY_SCOPES};
 use shopper_domain::source::{SourcePage, SourceQuery};
 use shopper_domain::{
     parse_localized, Availability, Condition, Currency, ErrorCode, ListingDraft, Money, PriceKind,
@@ -32,8 +32,6 @@ pub const SOURCE: &str = "mercado-livre";
 const API: &str = "https://api.mercadolibre.com";
 const AUTHORIZE: &str = "https://auth.mercadolivre.com.br/authorization";
 const SITE: &str = "MLB";
-/// Reading only, and staying connected.
-pub const SCOPES: &str = "offline_access read";
 /// Products opened for one search; each one is a call.
 const PRODUCTS_PER_SEARCH: usize = 10;
 const CALLS_AT_ONCE: u16 = 2;
@@ -582,14 +580,16 @@ impl OfficialApi for MercadoLivre {
                 ("response_type", "code"),
                 ("client_id", &app.client_id),
                 ("redirect_uri", &app.redirect_uri),
-                ("scope", SCOPES),
+                ("scope", READ_ONLY_SCOPES),
                 ("state", state),
                 ("code_challenge", challenge),
                 ("code_challenge_method", "S256"),
             ],
         )
         .expect("valid authorization address")
-        .into()
+        .as_str()
+        // The documentation writes the space between scopes as %20.
+        .replace('+', "%20")
     }
 
     async fn exchange(
