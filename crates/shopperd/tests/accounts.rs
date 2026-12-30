@@ -45,6 +45,7 @@ async fn start_running(
         paapeos_secret: Some(Secret::Value(APP_SECRET.into())),
         master_key: key,
         browser_url: None,
+        web: Default::default(),
     };
     let running = shopperd::build(&config).await.unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -581,6 +582,7 @@ async fn restart_and_backup_restore_require_the_matching_master_key() {
             paapeos_secret: None,
             master_key: Some(master_key(KEY_V1)),
             browser_url: None,
+            web: Default::default(),
         })
         .await
         .unwrap();
@@ -617,6 +619,7 @@ async fn restart_and_backup_restore_require_the_matching_master_key() {
             paapeos_secret: None,
             master_key: Some(master_key(KEY_V1)),
             browser_url: None,
+            web: Default::default(),
         })
         .await
         .unwrap();
@@ -647,6 +650,7 @@ async fn restart_and_backup_restore_require_the_matching_master_key() {
         paapeos_secret: None,
         master_key: Some(master_key(KEY_V1)),
         browser_url: None,
+        web: Default::default(),
     })
     .await
     .unwrap();
@@ -669,6 +673,7 @@ async fn restart_and_backup_restore_require_the_matching_master_key() {
         paapeos_secret: None,
         master_key: Some(master_key(KEY_OTHER)),
         browser_url: None,
+        web: Default::default(),
     })
     .await
     .unwrap();
@@ -695,6 +700,7 @@ async fn missing_master_key_fails_connect_closed_but_public_sources_still_work()
         paapeos_secret: None,
         master_key: None,
         browser_url: None,
+        web: Default::default(),
     })
     .await
     .unwrap();

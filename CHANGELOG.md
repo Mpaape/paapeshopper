@@ -8,6 +8,24 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ### Added
 
+- A storefront. Results have a column of filters with the count of each
+  (store, category, condition, price, delivery, place, seller, availability),
+  a sheet on a phone, active filters that come off with one touch, order, grid
+  or list. Filters live in the address, apply at once without moving the page,
+  and work without a script. One search answers them all: the stores are not
+  asked again.
+- Home shelves from what the app knows: past searches, what the monitors
+  found, price drops, favorites, stores by category. Empty ones are not drawn.
+- The offer page: gallery, a price block that stays in sight, price history,
+  the same title in other stores, the seller and the link to the origin.
+- Saved searches in the web interface, and a monitor from any search with its
+  filters.
+- Six themes of liquid glass (Cyberpunk by default, Claro, Oceano, Aurora,
+  Rubi, Grafite), all from the variables of one file, with a solid fallback.
+- The storefront opens with the sign-in of paapeOS behind a reverse proxy that
+  proves itself (`SHOPPER_TRUSTED_PROXIES`, `SHOPPER_PROXY_SECRET`,
+  `SHOPPER_PAAPEOS_URL`). Off by default; ADR 0009.
+
 - Source manifests may state a previous price, delivery, a gallery and their
   own tags. Nothing is derived: a discount needs a printed previous price, and
   delivery is free only with an explicit label.
@@ -20,7 +38,19 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 - Opt-in Mercado Livre search through a dedicated Android profile, scoped to one paapeOS person. The first product includes its shared link and the selected price when available.
 
+### Changed
+
+- Inside paapeOS the first place is a short way into the storefront when
+  `SHOPPER_WEB_BASE_URL` is an address a browser can open. The direct card to
+  connect a store account moved out of it; it stays under Sources and in the
+  storefront's account menu.
+- `/search/{id}` leads to the address of the search by its words, and
+  `POST /ui/search` is gone.
+
 ### Fixed
+
+- Broken accents in the paapeOS manifest and in the names of store states, and
+  a column of the Monitors table that belonged to Sources.
 
 - Keep the current search page when progressive results refresh.
 

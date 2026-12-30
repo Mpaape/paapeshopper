@@ -64,6 +64,9 @@ and `--person` should match the person key paapeOS sends for that human.
 | Operator bootstrap token | — | `SHOPPER_ADMIN_TOKEN` | none (only DB tokens authenticate) |
 | paapeOS install secret | — | `PAAPEOS_APP_SECRET` or `PAAPEOS_APP_SECRET_FILE` | none: paapeOS routes not mounted |
 | Account master key | — | `SHOPPER_MASTER_KEY` (base64 32 bytes) or `SHOPPER_MASTER_KEY_FILE`, plus `SHOPPER_MASTER_KEY_VERSION` (default `1`) | account connect/use fail closed; public sources still work |
+| Reverse proxies whose word is believed | — | `SHOPPER_TRUSTED_PROXIES` (addresses or networks, comma-separated) | none: no identity header is read |
+| Secret the proxy proves itself with | — | `SHOPPER_PROXY_SECRET` or `SHOPPER_PROXY_SECRET_FILE` (32 characters or more) | none; required with the line above |
+| Address of paapeOS | — | `SHOPPER_PAAPEOS_URL` | none: the menu has no way back to paapeOS |
 | Log filter | — | `RUST_LOG` | `info` |
 
 Keep the daemon on loopback or a private network/VPN behind a TLS proxy. The
@@ -71,6 +74,50 @@ REST API/MCP use bearer tokens only; the web interface sets an HttpOnly,
 SameSite=Strict cookie after login and never puts tokens in URLs. Set
 `Secure` on the cookie at the proxy or serve over TLS when exposing it beyond
 loopback.
+
+### Open the storefront with the sign-in of paapeOS
+
+Behind a proxy that asks paapeOS about each request, nobody types a token
+([ADR 0009](adr/0009-paapeos-sign-in-behind-the-proxy.md)). The proxy must
+remove `Remote-User` and the others from what the browser sent, ask paapeOS,
+and then add the proof.
+
+1. In paapeOS, name the application and let its own API check itself:
+
+   ```toml
+   [forward_auth.apps.shopper]
+   host = "shopper.example.org"
+   name = "PaapeShopper"
+   skip = ["/api/", "/mcp"]
+   identity_headers = true
+   ```
+
+2. In Traefik, add one middleware after the two paapeOS shows in **Settings**,
+   **Sign-in for applications**:
+
+   ```toml
+   [http.middlewares.shopper-proof.headers.customRequestHeaders]
+   "X-Shopper-Proxy-Proof" = "<the same secret>"
+
+   # On every router of the host:
+   #   middlewares = ["paapeos-sign-in", "shopper-proof"]
+   ```
+
+3. Start PaapeShopper with `SHOPPER_TRUSTED_PROXIES` (the proxy's address, or
+   the pod network of a cluster), `SHOPPER_PROXY_SECRET_FILE` and
+   `SHOPPER_PAAPEOS_URL`.
+4. Check: signed out of paapeOS, the host leads to its sign-in. From another
+   machine, the internal address with `Remote-User: ana` leads to the token
+   page, not to a profile.
+
+A person who used the app inside paapeOS before finds the same favorites and
+monitors after opening its first place there once.
+
+| What is seen | Why | What to do |
+|---|---|---|
+| `403`, "o proxy não provou quem ele é" | the proof is missing, wrong or sent twice | compare the secret of the proxy and of the app |
+| the token page, although signed in | the connection comes from an address that is not listed, or `identity_headers` is off | read the proxy's address, correct `SHOPPER_TRUSTED_PROXIES` |
+| the daemon does not start | only one of the two settings is given | give both, or neither |
 
 `--fixtures fixtures` mounts `loja-exemplo`, `classificados-exemplo`,
 the API-key test origin `loja-api-key` and the deliberately failing
@@ -144,14 +191,18 @@ as fixtures everywhere and never count as coverage.
   never downloaded by the server in P0.
 - Listing titles/descriptions/attributes are escaped by the web templates and
   treated as untrusted text by MCP; the web UI sends CSP, nosniff, frame-deny
-  and no-referrer headers.
+  and same-origin referrer headers: no other site is told where a person comes
+  from.
 
 
 Explore searches enabled sources using the signed-in paapeOS person. The latest
 run is shown for up to 30 minutes or until the daemon restarts. Reopen Explore
 after the screen cache expires (10 seconds) to see slow sources. Product links
-open the store. An optional standalone interface requires a reachable address
-and its own login. Loopback addresses are omitted from portal links.
+open the store. Loopback addresses are omitted from portal links.
+
+That is Explore without a storefront address. With `SHOPPER_WEB_BASE_URL` set
+to an address a browser can open, Explore is a short way into the storefront:
+a button that opens it, the last searches and the last alerts.
 
 In paapeOS, open Explorar again to refresh the current search. It shows up
 to 100 offers and a status for each store. A store reporting zero offers

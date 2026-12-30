@@ -36,6 +36,9 @@ pub struct ServeConfig {
     pub master_key: Option<MasterKey>,
     /// Internal URL of the supervised browser worker.
     pub browser_url: Option<String>,
+    /// Who may tell the web interface that paapeOS signed a person in, and
+    /// where paapeOS is. The default reads no identity header.
+    pub web: shopper_web::WebConfig,
 }
 
 /// Everything the daemon needs after startup.
@@ -102,12 +105,20 @@ pub async fn build(config: &ServeConfig) -> Result<Running> {
     let app = Router::new()
         .merge(shopper_api::api_routes().with_state(engine.clone()))
         .merge(shopper_mcp::router().with_state(engine.clone()))
-        .merge(shopper_web::routes().with_state(engine.clone()))
+        .merge(shopper_web::routes_with(config.web.clone()).with_state(engine.clone()))
         .fallback(move |request: axum::extract::Request| {
             let sdk = sdk.clone();
             async move { global_fallback(request, sdk).await }
         });
     Ok(Running { app, engine })
+}
+
+/// The app as a listener serves it: with the address of who connects, which
+/// decides whether an identity header is read at all.
+pub fn service(
+    app: Router,
+) -> axum::extract::connect_info::IntoMakeServiceWithConnectInfo<Router, std::net::SocketAddr> {
+    app.into_make_service_with_connect_info::<std::net::SocketAddr>()
 }
 
 /// One fallback for the whole daemon: the paapeOS protocol paths go to the

@@ -21,6 +21,17 @@ async fn start() -> (
     tokio::task::JoinHandle<()>,
     Running,
 ) {
+    start_with(Default::default()).await
+}
+
+async fn start_with(
+    web: shopper_web::WebConfig,
+) -> (
+    String,
+    tempfile::TempDir,
+    tokio::task::JoinHandle<()>,
+    Running,
+) {
     let _ = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .try_init();
@@ -36,6 +47,7 @@ async fn start() -> (
         paapeos_secret: Some(Secret::Value(APP_SECRET.into())),
         master_key: None,
         browser_url: None,
+        web,
     };
     let running = shopperd::build(&config).await.unwrap();
     // Start the scheduler tick like `serve` does; keep the shutdown sender alive.
@@ -50,7 +62,7 @@ async fn start() -> (
     let addr = listener.local_addr().unwrap();
     let app = running.app.clone();
     let handle = tokio::spawn(async move {
-        let _ = axum::serve(listener, app).await;
+        let _ = axum::serve(listener, shopperd::service(app)).await;
     });
     (format!("http://{addr}"), dir, handle, running)
 }
@@ -379,4 +391,36 @@ async fn migrate_backup_and_source_check_work_on_a_real_database() {
     );
     assert!(joined.contains("classificados-exemplo"));
     assert!(joined.contains("fonte-expirada"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_real_connection_from_the_proxy_opens_the_shop_and_no_other_does() {
+    const PROOF: &str = "invented-proxy-proof-0123456789-abcdef";
+    let client = Client::builder().redirect(Policy::none()).build().unwrap();
+    // The tests connect from this machine: here it is the proxy, and there it
+    // is somebody else.
+    for (proxy, proof, expected) in [
+        ("127.0.0.1", PROOF, StatusCode::OK),
+        (
+            "127.0.0.1",
+            "a-forged-proof-0123456789-0123456789",
+            StatusCode::FORBIDDEN,
+        ),
+        ("192.0.2.10", PROOF, StatusCode::SEE_OTHER),
+    ] {
+        let (base, _dir, server, _running) = start_with(shopper_web::WebConfig {
+            trust: Some(shopper_web::ProxyTrust::new(proxy, PROOF).unwrap()),
+            paapeos_url: None,
+        })
+        .await;
+        let headers = [("remote-user", "ana"), ("x-shopper-proxy-proof", proof)];
+        let url = format!("{base}/favorites");
+        let (status, _, _) = send(&client, Method::GET, &url, None, &headers, None).await;
+        assert_eq!(status, expected, "{proxy}");
+        // The other surfaces never read a name: they ask for their own token.
+        let url = format!("{base}/api/v1/favorites");
+        let (status, _, _) = send(&client, Method::GET, &url, None, &headers, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        server.abort();
+    }
 }
