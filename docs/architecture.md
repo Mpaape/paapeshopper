@@ -39,6 +39,7 @@ business rule.
 ### Marketplace and agent extension points
 
 - A public store starts with a reviewed manifest under `sources/`. Keep its fixtures and contract evidence with the source. The engine owns search orchestration, filtering and persistence.
+- For a store read through its official API, implement `OfficialApi` (`shopper-domain/src/official.rs`) in `shopper-sources`; `shopper-engine/src/official.rs` owns the written permission, the application, OAuth and renewal, and makes no call without the permission (ADR 0010).
 - For a signed-in Android store, keep the screen workflow in `deploy/device-host/` and its product validation in `crates/shopper-engine/src/device/`. The shared `device.rs` owns the profile binding, transport and health checks. The Mercado Livre module handles its own share URLs, price conversion and identity. A new store needs its own mapping and an explicitly authorized route.
 - In `crates/shopper-mcp/src/tools/`, each module owns the schemas, arguments and handlers for one capability. Use `sources` for availability, `search` for runs, `listings` for details and history, and `favorites`, `watches` or `alerts` for personal data. Register new calls in `tools.rs`, which checks scopes before dispatch. Keep the agent workflow in `skills/paapeshopper/SKILL.md` and exercise the contract in `crates/shopper-mcp/tests/mcp.rs`.
 

@@ -12,13 +12,13 @@
                            "group":  "Marketplaces e classificados",
                            "kind":  "marketplace",
                            "wave":  1,
-                           "status":  "candidate",
-                           "access_basis":  "unverified",
+                           "status":  "awaiting_authorization",
+                           "access_basis":  "official_api",
                            "certified_operations":  [
 
                                                     ],
                            "adapter":  null,
-                           "notes":  ""
+                           "notes":  "A API oficial existe; os termos (2.1 e 5.2) pedem autorização por escrito para este uso. ADR 0010."
                        },
                        {
                            "id":  "facebook-marketplace",

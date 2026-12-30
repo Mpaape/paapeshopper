@@ -47,7 +47,7 @@ enabled for collection.
 
 | Origin | Catalog ID | Domain verified | Access basis | Search | Detail | Watch | State |
 |---|---|---|---|---|---|---|---|
-| Mercado Livre | `mercado-livre` | pending | pending | pending | pending | pending | `candidate` |
+| Mercado Livre | `mercado-livre` | verified: `www.mercadolivre.com.br`, `api.mercadolibre.com` | `official_api`, only under a written permission nobody has yet (terms 2.1 and 5.2; reviewed 2026-12-30, ADR 0010) | recorded answers only | recorded answers only | recorded answers only | `awaiting_authorization` |
 | OLX | `olx` | pending | pending | pending | pending | pending | `candidate` |
 | Facebook Marketplace | `facebook-marketplace` | pending | pending | pending | pending | pending | `candidate` |
 | Shopee | `shopee` | pending | pending | pending | pending | pending | `candidate` |
@@ -66,8 +66,9 @@ enabled for collection.
 Coverage counters shown by the catalog: candidates (112), eligible,
 certified in search, certified in detail, certified in watch, degraded and
 blocked. Currently: 112 candidates, 3 certified in search and detail, 0
-certified in watch, 0 degraded, 0 blocked; 109 origins remain `candidate`
-with unverified access.
+certified in watch, 0 degraded, 0 blocked; Mercado Livre is
+`awaiting_authorization` and 108 origins remain `candidate` with unverified
+access.
 
 ## Additional certified origins
 

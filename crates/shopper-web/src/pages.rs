@@ -50,6 +50,7 @@ fn plain(word: &str) -> &str {
         "b2b" => "atacado",
         "specialized" => "especializada",
         "candidate" => "candidata",
+        "awaiting_authorization" => "espera autorização da loja",
         "certified" => "certificada",
         "healthy" => "respondendo",
         "degraded" => "com falhas",
