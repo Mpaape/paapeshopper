@@ -88,18 +88,23 @@ $BIN --db ./data/shopper.db search --fixtures ./fixtures \
 ```
 
 The fixture origins are synthetic (`example.invalid`), always labelled as
-fixtures and only loaded with `--fixtures`. Three real origins are certified
-for search and detail in `sources/`: **Carrefour** (`carrefour`), **KaBuM!**
-(`kabum`) and **Havan** (`havan`), with public HTML access reviewed on
-2026-12-27. Run them with `--sources ./sources` (or
-`--real-sources ./sources` in the one-shot search command); their requests
-use conservative spacing and only GET public pages. The other 109 origins in
-`catalog/` remain `candidate` until their access basis is reviewed and live
-evidence is recorded.
+fixtures and only loaded with `--fixtures`. Seventy real stores ship in
+`sources/`, 57 of them on from the start: run them with `--sources ./sources`
+(or `--real-sources ./sources` in the one-shot search command). Only public
+pages are read, with GET, slowly, where the robots.txt of the store allows it,
+and under this program's own name. Which stores answer, with what evidence, and
+which ones refuse is in
+[docs/certification-matrix.md](docs/certification-matrix.md).
+
+To ask every store one real search and see which ones changed:
+
+```sh
+$BIN source ask
+```
 
 ## Deploy on k3s beside paapeOS
 
-The homelab target is k3s (`makai`), where paapeOS and each personal app run
+The expected target is k3s, where paapeOS and each personal app run
 in their own namespace with a Longhorn PVC and no public Ingress; only
 paapeOS talks to the app inside the cluster. Files:
 
@@ -131,8 +136,8 @@ This is the P0 implementation of the PRD: deterministic engine, federated
 search, store, REST API, MCP, web interface, paapeOS adapter, daemon and
 tests. Real marketplace certifications depend on each origin's terms and
 authorized access and are tracked honestly in `docs/certification-matrix.md`;
-Carrefour, KaBuM! and Havan are certified for search and detail with live
-evidence, while the remaining origins stay candidate and deferred items
+seventy stores are searched with live evidence, eighty are written down as
+refusing, and deferred items
 (interactive browser login/OAuth, encrypted account vault service, signed
 catalog index pipeline, Prometheus exporter, remaining real-origin adapters)
 are listed in [docs/plan.md](docs/plan.md).

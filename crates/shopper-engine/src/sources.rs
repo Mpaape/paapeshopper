@@ -69,11 +69,37 @@ pub fn catalog_entry(id: &str) -> Option<&'static CatalogEntry> {
     catalog().iter().find(|entry| entry.id == id)
 }
 
+/// Group of the stores the catalogue does not know.
+pub const OTHER_GROUP: &str = "Outras";
+
+/// The groups in the order they are shown.
+pub fn catalog_groups() -> Vec<&'static str> {
+    let mut groups: Vec<&str> = Vec::new();
+    for entry in catalog() {
+        if !groups.contains(&entry.group.as_str()) {
+            groups.push(&entry.group);
+        }
+    }
+    groups.push(OTHER_GROUP);
+    groups
+}
+
 fn tags_for(id: &SourceId) -> Vec<String> {
     catalog_entry(id.as_str()).map_or_else(Vec::new, |entry| entry.tags.clone())
 }
 
 impl SourceView {
+    pub fn group(&self) -> &'static str {
+        catalog_entry(self.descriptor.id.as_str()).map_or(OTHER_GROUP, |entry| entry.group.as_str())
+    }
+
+    /// The last time the store was asked it did not answer as it should.
+    pub fn failing(&self) -> bool {
+        self.health.iter().any(|health| {
+            health.operation == OperationName::Search && health.last_error_code.is_some()
+        })
+    }
+
     pub fn matches_tags(&self, tags: &[&str]) -> bool {
         tags.is_empty() || self.tags.iter().any(|tag| tags.contains(&tag.as_str()))
     }

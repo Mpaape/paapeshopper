@@ -9,7 +9,7 @@ is deliberately deferred, with honest evidence.
 - [x] Repository rules, license, changelog, AGENTS.md
 - [x] ADRs 0001–0007 (architecture, persistence, source contract, auth,
       policy and scheduling, MCP, updates)
-- [x] Catalog of 112 candidate origins (`catalog/candidates.json`)
+- [x] Catalog of candidate origins (`catalog/candidates.json`), 112 at first
 - [x] Threat model and certification matrix; 3 origins certified for search
       and detail on 2026-12-27 (Carrefour, KaBuM!, Havan), 109 still
       `candidate`
@@ -112,8 +112,11 @@ is deliberately deferred, with honest evidence.
       JSON fallback paths, sanitized fixtures under `fixtures/real/`, contract
       tests and live search/detail/empty evidence recorded in the
       certification matrix
-- [ ] Remaining 109 origins — uncertified `candidate` backlog; no adapter is
-      claimed without reviewed access basis and live evidence
+- [x] Shared platforms (VTEX, WooCommerce, Oracle Commerce Cloud) and seventy
+      stores searched, each with a recorded answer and a live run (2026-12-30);
+      robots.txt asked before every address (ADR 0010)
+- [ ] The origins still `candidate` in `catalog/candidates.json`, and a
+      recorded repeated run of a monitor for certification in watch
 
 ## Phase 6 — evolution
 

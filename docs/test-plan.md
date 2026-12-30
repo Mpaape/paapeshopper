@@ -47,7 +47,7 @@ Each row names the automated test(s) that hold the scenario of PRD §15.2.
 | AC-18 | write without scope is refused and creates nothing | `shopper-mcp/tests/mcp.rs::write_without_scope_is_refused_and_creates_nothing`, `shopper-api/tests/api.rs::scopes_are_enforced_per_route` |
 | AC-19 | same idempotency key, same body replays; different body conflicts | `engine.rs::favorites_collections_and_idempotent_writes`, `api.rs::favorites_and_collections_are_idempotent_over_http`, `mcp.rs::favorite_and_watch_write_tools_are_idempotent_and_scoped`, `mcp.rs::actions_are_personal_idempotent_and_typed` (paapeOS request_id) |
 | AC-20 | all AI services off: search, detail, watch, alert and UI work | whole suite: no test touches a model or the public network; fixture transport only |
-| AC-21 | first query watch baseline has no avalanche; new listing alerts | `watches.rs::query_watch_baseline_then_new_match_only`, `watches.rs::query_watch_baseline_waits_until_every_source_answers` |
+| AC-21 | first query watch baseline has no avalanche; new listing alerts | `watches.rs::query_watch_baseline_then_new_match_only`, `watches.rs::query_watch_baseline_waits_until_every_source_answers`; with every store, `watches.rs::a_monitor_of_every_store_starts_with_the_ones_that_answer` |
 | AC-22 | private picture of another person is refused | `shopper-paapeos/tests/paapeos.rs::private_picture_of_another_person_is_not_found` (no picture is served to anyone; route 404/401) |
 | AC-23 | core without required version gets no personal event; inbox remains | `paapeos.rs::events_are_personal_cursor_paged_and_require_a_compatible_core` |
 | AC-24 | bid, Pix and installment compare with explicit kinds | `shopper-domain::ordering::tests::orders_do_not_mix_incomparable_price_kinds` |

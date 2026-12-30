@@ -154,6 +154,7 @@ as fixtures everywhere and never count as coverage.
 | Situation | What happens | What to do |
 |---|---|---|
 | Source blocked or challenged | Adapter returns `policy_blocked` / `challenge_required` / `auth_required`; search shows the state, health becomes degraded/blocked; CAPTCHA/MFA is never solved automatically | Check the origin's terms and the manifest `access_basis`; keep it disabled or blocked. Do not add bypasses |
+| Whether the stores still answer | `paapeshopperd source ask` puts one real search to each, slowly, and compares it with `catalog/answers.json`; it ends with status 1 when one changed | `--full` also asks an empty word, one listing, its link and its picture; `--only <id>` asks one; `--write` keeps what was seen as the new record; `--keep <dir>` keeps the answers. Not for a schedule: a person reads it |
 | Selector drift | `selector_drift` error, health degraded, never "zero results" | Update the manifest selectors against fresh fixtures, bump the source version, run `source check` and the contract tests. Real-origin certification needs new authorized evidence |
 | Three consecutive failures | Circuit opens for 15 minutes (`circuit_open_until` in source health); searches skip the source with an explanatory status | Fix the origin/manifest or wait for the cooldown; a probe (`POST /sources/{id}/probe`) after cooldown closes the circuit on success |
 | Rate limit (429) | Retry-After honoured; state `rate_limited` | Slow the source (`min_interval_ms`, `max_concurrent`) or pause dependent watches |

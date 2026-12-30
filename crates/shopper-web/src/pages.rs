@@ -12,7 +12,7 @@ use shopper_domain::search::SourceRunState;
 use shopper_domain::source::OperationName;
 use shopper_domain::watch::{Watch, WatchKind, WatchRule, WatchState};
 use shopper_domain::ListingId;
-use shopper_engine::sources::{catalog, catalog_entry, SourceView};
+use shopper_engine::sources::{catalog, catalog_entry, catalog_groups, SourceView};
 
 use crate::ask::Ask;
 use crate::offer::interval_select;
@@ -408,13 +408,6 @@ fn store_row(shell: &Shell, view: &SourceView, can_admin: bool) -> Html {
     }
 }
 
-/// Group of the stores the catalogue does not know.
-const OTHERS: &str = "Outras";
-
-pub fn group_of(view: &SourceView) -> &'static str {
-    catalog_entry(view.descriptor.id.as_str()).map_or(OTHERS, |entry| entry.group.as_str())
-}
-
 /// Whether turning the store on is enough for it to be searched.
 pub fn can_switch(view: &SourceView) -> bool {
     view.authorized
@@ -440,13 +433,6 @@ pub fn sources(shell: &Shell, sources: &[SourceView], tag: Option<&str>) -> Html
         })
         .collect();
     let on = searched.iter().filter(|view| view.enabled).count();
-    let mut groups: Vec<&str> = Vec::new();
-    for entry in catalog() {
-        if !groups.contains(&entry.group.as_str()) {
-            groups.push(&entry.group);
-        }
-    }
-    groups.push(OTHERS);
     let tags: std::collections::BTreeSet<&str> = catalog()
         .iter()
         .flat_map(|entry| entry.tags.iter().map(String::as_str))
@@ -470,8 +456,8 @@ pub fn sources(shell: &Shell, sources: &[SourceView], tag: Option<&str>) -> Html
                 div.nothing { h2 { "Nenhuma loja carregada" } p { "Inicie o servidor com a pasta de lojas (" code { "--sources" } ")." } }
             }
             div.store-groups {
-                @for group in groups {
-                    @let here: Vec<&&SourceView> = searched.iter().filter(|view| group_of(view) == group && of_tag(&view.tags)).collect();
+                @for group in catalog_groups() {
+                    @let here: Vec<&&SourceView> = searched.iter().filter(|view| view.group() == group && of_tag(&view.tags)).collect();
                     @let away: Vec<_> = catalog().iter()
                         .filter(|entry| entry.group == group && of_tag(&entry.tags))
                         .filter(|entry| !searched.iter().any(|view| view.descriptor.id.as_str() == entry.id))

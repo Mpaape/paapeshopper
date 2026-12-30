@@ -1126,7 +1126,7 @@ async fn ui_source_group(
         .await
         .unwrap_or_default()
         .into_iter()
-        .filter(|view| pages::group_of(view) == group && (!enabled || pages::can_switch(view)))
+        .filter(|view| view.group() == group && (!enabled || pages::can_switch(view)))
         .filter(|view| view.matches_tags(tag.as_slice()))
         .map(|view| view.descriptor.id)
         .collect();

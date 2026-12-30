@@ -1,4 +1,4 @@
-# Installing PaapeShopper on k3s (homelab / Makai pattern)
+# Installing PaapeShopper on k3s beside paapeOS
 
 This follows the same pattern as the other personal apps of the house
 (`paape-finance`, `paape-goals`): one namespace, a Longhorn PVC for the
