@@ -29,7 +29,7 @@ spec:
               - matchExpressions:
                   - key: kubernetes.io/hostname
                     operator: In
-                    values: [node-j1800-02]
+                    values: [node-1]  # the node that has the memory for a browser
       containers:
         - name: browser
           image: ghcr.io/mpaape/paapeshopper-browser:0.1.0

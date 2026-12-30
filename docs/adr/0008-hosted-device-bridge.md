@@ -59,7 +59,7 @@ long-lived like in the official apps.
 ## Phase 1 (this change)
 
 - `deploy/device-host/device_host.py` + README, exercised on the Android SDK
-  emulator in PAAPE-DESK: `/health`, `/launch`, `/screenshot`, `/ui`, `/key`
+  emulator in a workstation: `/health`, `/launch`, `/screenshot`, `/ui`, `/key`
   work against Android 16 (x86_64).
 
 ## Phase 2 (next)
