@@ -23,6 +23,7 @@ type: retail                      # marketplace|classifieds|retail|auction|compa
 domains: ["loja-exemplo.example.invalid"]   # host names, never URLs, IPs, localhost or .local
 # base_url: https://loja-exemplo.example.invalid   # optional; default https://<domains[0]>
 # image_domains: ["cdn.example.invalid"]           # optional extra hosts for images
+# tags: [Games]                    # optional departments, at most 8, beside those of the catalog
 policy:
   access_basis: public_html       # official_api|authorized_feed|public_html|user_session|pending_review|disallowed
   enabled: true                   # refused when access_basis does not permit collection
@@ -85,11 +86,16 @@ search:
     installments:
       css: ".installments"
       transform: { type: installments, locale: pt-BR, currency: BRL }
+    previous_price:                # only when the origin prints the price before a reduction
+      css: ".was"
+      transform: { type: money, locale: pt-BR, currency: BRL }
+    shipping: { css: ".delivery", transform: trim }
     condition: { css: ".condition", transform: condition }
     availability: { css: ".availability", transform: availability }
     published_at: { json: "published_at", transform: { type: date, format: rfc3339 } }
     description: { css: ".desc", transform: [trim, collapse_whitespace, decode_html] }
     image: { css: "img.thumb", attr: "src", transform: absolute_url }
+    gallery: { css: "img.more", attr: "src", transform: absolute_url }   # every match, at most 12
     city: { css: ".city" }
     state: { css: ".state" }
     category: { css: ".category" }
@@ -115,7 +121,8 @@ search:
   path segment, such as `/busca/{query}`); `query.text` can then be bound in
   the path instead of the query string. No other placeholder is allowed in a
   search path, and only `{native_id}` (once) in a `get_listing` path.
-- **Fields**: `native_id`, `title`, `url`, `image`, `price`, `installments`,
+- **Fields**: `native_id`, `title`, `url`, `image`, `gallery`,
+  `price`, `previous_price`, `shipping`, `installments`,
   `condition`, `availability`, `published_at`, `description`, `city`,
   `state`, `seller`, `category`, `variant`, and `attr.<name>` (name
   `[a-z0-9_-]{1,40}`). At most 32 fields; search requires `native_id`,
@@ -140,7 +147,13 @@ search:
   recondicionado/revisado → refurbished; para peças/defeito → for_parts;
   anything else unknown; the bare word "sucata" is not proof of defect),
   `availability`, `date {format: rfc3339|rfc2822|date}`.
-- **Typed transforms**: `price` must end with
+- **Stated only**: `previous_price` and `shipping` are never derived. A
+  discount is shown only when the origin prints a previous price above the
+  current one. `shipping` keeps the printed text; it counts as free only when
+  the whole text is one of `frete grátis`, `entrega grátis`, `envio grátis`,
+  `free shipping`, `free delivery`. `gallery` takes every match of a CSS
+  locator, or a JSON array of texts.
+- **Typed transforms**: `price` and `previous_price` must end with
   `{ type: money, locale, currency }`; `installments` with
   `{ type: installments, locale, currency }`. Supported locales: `pt-BR`,
   `en-US`, `de-DE` (plus `pt`, `en` aliases). Money is parsed exactly into

@@ -1033,7 +1033,7 @@ async fn run_one_source(
         .await;
     running.status = SourceRunState::Ok;
     if device.is_some() {
-        running.message = Some("Primeiro an?ncio dispon?vel no Android.".into());
+        running.message = Some("Primeiro anúncio disponível no Android.".into());
     }
     running.count = eligible.len() as u32;
     running.finished_at = Some(engine.now());

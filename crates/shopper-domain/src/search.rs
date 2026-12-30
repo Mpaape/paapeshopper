@@ -7,7 +7,9 @@ use time::OffsetDateTime;
 
 use crate::error::{DomainError, ErrorCode, SourceError};
 use crate::ids::{ListingId, PersonId, SearchId, SourceId};
-use crate::listing::{Availability, Condition, FieldProvenance, Location, PriceKind, Seller};
+use crate::listing::{
+    Availability, Condition, FieldProvenance, Location, PriceKind, Seller, Shipping,
+};
 use crate::money::{Currency, Installments, Money};
 use crate::normalize::matching_key;
 use crate::validated_url::ValidatedUrl;
@@ -348,6 +350,11 @@ pub struct ListingCard {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub price: Option<Money>,
     pub price_kind: PriceKind,
+    /// The price before a reduction, only when the origin prints one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_price: Option<Money>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shipping: Option<Shipping>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub installments: Option<Installments>,
     pub condition: Condition,
@@ -370,10 +377,27 @@ pub struct ListingCard {
     pub stale: bool,
 }
 
+impl ListingCard {
+    /// Whole percentage of the reduction the origin states, rounded down.
+    /// `None` without a stated previous price above the current one.
+    pub fn discount_percent(&self) -> Option<u8> {
+        let (price, previous) = (self.price.as_ref()?, self.previous_price.as_ref()?);
+        if price.currency() != previous.currency() || previous.minor_units() <= price.minor_units()
+        {
+            return None;
+        }
+        let saved = i128::from(previous.minor_units() - price.minor_units());
+        let percent = saved * 100 / i128::from(previous.minor_units());
+        (percent >= 1).then(|| u8::try_from(percent).unwrap_or(100))
+    }
+}
+
 /// Everything the detail view and `get_listing` need.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListingDetail {
     pub card: ListingCard,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gallery: Vec<ValidatedUrl>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

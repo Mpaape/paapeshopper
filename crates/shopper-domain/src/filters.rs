@@ -150,6 +150,8 @@ mod tests {
             url: ValidatedUrl::parse("https://example.invalid/1").unwrap(),
             price: Some(brl(20_000)),
             price_kind: PriceKind::Fixed,
+            previous_price: None,
+            shipping: None,
             installments: None,
             condition: Condition::Used,
             condition_raw: Some("Usado".into()),

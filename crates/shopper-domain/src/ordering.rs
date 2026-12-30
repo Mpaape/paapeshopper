@@ -161,6 +161,8 @@ mod tests {
             url: ValidatedUrl::parse("https://example.invalid/x").unwrap(),
             price: price.map(|c| Money::new(brl(), c).unwrap()),
             price_kind: kind,
+            previous_price: None,
+            shipping: None,
             installments: None::<Installments>,
             condition: Condition::Used,
             condition_raw: None,

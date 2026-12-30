@@ -113,6 +113,8 @@ pub struct RawManifest {
     pub base_url: Option<String>,
     #[serde(default)]
     pub image_domains: Option<Vec<String>>,
+    #[serde(default)]
+    pub tags: Vec<String>,
     pub policy: RawPolicy,
     #[serde(default)]
     pub operations: BTreeMap<String, RawOperation>,
@@ -322,7 +324,10 @@ pub enum FieldKind {
     Description,
     Url,
     Image,
+    Gallery,
     Price,
+    PreviousPrice,
+    Shipping,
     Installments,
     Condition,
     Availability,
@@ -343,7 +348,10 @@ impl FieldKind {
             Self::Description => "description".into(),
             Self::Url => "url".into(),
             Self::Image => "image".into(),
+            Self::Gallery => "gallery".into(),
             Self::Price => "price".into(),
+            Self::PreviousPrice => "previous_price".into(),
+            Self::Shipping => "shipping".into(),
             Self::Installments => "installments".into(),
             Self::Condition => "condition".into(),
             Self::Availability => "availability".into(),
@@ -523,6 +531,26 @@ pub fn compile_manifest(raw: RawManifest) -> Result<CompiledSource, ManifestErro
         }
     }
 
+    let mut tags: Vec<String> = Vec::new();
+    for (i, tag) in raw.tags.iter().enumerate() {
+        let tag = tag.trim();
+        if !(2..=40).contains(&tag.chars().count()) || tag.chars().any(char::is_control) {
+            return Err(ManifestError::new(
+                root.named("tags").index(i),
+                "a tag has 2 to 40 printable characters",
+            ));
+        }
+        if !tags.iter().any(|known| known == tag) {
+            tags.push(tag.to_owned());
+        }
+    }
+    if tags.len() > 8 {
+        return Err(ManifestError::new(
+            root.named("tags"),
+            "a source declares at most 8 tags",
+        ));
+    }
+
     let policy =
         compile_policy(&raw.policy).map_err(|m| ManifestError::new(root.named("policy"), m))?;
     let descriptor_id = id.clone();
@@ -571,6 +599,7 @@ pub fn compile_manifest(raw: RawManifest) -> Result<CompiledSource, ManifestErro
         domains: descriptor_domains,
         policy,
         operations: op_specs,
+        tags,
     };
 
     Ok(CompiledSource {
@@ -1126,6 +1155,9 @@ fn parse_field_kind(name: &str) -> Result<FieldKind, String> {
         "description" => FieldKind::Description,
         "url" => FieldKind::Url,
         "image" => FieldKind::Image,
+        "gallery" => FieldKind::Gallery,
+        "previous_price" => FieldKind::PreviousPrice,
+        "shipping" => FieldKind::Shipping,
         "price" => FieldKind::Price,
         "installments" => FieldKind::Installments,
         "condition" => FieldKind::Condition,
@@ -1148,12 +1180,13 @@ fn validate_field_pipeline(
     let terminal = transforms.last().filter(|t| t.is_terminal());
     let err = |msg: String| Err(ManifestError::new(path.clone(), msg));
     match kind {
-        FieldKind::Price => {
+        FieldKind::Price | FieldKind::PreviousPrice => {
+            let name = kind.label();
             if !matches!(terminal, Some(Transform::Money { .. })) {
-                return err("price requires a terminal money transform".into());
+                return err(format!("{name} requires a terminal money transform"));
             }
             if transforms.iter().filter(|t| t.is_terminal()).count() != 1 {
-                return err("price takes exactly one terminal transform".into());
+                return err(format!("{name} takes exactly one terminal transform"));
             }
         }
         FieldKind::Installments => {
@@ -1179,7 +1212,7 @@ fn validate_field_pipeline(
             Some(Transform::Availability) => {}
             Some(_) => return err("availability only accepts the availability transform".into()),
         },
-        FieldKind::Url | FieldKind::Image => match terminal {
+        FieldKind::Url | FieldKind::Image | FieldKind::Gallery => match terminal {
             None => {}
             Some(Transform::AbsoluteUrl) => {}
             Some(_) => {

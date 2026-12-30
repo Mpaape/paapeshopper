@@ -8,6 +8,10 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ### Added
 
+- Source manifests may state a previous price, delivery, a gallery and their
+  own tags. Nothing is derived: a discount needs a printed previous price, and
+  delivery is free only with an explicit label.
+
 - Store tags across the 112-site catalog, with web and MCP filtering and labels in paapeOS.
 
 - PaapeOS Explore shows per-store search progress and up to 100 offers.
