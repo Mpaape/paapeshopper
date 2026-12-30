@@ -210,6 +210,11 @@ pub struct RawOperation {
     /// to buy: those are not an answer.
     #[serde(default)]
     pub no_results: Option<RawLocator>,
+    /// The store lists products and leaves them out of the page: they come
+    /// later by a script, or have no page of their own. Looked at only when
+    /// no listing could be read.
+    #[serde(default)]
+    pub not_shown: Option<RawLocator>,
     /// The store answers 404 when it has nothing for a word.
     #[serde(default)]
     pub missing_is_empty: bool,
@@ -491,6 +496,7 @@ pub struct CompiledOperation {
     pub items: Option<Locator>,
     pub empty_marker: Option<Locator>,
     pub no_results: Option<Locator>,
+    pub not_shown: Option<Locator>,
     pub require_words: bool,
     pub missing_is_empty: bool,
     pub fields: Vec<CompiledField>,
@@ -1005,12 +1011,20 @@ fn compile_operation(
         .as_ref()
         .map(|loc| compile_locator(loc, transport, &path.named("no_results")))
         .transpose()?;
+    let not_shown = raw
+        .not_shown
+        .as_ref()
+        .map(|loc| compile_locator(loc, transport, &path.named("not_shown")))
+        .transpose()?;
     if operation != OperationName::Search
-        && (no_results.is_some() || raw.require_words || raw.missing_is_empty)
+        && (no_results.is_some()
+            || not_shown.is_some()
+            || raw.require_words
+            || raw.missing_is_empty)
     {
         return Err(ManifestError::new(
             path.named("no_results"),
-            "no_results, require_words and missing_is_empty are only valid for search",
+            "no_results, not_shown, require_words and missing_is_empty are only valid for search",
         ));
     }
     if matches!(items, Some(Locator::Says(..) | Locator::JsonSays(..))) {
@@ -1182,6 +1196,7 @@ fn compile_operation(
         items,
         empty_marker,
         no_results,
+        not_shown,
         require_words: raw.require_words,
         missing_is_empty: raw.missing_is_empty,
         fields,

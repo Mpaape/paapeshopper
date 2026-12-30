@@ -22,6 +22,8 @@ operations:
       query:
         q: { from: query.text }
     no_results: { css: ".txt-sem-resultado" }
+    # At times it sends empty places, which a script fills later.
+    not_shown: { css: "div.monta-div-produto" }
     items: { css: "div.produtoWrapper" }
     max_items: 24
     fields:

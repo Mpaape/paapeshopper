@@ -24,6 +24,8 @@ operations:
       query:
         terms: { from: query.text }
     items: { json: "." }
+    # Some words bring only furniture without a page or a price of its own.
+    not_shown: { json: "0.configs.categoryLink", pattern: '/[^/.]+$' }
     max_items: 24
     fields:
       native_id:

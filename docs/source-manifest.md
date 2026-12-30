@@ -103,6 +103,8 @@ search:
   items: { css: ".offer" }        # required for search (css for html, json path for json)
   empty_marker: { css: ".no-results" }   # evidence that the page really has no items
   no_results: { css: ".sorry", pattern: "^Nenhum" }   # it says it found nothing, whatever else it shows
+  not_shown: { css: ".later" }    # it lists products and leaves them out of the page (looked at
+                                  # only when no listing could be read): the store is not in trouble
   require_words: false            # true for a store that answers any word with something:
                                   # listings that share no word with the question are left out
   missing_is_empty: false         # true for a store that answers 404 when it has nothing

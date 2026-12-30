@@ -404,6 +404,9 @@ pub fn extract_search_page(
             if marked(&op.empty_marker, &Page::Html(&document)) {
                 return Ok(empty_page(op));
             }
+            if marked(&op.not_shown, &Page::Html(&document)) {
+                return Err(not_shown());
+            }
             return Err(source_err(
                 ErrorCode::SelectorDrift,
                 "items selector matched nothing and no empty marker was present",
@@ -417,6 +420,9 @@ pub fn extract_search_page(
                 Ok(draft) => listings.push(draft),
                 Err(_) => rejected += 1,
             }
+        }
+        if listings.is_empty() && marked(&op.not_shown, &Page::Html(&document)) {
+            return Err(not_shown());
         }
         return finish_search_page(op, query, listings, rejected);
     }
@@ -464,7 +470,18 @@ pub fn extract_search_page(
             Err(_) => rejected += 1,
         }
     }
+    if listings.is_empty() && marked(&op.not_shown, &Page::Json(&document)) {
+        return Err(not_shown());
+    }
     finish_search_page(op, query, listings, rejected)
+}
+
+/// This word is not answered to a reader of pages; the store is well.
+fn not_shown() -> SourceError {
+    source_err(
+        ErrorCode::UnsupportedOperation,
+        "the store lists products for these words without showing them in the page",
+    )
 }
 
 /// The store said it has nothing for these words.

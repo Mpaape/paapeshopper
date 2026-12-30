@@ -332,3 +332,25 @@ fn a_product_with_variants_of_two_prices_starts_from_the_lowest() {
     // One that is sold out has no price to start from.
     assert_eq!(read(product(750.87, 0)), (89_507, Fixed));
 }
+
+#[test]
+fn a_store_that_lists_without_showing_is_neither_empty_nor_broken() {
+    let source = store(
+        "operations: { search: { transport: http_html, supports: { filters: [text] }, request: { path: /s }, items: { css: li }, not_shown: { css: 'p.later' }, item_url: '/{native_id}', fields: {
+         native_id: { css: a, attr: id, required: true }, title: { css: a, required: true } } } }",
+    );
+    let code = |body: &str| search(&source, "ssd", body).unwrap_err().code;
+    assert_eq!(code("<p class=later></p>"), ErrorCode::UnsupportedOperation);
+    assert_eq!(
+        code("<li>no name</li><p class=later></p>"),
+        ErrorCode::UnsupportedOperation
+    );
+    assert_eq!(code("<p>another page</p>"), ErrorCode::SelectorDrift);
+    let read = search(
+        &source,
+        "ssd",
+        "<li><a id=1>SSD</a></li><p class=later></p>",
+    )
+    .unwrap();
+    assert_eq!(read.listings.len(), 1);
+}
