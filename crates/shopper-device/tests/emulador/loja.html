@@ -31,8 +31,11 @@
   at("palavras").textContent = words;
   if (words.includes("verificação")) at("aviso").hidden = false;
   const line = (id, text) => `<p id="${id}">${text}</p>`;
-  for (let n = 1; n <= 10; n++) {
-    const price = 10000 + n * 1111, colour = (n * 47) % 360;
+  // "lista 2" has the products 11 to 20: with thousands, without cents, by Pix,
+  // and with a lower price below that is of another way to buy.
+  const page = Number((words.match(/\d+/) || [1])[0]);
+  for (let n = page * 10 - 9; n <= page * 10; n++) {
+    const price = n <= 10 ? 10000 + n * 1111 : n * n * 977, colour = (n * 47) % 360;
     const photo = `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='150'><rect width='200' height='150' fill='hsl(${colour},70%,80%)'/><circle cx='100' cy='75' r='55' fill='hsl(${colour},80%,30%)'/></svg>`;
     const card = document.createElement("li");
     card.id = "cartao";
@@ -41,7 +44,9 @@
       `<a id="titulo" href="#">Produto inventado número ${n}${" de nome comprido".repeat(n % 3)}</a>` +
       (n % 2 ? line("antes", "Antes " + brl(price + 5000)) : "") +
       line("preco", brl(price)) +
-      (n % 3 ? line("parcelas", `10x ${brl(Math.round(price / 10))} sem juros`) : "");
+      (n > 10 && n % 6 == 0 ? line("nota", "no Pix") : "") +
+      (n % 3 ? line("parcelas", `10x ${brl(Math.round(price / 10))} sem juros`) : "") +
+      (n > 10 && n % 4 == 0 ? line("outra", "Outra opção de compra") + line("preco", brl(price - 900)) : "");
     card.querySelector("a").onclick = (event) => {
       event.preventDefault();
       at("oferta_titulo").textContent = event.target.textContent;

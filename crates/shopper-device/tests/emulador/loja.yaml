@@ -16,12 +16,17 @@ parts:
     - { id: "^titulo$" }
   price:
     - { id: "^preco$" }
+  price_note:
+    - { id: "^nota$" }
+  pix: "^no Pix$"
   before:
     - { id: "^antes$" }
   installments:
     - { id: "^parcelas$", text: "^(\\d+)x (.+?)(?: sem juros)?$" }
   sponsored:
     - { id: "^patrocinado$" }
+  until:
+    - { id: "^outra$" }
 signals:
   challenge:
     - { text: "(?i)confirme que é você" }

@@ -123,7 +123,7 @@ async fn main() -> Result<()> {
                 serial,
                 shop: address(&loja)?,
                 token: paired.token,
-                certificate: certificado,
+                certificate: certificado.map(std::path::absolute).transpose()?,
             });
             config.save(&path)?;
             println!("{nome} está pareado. Agora inicie com: paapeshopper-aparelho rodar");

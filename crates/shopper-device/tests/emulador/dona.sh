@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# The way of an owner, on a clean Android: what the page says is done as it is
+# written there, with the programs a person installs.
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+bin="$PWD/target/debug"
+export PATH="$bin:$PATH"
+folder=$(mktemp -d)
+export PAAPESHOPPER_APARELHOS="$folder/aparelhos.json"
+loja=http://127.0.0.1:8787
+
+trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+db="$folder/shopper.db"
+token=$(paapeshopperd --db "$db" token create --person ana --label teste --scopes all | sed -n 's/^token: *//p')
+paapeshopperd --db "$db" serve --sources sources --web-base-url "$loja" >"$folder/loja.log" 2>&1 &
+
+page() { curl -sf -b "shopper_session=$token" "$loja/sources"; }
+until page >/dev/null; do sleep 1; done
+# Waits until the page says something; what it says instead goes to the log.
+says() {
+  for _ in $(seq "${2:-30}"); do
+    now=$(page || true)
+    if grep -qF "$1" <<<"$now"; then echo "page: $1"; return; fi
+    sleep 2
+  done
+  echo "the page never said: $1"
+  page | sed -n '/id="aparelhos"/,/<\/section>/p'
+  cat "$folder"/*.log
+  exit 1
+}
+command_of_page() {
+  csrf=$(page | sed -n 's/.*name="_csrf" value="\([^"]*\)".*/\1/p' | sed -n 1p)
+  curl -sf -b "shopper_session=$token" --data-urlencode "_csrf=$csrf" -d action=code "$loja/ui/devices"
+  page | sed -n 's/.*\(paapeshopper-aparelho parear --loja [^<]*\).*/\1/p' | sed 's/&quot;/"/g'
+}
+
+says "Adicionar aparelho"
+pair=$(command_of_page)
+echo "$pair" | sed 's/--codigo [^ ]*/--codigo .../'
+eval "$pair"
+again=$(eval "$pair" 2>&1 || true)
+grep -q "já foi usado" <<<"$again" || { echo "$again"; exit 1; }
+stat -c %a "$PAAPESHOPPER_APARELHOS" | grep -qx 600
+
+paapeshopper-aparelho --registro "$folder/aparelho.log" rodar &
+says "Ligado e livre"
+# A clean Android has no application of a store.
+says "Instale neste aparelho: Mercado Livre"
+
+# The Android restarts: the page says so, and it comes back by itself.
+adb reboot
+says "O programa responde, mas o Android não" 60
+says "Ligado e livre" 120
+grep -qe "$token" -e dvt_ "$folder"/*.log && { echo "a secret in the log"; exit 1; }
+echo "from the page to the device: done"

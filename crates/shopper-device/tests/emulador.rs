@@ -2,15 +2,19 @@
 //! of an application, and no account of anyone. Asked for by name, with an
 //! emulator running: `cargo test -p shopper-device --test emulador -- --ignored`.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use shopper_device::adb::{Adb, Android};
 use shopper_device::apps::App;
-use shopper_device::screen::Trouble;
+use shopper_device::proof::{read_folder, sheet};
+use shopper_device::screen::{Screen, Trouble};
 use shopper_device::visit::{Reader, Visit};
 use shopper_domain::devices::{Need, ReadOffer, Report, ReportReply, Stage, Task};
+use shopper_domain::{Money, PriceKind};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 /// Serves the page to the emulator, which knows this computer as 10.0.2.2.
@@ -51,9 +55,102 @@ impl Reader for Told {
     }
 }
 
-async fn search(android: &Adb, words: &str) -> (Result<(), Trouble>, Vec<Report>) {
-    // Not `App::parse`: a shop outside a test is reached only by https.
-    let app: App = serde_yaml_ng::from_str(include_str!("emulador/loja.yaml")).unwrap();
+/// Keeps the tree and the picture of each screen of a list, so that a person
+/// can compare them.
+struct Filmed<'a> {
+    adb: &'a Adb,
+    app: App,
+    folder: PathBuf,
+    number: AtomicUsize,
+}
+
+#[async_trait]
+impl Android for Filmed<'_> {
+    async fn applications(&self) -> anyhow::Result<Result<Vec<String>, Need>> {
+        self.adb.applications().await
+    }
+    async fn wake(&self) -> anyhow::Result<bool> {
+        self.adb.wake().await
+    }
+    async fn locked(&self) -> anyhow::Result<bool> {
+        self.adb.locked().await
+    }
+    async fn open(&self, address: &str, package: &str) -> anyhow::Result<()> {
+        self.adb.open(address, package).await
+    }
+    async fn process(&self, package: &str) -> anyhow::Result<Option<String>> {
+        self.adb.process(package).await
+    }
+    async fn screen(&self) -> anyhow::Result<Option<Screen>> {
+        let tree = self.adb.tree().await?.unwrap_or_default();
+        let screen = Screen::parse(&tree);
+        if screen
+            .as_ref()
+            .is_some_and(|screen| !self.app.cards(screen).is_empty())
+        {
+            let number = self.number.fetch_add(1, Ordering::Relaxed);
+            let name = |kind: &str| self.folder.join(format!("tela-{number:02}.{kind}"));
+            self.adb.shot().await?.save(name("png"))?;
+            std::fs::write(name("xml"), &tree)?;
+        }
+        Ok(screen)
+    }
+    async fn shot(&self) -> anyhow::Result<image::DynamicImage> {
+        self.adb.shot().await
+    }
+    async fn tap(&self, at: (i32, i32)) -> anyhow::Result<()> {
+        self.adb.tap(at).await
+    }
+    async fn swipe_up(&self, x: i32, from: i32, to: i32) -> anyhow::Result<()> {
+        self.adb.swipe_up(x, from, to).await
+    }
+    async fn back(&self) -> anyhow::Result<()> {
+        self.adb.back().await
+    }
+    async fn pause(&self, time: Duration) {
+        self.adb.pause(time).await;
+    }
+}
+
+/// Not `App::parse`: a shop outside a test is reached only by https.
+fn invented() -> App {
+    serde_yaml_ng::from_str(include_str!("emulador/loja.yaml")).unwrap()
+}
+
+/// What the page writes for each product.
+fn price_of(number: i64) -> i64 {
+    match number {
+        1..=10 => 10_000 + number * 1_111,
+        _ => number * number * 977,
+    }
+}
+
+/// Every amount of an offer against what the page wrote; its number.
+fn check(offer: &ReadOffer) -> i64 {
+    let number: i64 = offer.title.split(' ').nth(3).unwrap().parse().unwrap();
+    let price = price_of(number);
+    let units = |money: &Option<Money>| money.as_ref().map(Money::minor_units);
+    assert_eq!(units(&offer.price), Some(price), "{}", offer.title);
+    let before = (number % 2 == 1).then_some(price + 5_000);
+    assert_eq!(units(&offer.before), before, "{}", offer.title);
+    let plan = offer
+        .installments
+        .as_ref()
+        .map(|plan| plan.amount.minor_units());
+    let each = (number % 3 != 0).then_some((price + 5) / 10);
+    assert_eq!(plan, each, "{}", offer.title);
+    assert_eq!(offer.sponsored, number % 5 == 1, "{}", offer.title);
+    let pix = number > 10 && number % 6 == 0;
+    assert_eq!(offer.price_kind == PriceKind::Pix, pix, "{}", offer.title);
+    number
+}
+
+async fn search(
+    android: &dyn Android,
+    words: &str,
+    links: u8,
+) -> (Result<(), Trouble>, Vec<Report>) {
+    let app = invented();
     let told = Told::default();
     let visit = Visit {
         android,
@@ -62,7 +159,7 @@ async fn search(android: &Adb, words: &str) -> (Result<(), Trouble>, Vec<Report>
     };
     let task = Task::Search {
         words: words.into(),
-        links: 2,
+        links,
     };
     let outcome = visit.run(&task).await;
     (outcome, told.0.into_inner().unwrap())
@@ -84,7 +181,7 @@ async fn a_whole_list_is_read_on_an_android_without_an_account() {
             "org.chromium.webview_shell",
         );
         android.open(address, browser).await.unwrap();
-        android.pause(std::time::Duration::from_secs(4)).await;
+        android.pause(Duration::from_secs(4)).await;
         let tree = android.tree().await.unwrap().unwrap_or_default();
         ready = tree.contains("Produto inventado");
         if ready {
@@ -93,7 +190,7 @@ async fn a_whole_list_is_read_on_an_android_without_an_account() {
     }
     assert!(ready, "the page never opened");
 
-    let (outcome, reports) = search(&android, "café em grãos").await;
+    let (outcome, reports) = search(&android, "café em grãos", 2).await;
     // Enough to see what went wrong on a computer nobody is at.
     for report in &reports {
         let read = report.offers.iter().map(|offer| offer.key);
@@ -110,15 +207,7 @@ async fn a_whole_list_is_read_on_an_android_without_an_account() {
     }
     let mut numbers = Vec::new();
     for offer in &offers {
-        let number: i64 = offer.title.split(' ').nth(3).unwrap().parse().unwrap();
-        let price = 10_000 + number * 1_111;
-        let units = |money: &Option<shopper_domain::Money>| money.as_ref().map(|m| m.minor_units());
-        assert_eq!(units(&offer.price), Some(price), "{}", offer.title);
-        let before = (number % 2 == 1).then_some(price + 5_000);
-        assert_eq!(units(&offer.before), before, "{}", offer.title);
-        assert_eq!(offer.installments.is_some(), number % 3 != 0);
-        assert_eq!(offer.sponsored, number % 5 == 1, "{}", offer.title);
-        numbers.push(number);
+        numbers.push(check(offer));
     }
     numbers.sort_unstable();
     assert_eq!(numbers, (1..=10).collect::<Vec<_>>());
@@ -130,7 +219,39 @@ async fn a_whole_list_is_read_on_an_android_without_an_account() {
     assert_eq!(links[0].url, "https://loja.example.org/p/1");
     assert_eq!(reports.last().unwrap().stage, Stage::Done);
 
-    let (outcome, reports) = search(&android, "verificação").await;
+    // Two more lists, each amount beside its picture for a person to compare.
+    let results = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/conferir");
+    let mut many = 0;
+    for words in ["lista 2", "lista 3"] {
+        let folder = results.join(words);
+        std::fs::create_dir_all(&folder).unwrap();
+        let filmed = Filmed {
+            adb: &android,
+            app: invented(),
+            folder: folder.clone(),
+            number: AtomicUsize::new(0),
+        };
+        let (outcome, reports) = search(&filmed, words, 0).await;
+        outcome.unwrap();
+        let told: std::collections::BTreeSet<i64> =
+            reports.iter().flat_map(|r| &r.offers).map(check).collect();
+        many += told.len();
+        let seen = read_folder(&filmed.app, &folder).unwrap();
+        for one in &seen {
+            check(&one.offer);
+        }
+        std::fs::write(results.join(format!("{words}.html")), sheet(words, &seen)).unwrap();
+    }
+    assert!(many >= 18, "{many} offers in two lists");
+
+    // Quotes and the signs of a shell are only words.
+    for words in ["d'água \"2,5\" lista 1", "a;reboot $(id) `id` && x | y > z"] {
+        let (outcome, reports) = search(&android, words, 0).await;
+        outcome.unwrap_or_else(|_| panic!("{words}"));
+        assert!(!reports[0].offers.is_empty(), "{words}");
+    }
+
+    let (outcome, reports) = search(&android, "verificação", 2).await;
     assert!(matches!(outcome, Err(Trouble::Need(Need::Challenge))));
     assert!(reports.is_empty());
     assert!(!cart.load(Ordering::Relaxed), "the cart is never touched");
