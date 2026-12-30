@@ -1,6 +1,6 @@
 # ADR 0008: Hosted device bridge for account-only marketplaces
 
-- Status: accepted for phase 1
+- Status: accepted for phase 1; its bridge was replaced by ADR 0012, and point 2 (sessions stay on the device) and point 4 (a person solves sign-in and challenges) stand
 - Date: 2026-12-28
 
 ## Context

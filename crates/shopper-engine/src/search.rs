@@ -20,6 +20,7 @@ use time::OffsetDateTime;
 use tokio::sync::watch;
 
 use crate::cursor::{decode_cursor, encode_cursor};
+use crate::devices::{Asker, Standing};
 use crate::error::EngineError;
 use crate::official::is_personal;
 use crate::{Engine, SearchEvent, CURSOR_TTL_SECONDS};
@@ -42,19 +43,19 @@ fn is_silence(code: ErrorCode) -> bool {
 }
 
 /// One source's finished contribution to a search.
-struct SourceContribution {
-    status: SourceStatus,
-    eligible: Vec<ListingCard>,
+pub(crate) struct SourceContribution {
+    pub(crate) status: SourceStatus,
+    pub(crate) eligible: Vec<ListingCard>,
     /// Listings with none of the words of the search. Stores answer with
     /// something else when they do not have it.
-    beside: Vec<ListingCard>,
-    excluded: BTreeMap<String, u32>,
+    pub(crate) beside: Vec<ListingCard>,
+    pub(crate) excluded: BTreeMap<String, u32>,
     /// The store was not reached. Whether that is its failure is known only
     /// when the others have answered.
-    silent: Option<SourceOutcome>,
+    pub(crate) silent: Option<SourceOutcome>,
 }
 
-async fn cancellation_requested(rx: &mut Option<watch::Receiver<bool>>) -> bool {
+pub(crate) async fn cancellation_requested(rx: &mut Option<watch::Receiver<bool>>) -> bool {
     let Some(rx) = rx else {
         std::future::pending::<()>().await;
         return false;
@@ -113,13 +114,14 @@ impl Engine {
         &self,
         person: &shopper_domain::PersonId,
         request: SearchRequest,
+        asker: Asker,
     ) -> Result<Vec<SourceId>, EngineError> {
         let request = request.validated().map_err(EngineError::from)?;
         if request.sources.is_empty() {
             let mut ids = Vec::new();
             for descriptor in self.registry.descriptors() {
                 if descriptor.supports(OperationName::Search)
-                    && self.effective_search_enabled(&descriptor, person).await?
+                    && self.enabled_for(&descriptor, person, asker).await?
                 {
                     ids.push(descriptor.id);
                 }
@@ -144,24 +146,44 @@ impl Engine {
         }
     }
 
+    /// Whether this store takes part in a search of this asker.
+    pub(crate) async fn enabled_for(
+        &self,
+        descriptor: &shopper_domain::source::SourceDescriptor,
+        person: &shopper_domain::PersonId,
+        asker: Asker,
+    ) -> Result<bool, EngineError> {
+        match asker {
+            Asker::Person => self.effective_search_enabled(descriptor, person).await,
+            Asker::Program => self.enabled_without_device(descriptor, person).await,
+        }
+    }
+
     /// Creates a search run and spawns its execution. Returns immediately with
     /// the run in `queued`; progress is read through `search_status`,
-    /// `search_page` and `subscribe`.
+    /// `search_page` and `subscribe`. The devices of the person take no part
+    /// in it: that is for `search_as` a person.
     pub async fn start_search(
         self: &Arc<Self>,
         principal: &Principal,
         request: SearchRequest,
     ) -> Result<SearchRun, EngineError> {
+        self.search_as(principal, request, Asker::Program).await
+    }
+
+    pub async fn search_as(
+        self: &Arc<Self>,
+        principal: &Principal,
+        request: SearchRequest,
+        asker: Asker,
+    ) -> Result<SearchRun, EngineError> {
         let request = request.validated().map_err(EngineError::from)?;
         let source_ids = self
-            .prepare_search(&principal.person_id, request.clone())
+            .prepare_search(&principal.person_id, request.clone(), asker)
             .await?;
         let mut has_device = false;
-        for id in &source_ids {
-            has_device |= self
-                .device
-                .as_ref()
-                .is_some_and(|d| d.permits(&principal.person_id, id.as_str()))
+        for id in source_ids.iter().filter(|_| asker == Asker::Person) {
+            has_device |= self.device_standing(&principal.person_id, id) == Some(Standing::Ready)
                 && !self.official_ready(&principal.person_id, id).await;
         }
         let now = self.now();
@@ -173,7 +195,9 @@ impl Engine {
             created_at: now,
             deadline_at: now
                 + time::Duration::seconds(if has_device {
-                    95
+                    // A device reads one screen after another, and may have
+                    // another search before this one.
+                    150
                 } else {
                     self.config.search_deadline_seconds as i64
                 }),
@@ -201,7 +225,8 @@ impl Engine {
         let engine = Arc::clone(self);
         let search_id = run.id.clone();
         tokio::spawn(async move {
-            if let Err(error) = run_search_task(Arc::clone(&engine), search_id.clone()).await {
+            if let Err(error) = run_search_task(Arc::clone(&engine), search_id.clone(), asker).await
+            {
                 tracing::error!(search = %search_id, error = %error, "search task ended with an internal error");
             }
             engine.running.lock().await.remove(&search_id);
@@ -511,7 +536,7 @@ impl Engine {
         self.start_search(principal, saved.request).await
     }
 
-    async fn emit_current(&self, search_id: &SearchId, state: SearchState) {
+    pub(crate) async fn emit_current(&self, search_id: &SearchId, state: SearchState) {
         let sources = self
             .repo
             .search_source_statuses(search_id)
@@ -536,7 +561,11 @@ fn validate_title(title: &str) -> Result<String, EngineError> {
     Ok(clean)
 }
 
-async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(), EngineError> {
+async fn run_search_task(
+    engine: Arc<Engine>,
+    search_id: SearchId,
+    asker: Asker,
+) -> Result<(), EngineError> {
     let Some(run) = engine
         .repo
         .get_search_run(&search_id)
@@ -582,7 +611,7 @@ async fn run_search_task(engine: Arc<Engine>, search_id: SearchId) -> Result<(),
             let engine = Arc::clone(&engine);
             let run = run.clone();
             let cancel_rx = cancel_rx.clone();
-            async move { run_one_source(engine, run, source_id, cancel_rx).await }
+            async move { run_one_source(engine, run, source_id, asker, cancel_rx).await }
         })
         .buffer_unordered(stores)
         .collect()
@@ -745,6 +774,7 @@ async fn run_one_source(
     engine: Arc<Engine>,
     run: SearchRun,
     source_id: SourceId,
+    asker: Asker,
     mut cancel_rx: Option<watch::Receiver<bool>>,
 ) -> SourceContribution {
     let empty = |status: SourceStatus| SourceContribution {
@@ -754,11 +784,17 @@ async fn run_one_source(
         excluded: BTreeMap::new(),
         silent: None,
     };
-    let on_device = engine
-        .device
-        .as_ref()
-        .is_some_and(|d| d.permits(&run.person_id, source_id.as_str()))
-        && !engine.official_ready(&run.person_id, &source_id).await;
+    // The store's own API comes before a device, and a device answers only a
+    // person. One that cannot search now leaves the store to the way it has
+    // without a device, when there is any.
+    let official = engine.official_ready(&run.person_id, &source_id).await;
+    let standing = engine.device_standing(&run.person_id, &source_id);
+    let on_device = match (&standing, engine.registry.descriptor(&source_id)) {
+        (Some(standing), Some(store)) if !official && asker == Asker::Person => {
+            *standing == Standing::Ready || !engine.reads_openly(&store).await.unwrap_or(false)
+        }
+        _ => false,
+    };
     // A phone takes a minute and asks nobody else's store: it has no place in
     // the queue of the ones that are asked over the network.
     let _place = if on_device {
@@ -824,26 +860,36 @@ async fn run_one_source(
         return empty(running);
     };
 
-    // The store's own API comes before the assigned Android telephone.
-    let official = engine.official_ready(&run.person_id, &source_id).await;
-    let device = engine
-        .device
-        .as_ref()
-        .filter(|d| !official && d.permits(&run.person_id, source_id.as_str()));
     let enabled = engine
-        .effective_search_enabled(&descriptor, &run.person_id)
+        .enabled_for(&descriptor, &run.person_id, asker)
         .await
         .unwrap_or(false);
     if !descriptor.policy.access_basis.permits_collection() || !enabled {
         let error = shopper_domain::SourceError::new(
             ErrorCode::PolicyBlocked,
-            "source is disabled or its access basis does not authorize collection",
+            if asker == Asker::Program && standing.is_some() {
+                "O aparelho só procura nesta loja quando a pessoa mesma busca na página."
+            } else {
+                "source is disabled or its access basis does not authorize collection"
+            },
         );
         running.status = SourceRunState::PolicyBlocked;
         let status = finish_error(running, &error);
         let _ = engine.repo.update_source_status(&run.id, &status).await;
         engine.emit_current(&run.id, SearchState::Running).await;
         return empty(status);
+    }
+    if let Some(standing) = standing.filter(|_| on_device) {
+        return crate::devices::run_on_device(
+            &engine,
+            &run,
+            &source_id,
+            &descriptor.name,
+            &standing,
+            cancel_rx,
+            running,
+        )
+        .await;
     }
     let Some(adapter) = engine.registry.adapter(&source_id) else {
         running.status = SourceRunState::InternalError;
@@ -1026,8 +1072,6 @@ async fn run_one_source(
                     engine
                         .official_search(&run.person_id, &source_id, &query)
                         .await
-                } else if let Some(device) = device {
-                    device.search(&query.text).await
                 } else {
                     adapter.search(&ctx, &query).await
                 }
@@ -1165,9 +1209,6 @@ async fn run_one_source(
         .record_source_outcome(&source_id, OperationName::Search, &outcome)
         .await;
     running.status = SourceRunState::Ok;
-    if device.is_some() {
-        running.message = Some("Primeiro anúncio disponível no Android.".into());
-    }
     running.count = eligible.len() as u32;
     running.finished_at = Some(engine.now());
     running.latency_ms = Some(started_clock.elapsed().as_millis() as u64);

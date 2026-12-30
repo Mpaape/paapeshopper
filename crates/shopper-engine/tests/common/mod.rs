@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use shopper_domain::auth::{Principal, Scope};
+use shopper_domain::device_terms::StoreTerms;
 use shopper_engine::{Engine, EngineConfig, FixedClock};
 use shopper_sources::fixture::FixtureFetcher;
 use shopper_sources::Registry;
@@ -11,6 +12,16 @@ use shopper_store::SqliteStore;
 use tempfile::{tempdir, TempDir};
 use time::macros::datetime;
 use time::OffsetDateTime;
+
+/// The terms of the invented store.
+pub const TERMS: &[StoreTerms] = &[StoreTerms {
+    app: "loja-exemplo",
+    read_on: "2026-12-01",
+    says: &["Nada de leitura automática."],
+    not_read: None,
+    risk: "Perder a conta.",
+    address: "https://loja-exemplo.example.invalid/termos",
+}];
 
 pub struct Harness {
     pub engine: Arc<Engine>,
@@ -72,6 +83,7 @@ pub async fn harness_at(
         admin_token: admin_token.map(str::to_owned),
         search_deadline_seconds: 5,
         watch_lease_seconds: 60,
+        device_terms: TERMS,
         ..Default::default()
     };
     let engine = Engine::new(repo.clone(), Arc::new(registry), clock.clone(), config)
@@ -110,6 +122,7 @@ pub async fn restart_with_fixtures(h: &Harness, fixtures: PathBuf) -> Arc<Engine
             admin_token: None,
             search_deadline_seconds: 5,
             watch_lease_seconds: 60,
+            device_terms: TERMS,
             ..Default::default()
         },
     )

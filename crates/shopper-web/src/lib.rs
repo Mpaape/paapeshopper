@@ -5,6 +5,7 @@
 mod ask;
 pub mod caller;
 mod connect;
+mod devices;
 mod home;
 mod offer;
 mod pages;
@@ -88,6 +89,10 @@ pub fn routes_with(web: WebConfig) -> Router<EngineState> {
         .route("/sources", get(sources_page))
         .route("/ui/sources", post(ui_source_group))
         .route("/ui/sources/{id}/action", post(ui_source_action))
+        .route("/devices/stores/{app}", get(devices::store_page))
+        .route("/ui/devices", post(devices::act))
+        .route("/ui/listings/{id}/link", post(devices::read_link))
+        .route("/pictures/{id}", get(devices::picture))
         .route("/accounts", get(accounts_page))
         .route("/accounts/connect", get(accounts_connect_ticket))
         .route("/accounts/login/{id}", get(account_login_page))
@@ -534,6 +539,10 @@ async fn search_page(
     let Some((principal, token)) = session(&engine, &caller).await else {
         return to_login(&caller);
     };
+    if caller.is_ahead() {
+        // Refused, the browser asks again when the person opens the page.
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
     let ask = Ask::parse(raw.as_deref().unwrap_or(""));
     let shell = shell_for(&engine, &caller, &principal, &token).await;
     if ask.query.is_empty() {
@@ -547,7 +556,21 @@ async fn search_page(
             .collect::<Vec<_>>();
         return html_response(StatusCode::OK, results::start(&shell, &ask, &stores));
     }
-    let run = match engine.open_search(&principal, &ask.query).await {
+    // Only a person starts a search: a refresh shows the one there is.
+    let last = match caller.seen().is_some() {
+        true => engine.last_search(&principal, &ask.query).await,
+        false => Ok(None),
+    };
+    let run = match last {
+        Ok(None) => {
+            engine
+                .open_search_as(&principal, &ask.query, caller.asker())
+                .await
+        }
+        Ok(Some(run)) => Ok(run),
+        Err(error) => Err(error),
+    };
+    let run = match run {
         Ok(run) => run,
         Err(error) => return search_failed(&shell, &error),
     };
@@ -630,7 +653,7 @@ async fn ui_renew_search(
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let query = form.get("q").unwrap_or("");
-    if let Err(error) = engine.renew_search(&principal, query).await {
+    if let Err(error) = engine.renew_search(&principal, query, caller.asker()).await {
         let shell = shell_for(&engine, &caller, &principal, &token).await;
         return search_failed(&shell, &error);
     }
@@ -726,10 +749,18 @@ fn came_from(caller: &Caller) -> Option<String> {
 // Listing detail
 // ---------------------------------------------------------------------------
 
+#[derive(Debug, Deserialize, Default)]
+struct LinkQuery {
+    /// What became of reading its link on a device.
+    #[serde(default)]
+    link: Option<String>,
+}
+
 async fn listing_page(
     State(engine): State<EngineState>,
     caller: Caller,
     Path(id): Path<String>,
+    Query(read): Query<LinkQuery>,
 ) -> Response {
     let Some((principal, token)) = session(&engine, &caller).await else {
         return to_login(&caller);
@@ -754,6 +785,7 @@ async fn listing_page(
         .await
         .unwrap_or_default();
     let back = came_from(&caller).filter(|path| path.starts_with("/search?"));
+    let by_device = engine.read_by_device(&listing_id).await;
     let shell = shell_for(&engine, &caller, &principal, &token).await;
     html_response(
         StatusCode::OK,
@@ -765,7 +797,9 @@ async fn listing_page(
                 collections: &collections,
                 elsewhere: &elsewhere,
                 back: back.as_deref(),
-                followed: engine.reads_one_listing(&detail.card.source_id),
+                followed: !by_device && engine.reads_one_listing(&detail.card.source_id),
+                by_device,
+                link: read.link.as_deref(),
             },
         ),
     )
@@ -1104,13 +1138,17 @@ async fn sources_page(
     let Some((principal, token)) = session(&engine, &caller).await else {
         return to_login(&caller);
     };
+    let shell = shell_for(&engine, &caller, &principal, &token).await;
+    let devices = devices::section(&shell, &engine, &principal);
+    if caller.wants_part() {
+        return html_response(StatusCode::OK, devices);
+    }
     let sources = engine.sources_for(&principal).await.unwrap_or_default();
     let mut connections = Vec::new();
     if let Some(id) = engine.official_source() {
         let connection = engine.official_connection(&principal.person_id, &id).await;
         connections.extend(connection.map(|connection| (id, connection)));
     }
-    let shell = shell_for(&engine, &caller, &principal, &token).await;
     html_response(
         StatusCode::OK,
         pages::sources(
@@ -1118,6 +1156,7 @@ async fn sources_page(
             &sources,
             filter.tag.as_deref().filter(|tag| !tag.is_empty()),
             &connections,
+            &devices,
         ),
     )
 }

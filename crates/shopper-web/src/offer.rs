@@ -6,8 +6,10 @@ use maud::{html, Html};
 use shopper_domain::ports::Collection;
 use shopper_domain::search::{ListingCard, ListingDetail};
 use shopper_domain::{Condition, Money, Offer, ValidatedUrl};
+use shopper_engine::devices::only_searches;
 
 use crate::ask::Ask;
+use crate::devices::{link_form, photo_src};
 use crate::shell::{
     ago, availability_name, condition_name, count, date, heart, icon, layout, moment, money,
     money_or_unknown, place_name, price_lines, Frame, Shell,
@@ -22,6 +24,10 @@ pub struct OfferPage<'a> {
     pub back: Option<&'a str>,
     /// The store lets one listing be read by itself.
     pub followed: bool,
+    /// Read in an application by a device of the person.
+    pub by_device: bool,
+    /// What became of reading its link there.
+    pub link: Option<&'a str>,
 }
 
 pub fn page(shell: &Shell, offer: &OfferPage<'_>) -> Html {
@@ -66,7 +72,7 @@ pub fn page(shell: &Shell, offer: &OfferPage<'_>) -> Html {
             }
             div.buy-bar.glass {
                 span { b { (money_or_unknown(card.price.as_ref())) } small { (shell.store(&card.source_id)) } }
-                (open_link("Ver na loja", card))
+                (open_link(if only_searches(card) { "Procurar na loja" } else { "Ver na loja" }, card))
             }
         },
     )
@@ -78,7 +84,7 @@ fn gallery(photos: &[&ValidatedUrl]) -> Html {
             div.track #photos {
                 @for (index, photo) in photos.iter().enumerate() {
                     div.plate id=(format!("photo-{}", index + 1)) {
-                        img src=(photo.as_str()) alt=(format!("Foto {}", index + 1)) decoding="async" referrerpolicy="no-referrer";
+                        img src=(photo_src(photo)) alt=(format!("Foto {}", index + 1)) decoding="async" referrerpolicy="no-referrer";
                         span.no-photo { (icon("photo")) "Foto indisponível" }
                     }
                 }
@@ -88,7 +94,7 @@ fn gallery(photos: &[&ValidatedUrl]) -> Html {
                 nav.thumbs aria-label="Escolher foto" {
                     @for (index, photo) in photos.iter().enumerate() {
                         a.plate href=(format!("#photo-{}", index + 1)) data-photo=(index) aria-label=(format!("Foto {}", index + 1)) {
-                            img src=(photo.as_str()) alt="" loading="lazy" referrerpolicy="no-referrer";
+                            img src=(photo_src(photo)) alt="" loading="lazy" referrerpolicy="no-referrer";
                         }
                     }
                 }
@@ -124,8 +130,9 @@ fn buy(shell: &Shell, offer: &OfferPage<'_>, here: &str) -> Html {
             (fact("Disponibilidade", (card.availability != shopper_domain::Availability::Unknown).then(|| availability_name(card.availability.as_str()).to_owned())))
             (fact("Localização", place_name(card)))
         }
-        (open_link(&format!("Ver em {}", shell.store(&card.source_id)), card))
-        p.seen { "Visto " (ago(shell.now, card.observed_at)) " em " (shell.store(&card.source_id)) }
+        (open_link(&format!("{} {}", if only_searches(card) { "Procurar em" } else { "Ver em" }, shell.store(&card.source_id)), card))
+        p.seen { "Visto " (ago(shell.now, card.observed_at)) " em " (shell.store(&card.source_id)) @if offer.by_device { ", por um aparelho seu" } }
+        @if offer.by_device { (link_form(shell, &card.listing_id, only_searches(card), offer.link)) }
         @if offer.followed {
             details.act id="watch" {
                 summary { (icon("bell")) "Monitorar preço" }
@@ -138,7 +145,7 @@ fn buy(shell: &Shell, offer: &OfferPage<'_>, here: &str) -> Html {
                     button.quiet-button type="submit" { "Criar monitor" }
                 }
             }
-        } @else {
+        } @else if !offer.by_device {
             p.muted { "Esta loja só responde a buscas: um anúncio dela não pode ser conferido sozinho. Para acompanhar o preço, use “Avisar novidades” em uma busca." }
         }
         @if !offer.collections.is_empty() {

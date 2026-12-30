@@ -207,6 +207,7 @@ fn account_menu(shell: &Shell, current: &dyn Fn(&str) -> Option<&'static str>) -
             @for (href, label, key, sign) in [
                 ("/monitors", "Monitores", "monitors", "pulse"),
                 ("/sources", "Lojas", "sources", "store"),
+                ("/sources#aparelhos", "Aparelhos", "devices", "phone"),
                 ("/accounts", "Contas nas lojas", "accounts", "key"),
                 ("/admin", "Administração", "admin", "sliders"),
             ] {
@@ -410,7 +411,7 @@ pub fn photo(card: &ListingCard, eager: bool) -> Html {
     html! {
         div.plate {
             @if let Some(image) = &card.image_url {
-                img src=(image.as_str()) alt="" width="400" height="400" decoding="async"
+                img src=(crate::devices::photo_src(image)) alt="" width="400" height="400" decoding="async"
                     loading=(if eager { "eager" } else { "lazy" }) referrerpolicy="no-referrer";
             }
             // Seen when there is no photo, or when it does not load.
@@ -452,6 +453,7 @@ pub fn offer(card: &ListingCard, shell: &Shell, back: &str, eager: bool) -> Html
                 @if let Some(shipping) = &card.shipping {
                     p.ship.free[shipping.free] { (shipping.label) }
                 }
+                @if let Some(told) = told(card) { p.facts { (told) } }
                 p.facts {
                     b { (shell.store(&card.source_id)) }
                     @if card.condition != shopper_domain::Condition::Unknown {
@@ -466,6 +468,22 @@ pub fn offer(card: &ListingCard, shell: &Shell, back: &str, eager: bool) -> Html
             }
         }
     }
+}
+
+/// Rating, sales and advertisement, when the store prints them.
+fn told(card: &ListingCard) -> Option<String> {
+    use shopper_domain::devices::{STATED_OFFICIAL, STATED_RATING, STATED_SOLD, STATED_SPONSORED};
+    let stated = |key: &str| card.stated.get(key);
+    let parts: Vec<String> = [
+        stated(STATED_SPONSORED).map(|_| "Patrocinado".to_owned()),
+        stated(STATED_RATING).map(|rating| format!("Nota {rating}")),
+        stated(STATED_SOLD).map(|sold| format!("{sold} vendidos")),
+        stated(STATED_OFFICIAL).map(|name| format!("Loja oficial {name}")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (!parts.is_empty()).then(|| parts.join(" · "))
 }
 
 /// The offer as an item of a list.
@@ -487,7 +505,8 @@ pub fn price_lines(card: &ListingCard) -> Html {
                 @if let Some(percent) = discount { b.off { "−" (percent) "%" } }
             }
             @if card.price.is_some() {
-                @if let Some(note) = price_note(card) { p.kind { (note) } }
+                @if let Some(note) = card.stated.get(shopper_domain::devices::STATED_NOTE) { p.kind { (note) } }
+                @else if let Some(note) = price_note(card) { p.kind { (note) } }
             }
             @if let Some(plan) = &card.installments {
                 p.plan { (plan.count) "x de " (money(&plan.amount)) }
@@ -513,6 +532,7 @@ pub fn icon(name: &str) -> Html {
         "store" => "M4 10 5.500 4h13L20 10M5 10v10h14V10M4 10h16M10 20v-5h4v5",
         "key" => "M8 11a4 4 0 1 0 0 8a4 4 0 0 0 0-8M11 12.500 20 4M16 7.500l2.500 2.500",
         "sliders" => "M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4",
+        "phone" => "M7 3h10v18H7zM10.500 18h3",
         "back" => "M10 6 4 12l6 6M4 12h16",
         "exit" => "M13 5H5v14h8M10 12h10M16.500 8.500 20 12l-3.500 3.500",
         "clock" => "M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 8v4.500l3 2",

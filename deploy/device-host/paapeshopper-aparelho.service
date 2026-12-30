@@ -1,0 +1,13 @@
+# ~/.config/systemd/user/paapeshopper-aparelho.service
+[Unit]
+Description=PaapeShopper: aparelhos Android deste computador
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/paapeshopper-aparelho rodar
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

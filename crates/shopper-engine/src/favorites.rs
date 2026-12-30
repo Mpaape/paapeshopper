@@ -51,15 +51,8 @@ impl Engine {
         note: Option<String>,
     ) -> Result<Favorite, EngineError> {
         let note = validate_note(note)?;
-        if self
-            .repo
-            .get_listing_card(listing_id)
-            .await
-            .map_err(EngineError::from)?
-            .is_none()
-        {
-            return Err(EngineError::coded(ErrorCode::NotFound, "listing not found"));
-        }
+        self.require_visible(&principal.person_id, listing_id)
+            .await?;
         self.repo
             .add_favorite(
                 &principal.person_id,
@@ -157,6 +150,8 @@ impl Engine {
         collection_id: &CollectionId,
         listing_id: &ListingId,
     ) -> Result<bool, EngineError> {
+        self.require_visible(&principal.person_id, listing_id)
+            .await?;
         self.repo
             .add_collection_item(&principal.person_id, collection_id, listing_id, self.now())
             .await

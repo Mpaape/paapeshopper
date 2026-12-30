@@ -1,0 +1,89 @@
+name: device
+
+on:
+  pull_request:
+    paths: ["crates/shopper-device/**", "crates/shopper-domain/src/devices.rs", "crates/shopper-web/src/devices.rs", "deploy/device-host/**", ".github/workflows/device.yml"]
+  # The program a person downloads is the one of main.
+  push:
+    branches: [main]
+    paths: ["crates/shopper-device/**", "crates/shopper-domain/src/devices.rs", "crates/shopper-web/src/devices.rs", "deploy/device-host/**", ".github/workflows/device.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The program runs beside the Android: a Windows computer or a Linux server.
+  program:
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p shopper-device --locked
+      - run: cargo build --release --locked -p shopper-device
+      - name: Put together what a person installs
+        shell: bash
+        run: |
+          mkdir baixar
+          cp deploy/device-host/GUIA.md baixar/
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/paapeshopper-aparelho.exe deploy/device-host/instalar-windows.ps1 baixar/
+          else
+            cp target/release/paapeshopper-aparelho deploy/device-host/paapeshopper-aparelho.service baixar/
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paapeshopper-aparelho-${{ runner.os }}
+          path: baixar
+          if-no-files-found: error
+      - name: Install as the guide says, without an Android
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./crates/shopper-device/tests/instalar-windows.ps1 baixar
+      - name: Check the unit as the guide says
+        if: runner.os == 'Linux'
+        run: |
+          install -Dm755 baixar/paapeshopper-aparelho ~/.local/bin/paapeshopper-aparelho
+          systemd-analyze --user verify baixar/paapeshopper-aparelho.service
+          ! ~/.local/bin/paapeshopper-aparelho rodar
+
+  # A clean Android, an invented shop, no account.
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p shopper-device --locked --test emulador --no-run
+      - run: cargo build --locked -p shopper-device -p shopperd
+      - name: Let the emulator use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            cargo test -p shopper-device --locked --test emulador -- --ignored --nocapture
+            bash crates/shopper-device/tests/emulador/dona.sh
+      # Only invented offers: each amount read beside its picture.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: precos-conferidos
+          path: target/conferir

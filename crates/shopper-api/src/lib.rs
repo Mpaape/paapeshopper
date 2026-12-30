@@ -2,6 +2,7 @@
 //! uniform error envelope, idempotent writes, cursor pagination, SSE search
 //! progress, health endpoints and the candidate catalog.
 
+mod devices;
 pub mod dto;
 mod handlers;
 
@@ -304,4 +305,7 @@ pub fn api_routes() -> Router<EngineState> {
         .route("/api/v1/alerts/{id}/read", post(handlers::mark_alert_read))
         .route("/api/v1/export", get(handlers::export_person))
         .route("/api/v1/admin/audit", get(handlers::list_audit))
+        .route("/api/v1/devices/pair", post(devices::pair))
+        .route("/api/v1/devices/turn", post(devices::turn))
+        .route("/api/v1/devices/work/{id}", post(devices::report))
 }

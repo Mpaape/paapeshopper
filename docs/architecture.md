@@ -39,8 +39,8 @@ business rule.
 ### Marketplace and agent extension points
 
 - A public store starts with a reviewed manifest under `sources/`. Keep its fixtures and contract evidence with the source. The engine owns search orchestration, filtering and persistence.
+- A store read in its application by an Android device is a description in `crates/shopper-device/apps/`, a manifest in `sources/` and its terms in `crates/shopper-domain/src/device_terms.rs`. `crates/shopper-device` is the program beside the Android; `crates/shopper-engine/src/devices/` has the pairing, the yes for each store, the queue and the search. What both say to each other is in `crates/shopper-domain/src/devices.rs`. See ADR 0012 and `deploy/device-host/README.md`.
 - For a store read through its official API, implement `OfficialApi` (`shopper-domain/src/official.rs`) in `shopper-sources`; `shopper-engine/src/official.rs` owns the written permission, the application, OAuth and renewal, and makes no call without the permission (ADR 0011).
-- For a signed-in Android store, keep the screen workflow in `deploy/device-host/` and its product validation in `crates/shopper-engine/src/device/`. The shared `device.rs` owns the profile binding, transport and health checks. The Mercado Livre module handles its own share URLs, price conversion and identity. A new store needs its own mapping and an explicitly authorized route.
 - In `crates/shopper-mcp/src/tools/`, each module owns the schemas, arguments and handlers for one capability. Use `sources` for availability, `search` for runs, `listings` for details and history, and `favorites`, `watches` or `alerts` for personal data. Register new calls in `tools.rs`, which checks scopes before dispatch. Keep the agent workflow in `skills/paapeshopper/SKILL.md` and exercise the contract in `crates/shopper-mcp/tests/mcp.rs`.
 
 ## Data model
@@ -64,6 +64,9 @@ Entities (PRD §8.1) map to SQLite tables in `migrations/0001_init.sql`:
   (pending/failed/delivered per occurrence and channel).
 - `source_settings` (operator override), `source_health` (per source and
   operation, circuit state), `source_accounts`, `account_secrets`,
+  `devices` (hash of the token, applications, last search), `device_consents`
+  (the yes of a person for a store, the terms it saw and what stopped it),
+  `device_pictures` (three days),
   `tokens` (hash, scopes, revocation), `idempotency`, `audit_log`, `meta`
   (cursor HMAC key).
 

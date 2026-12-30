@@ -56,6 +56,14 @@ impl Engine {
     ) -> Result<Watch, EngineError> {
         let spec = spec.validated().map_err(EngineError::from)?;
         if let Some(listing_id) = &spec.listing_id {
+            self.require_visible(&principal.person_id, listing_id)
+                .await?;
+            if self.read_by_device(listing_id).await {
+                return Err(EngineError::coded(
+                    ErrorCode::UnsupportedOperation,
+                    "the price of a listing read in an application cannot be watched",
+                ));
+            }
             let Some(card) = self
                 .repo
                 .get_listing_card(listing_id)

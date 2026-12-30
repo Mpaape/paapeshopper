@@ -9,6 +9,7 @@ use shopper_domain::source::{
 };
 use shopper_domain::{AuditId, ErrorCode, SourceId};
 
+use crate::devices::Asker;
 use crate::error::EngineError;
 use crate::official::{is_personal, Connection};
 use crate::{source_not_found, Engine};
@@ -117,8 +118,9 @@ impl Engine {
         selected: &[SourceId],
         tags: &[&str],
     ) -> Result<Vec<SourceId>, EngineError> {
+        // Only tools ask by tag, and a device does not answer them.
         Ok(self
-            .sources_for(principal)
+            .sources_as(principal, Asker::Program)
             .await?
             .into_iter()
             .filter(|view| {
@@ -155,53 +157,62 @@ impl Engine {
             && self.effective_enabled(descriptor).await?)
     }
 
+    /// Whether this person may search the store by its own API or by its
+    /// manifest. The devices are left out: they do not answer a program.
+    pub(crate) async fn enabled_without_device(
+        &self,
+        descriptor: &SourceDescriptor,
+        person: &shopper_domain::PersonId,
+    ) -> Result<bool, EngineError> {
+        match self.official_connection(person, &descriptor.id).await {
+            // Without a connection there is no other way into this store.
+            Some(connection) => Ok(connection == Connection::Connected),
+            None => self.effective_enabled(descriptor).await,
+        }
+    }
+
     pub(crate) async fn effective_search_enabled(
         &self,
         descriptor: &SourceDescriptor,
         person: &shopper_domain::PersonId,
     ) -> Result<bool, EngineError> {
-        let connection = self.official_connection(person, &descriptor.id).await;
-        if connection == Some(Connection::Connected) {
-            return Ok(true);
-        }
-        if self
-            .device
-            .as_ref()
-            .is_some_and(|d| d.permits(person, descriptor.id.as_str()))
-        {
-            return Ok(descriptor.policy.access_basis.permits_collection()
-                && self
-                    .repo
-                    .source_enabled_override(&descriptor.id)
-                    .await
-                    .map_err(EngineError::from)?
-                    != Some(false));
-        }
-        // Without a connection there is no other way into this store.
-        Ok(connection.is_none() && self.effective_enabled(descriptor).await?)
+        let by_device = self.device_standing(person, &descriptor.id).is_some()
+            && descriptor.policy.access_basis.permits_collection()
+            && self
+                .repo
+                .source_enabled_override(&descriptor.id)
+                .await
+                .map_err(EngineError::from)?
+                != Some(false);
+        Ok(by_device || self.enabled_without_device(descriptor, person).await?)
     }
 
-    /// Only the owner can inspect the assigned Android. Health checks do not
-    /// launch apps or expose account details, device identifiers or credentials.
-    pub async fn android_reachable(&self, principal: &Principal, id: &SourceId) -> Option<bool> {
-        let device = self
-            .device
-            .as_ref()
-            .filter(|d| d.permits(&principal.person_id, id.as_str()))?;
-        Some(device.reachable().await)
+    /// Whether a device of this person can search in the store now; `None`
+    /// when no device of theirs knows it.
+    pub fn android_reachable(&self, principal: &Principal, id: &SourceId) -> Option<bool> {
+        self.device_standing(&principal.person_id, id)
+            .map(|standing| standing == crate::devices::Standing::Ready)
     }
 
     pub async fn sources_for(&self, principal: &Principal) -> Result<Vec<SourceView>, EngineError> {
+        self.sources_as(principal, Asker::Person).await
+    }
+
+    async fn sources_as(
+        &self,
+        principal: &Principal,
+        asker: Asker,
+    ) -> Result<Vec<SourceView>, EngineError> {
         let mut views = self.list_sources().await?;
         for view in &mut views {
             if self.official_source().as_ref() == Some(&view.descriptor.id)
-                || self
-                    .device
-                    .as_ref()
-                    .is_some_and(|d| d.permits(&principal.person_id, view.descriptor.id.as_str()))
+                || asker == Asker::Person
+                    && self
+                        .device_standing(&principal.person_id, &view.descriptor.id)
+                        .is_some()
             {
                 view.enabled = self
-                    .effective_search_enabled(&view.descriptor, &principal.person_id)
+                    .enabled_for(&view.descriptor, &principal.person_id, asker)
                     .await?;
                 view.executable_operations = if view.enabled {
                     vec![OperationName::Search]

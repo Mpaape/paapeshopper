@@ -1,0 +1,5 @@
+<hierarchy rotation="0">
+ <node class="android.widget.FrameLayout" package="com.android.intentresolver" bounds="[0,0][1080,2400]">
+  <node text="https://meli.la/EXEMPLO1" resource-id="android:id/content_preview_text" class="android.widget.TextView" package="com.android.intentresolver" bounds="[63,1576][890,1627]" />
+ </node>
+</hierarchy>

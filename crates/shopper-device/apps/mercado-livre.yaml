@@ -1,0 +1,66 @@
+# Mercado Livre, in Portuguese of Brazil. The amounts are taken from what the
+# application tells a screen reader ("70 Reais e 36 Centavos"), where cents are
+# never a small raised figure.
+id: mercado-livre
+name: Mercado Livre
+package: com.mercadolibre
+proven: true
+search: "https://lista.mercadolivre.com.br/{words}"
+join: "-"
+words: { id: "^top_bar_kit_core_search_text$" }
+list: { id: "^search_content$" }
+card: { id: "^polycard_component$" }
+covers:
+  - { id: "^tabbar_ui$" }
+parts:
+  picture:
+    - { id: "^picture$" }
+  # The labels over the picture ("MAIS VENDIDO") are not the title.
+  title:
+    - { class: TextView, text: "^.{3,}$", described: "^$", outside: "^float_label$" }
+  price:
+    - { id: "^current amount$", described: "^\\d.* Rea(?:l|is)\\b.*$" }
+  # Beside the price or in the line under it.
+  price_note:
+    - { class: TextView, described: ".+", inside: "^discount complement polylabel$" }
+  pix: "(?i)^no Pix\\b"
+  coupon: "(?i)\\bcupom\\b"
+  before:
+    - { id: "^AndesMoneyAmount$", described: "^Antes: (.+)$" }
+  installments:
+    - { id: "^installments$", described: "^(?:ou .+ em )?(\\d+)x (.+?)(?: sem juros)?$" }
+  other_price:
+    - { id: "^installments$", described: "^ou (.+?) em (?:outros meios|\\d+x .+)$" }
+  rating:
+    - { described: "^Classificação ([\\d.,]+) de 5" }
+  sold:
+    - { text: "(\\+?\\d[^|]*) vendidos?$" }
+  official_store:
+    - { described: "^(.+) Loja oficial$" }
+  free_delivery:
+    - { described: "^(?:.+ \\| )?Grátis$" }
+  delivery:
+    - { described: "^(.+) \\| Grátis$" }
+    - { described: "^((?:Hoje|Amanhã|Domingo|Sábado|.+-feira|Chegará .+|ou rápido .+|Chega .+))$" }
+    - { described: "^Enviado pelo (FULL)$" }
+    - { text: "^(Disponível \\d+ dias? após sua compra)$" }
+  sponsored:
+    - { described: "^Patrocinado$" }
+  until:
+    - { text: "^Outra opção de compra$" }
+signals:
+  signed_out:
+    - { text: "^(Iniciar sessão|Entre na sua conta|Fazer login com o Google|Continuar com Google|Digite seu e-mail.*)$" }
+  challenge:
+    - { text: "(?i)não sou um robô|captcha|verifi(que|car) (que|se) você|confirme que é você|atividade (incomum|suspeita)" }
+  empty:
+    - { text: "(?i)^não (há|encontramos) (anúncios|resultados|publicações|produtos)" }
+link:
+  page: { id: "^header_component_title$" }
+  steps:
+    - tap: { described: "^Compartilhar$" }
+      with: { id: "^header_component_title$" }
+    - tap: { text: "^Mais$" }
+      with: { text: "^Compartilhe este produto$" }
+  # The system shows the text to be shared; nothing is sent to anyone.
+  address: { id: "^content_preview_text$", text: "(https://\\S+)" }

@@ -6,6 +6,23 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Android devices that call the shop (`paapeshopper-aparelho`, Windows and
+  Linux), paired by a code in Lojas, Aparelhos. They read whole lists of offers
+  in the application of a store: price, price before, instalments, rating,
+  sold, official store, delivery, advertisement, picture and link. Only their
+  owner sees what they read. They replace the HTTP bridge in Python and its
+  `SHOPPER_DEVICE_*` settings. ADR 0012.
+- Every store is off for a device until the owner of the account says yes on a
+  page with its terms and the risk. A device answers only a search made on the
+  page, never a monitor or a tool, and a verification or a sign-in stops it
+  until the person says it is solved.
+- A guide in Portuguese from a spare telephone to its first search
+  (`deploy/device-host/GUIA.md`), an installer for Windows and a systemd unit for
+  Linux, in the same download as the program. The page has the same steps, and
+  says when a device has no application of a store or waits for a decision.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

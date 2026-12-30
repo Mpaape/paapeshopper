@@ -9,10 +9,12 @@ use time::OffsetDateTime;
 
 use crate::accounts::SourceAccount;
 use crate::auth::TokenRecord;
+use crate::device_terms::StoreConsent;
+use crate::devices::DeviceRecord;
 use crate::error::{DomainError, ErrorCode, SourceError};
 use crate::ids::{
-    AccountId, AuditId, CollectionId, FavoriteId, HistoryId, ListingId, OccurrenceId, PersonId,
-    SavedSearchId, SearchId, SourceId, TokenId, WatchId,
+    AccountId, AuditId, CollectionId, DeviceId, FavoriteId, HistoryId, ListingId, OccurrenceId,
+    PersonId, PictureId, SavedSearchId, SearchId, SourceId, TokenId, WatchId,
 };
 use crate::listing::{ListingDraft, ListingObservation, Offer};
 use crate::money::Money;
@@ -20,6 +22,7 @@ use crate::search::{
     ListingCard, ListingDetail, SearchRequest, SearchRun, SearchState, SourceStatus,
 };
 use crate::source::{OperationName, SourceHealth};
+use crate::validated_url::ValidatedUrl;
 use crate::watch::{Occurrence, QueryWatchCommit, Watch, WatchCommit};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,10 +131,51 @@ pub struct AuditEntry {
     pub created_at: OffsetDateTime,
 }
 
+/// What is kept of the Android devices of each person, and of the listings
+/// only that person may see.
+#[async_trait]
+pub trait DeviceRepository: Send + Sync {
+    async fn create_device(&self, device: &DeviceRecord) -> Result<(), DomainError>;
+    /// The devices of everyone: who may use each is decided by its record.
+    async fn all_devices(&self) -> Result<Vec<DeviceRecord>, DomainError>;
+    /// Writes what changes in a device: when it was seen, its applications
+    /// and its last search.
+    async fn update_device(&self, device: &DeviceRecord) -> Result<(), DomainError>;
+    async fn delete_device(&self, person: &PersonId, id: &DeviceId) -> Result<bool, DomainError>;
+    /// The yes of everyone for each store, with what stopped it since.
+    async fn all_consents(&self) -> Result<Vec<StoreConsent>, DomainError>;
+    async fn put_consent(&self, consent: &StoreConsent) -> Result<(), DomainError>;
+    /// Writes only the stop of a yes that still stands: one taken back in the
+    /// meantime does not return. False when there is none.
+    async fn set_consent_stop(&self, consent: &StoreConsent) -> Result<bool, DomainError>;
+    async fn delete_consent(&self, person: &PersonId, app: &SourceId) -> Result<bool, DomainError>;
+    /// `public`, or the scope of whoever alone may see the listing.
+    async fn listing_scope(&self, id: &ListingId) -> Result<Option<String>, DomainError>;
+    /// Puts the address of the offer itself in the place of a search for its
+    /// title. The price history does not change.
+    async fn set_listing_link(&self, id: &ListingId, url: &ValidatedUrl)
+        -> Result<(), DomainError>;
+    /// Keeps a picture until `expires_at` and drops those already expired.
+    async fn put_picture(
+        &self,
+        id: &PictureId,
+        person: &PersonId,
+        jpeg: &[u8],
+        now: OffsetDateTime,
+        expires_at: OffsetDateTime,
+    ) -> Result<(), DomainError>;
+    async fn picture(
+        &self,
+        person: &PersonId,
+        id: &PictureId,
+        now: OffsetDateTime,
+    ) -> Result<Option<Vec<u8>>, DomainError>;
+}
+
 /// The persistence port. Every method is scoped to what the engine needs; the
 /// store owns transactions and unique constraints.
 #[async_trait]
-pub trait Repository: Send + Sync {
+pub trait Repository: DeviceRepository {
     // ---- installation metadata -------------------------------------------
     /// Returns the named secret, creating it with `length` random bytes on
     /// first use. Used for cursor signing without a config file.

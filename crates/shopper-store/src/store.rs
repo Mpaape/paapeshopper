@@ -38,7 +38,7 @@ fn storage(message: impl Into<String>) -> DomainError {
     DomainError::Storage(message.into())
 }
 
-fn db(error: sqlx::Error) -> DomainError {
+pub(crate) fn db(error: sqlx::Error) -> DomainError {
     DomainError::Storage(error.to_string())
 }
 
@@ -46,32 +46,32 @@ fn new_id(prefix: &str) -> String {
     format!("{prefix}{}", Ulid::new().to_string().to_ascii_lowercase())
 }
 
-fn to_rfc(value: OffsetDateTime) -> String {
+pub(crate) fn to_rfc(value: OffsetDateTime) -> String {
     value
         .to_offset(time::UtcOffset::UTC)
         .format(&Rfc3339)
         .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_owned())
 }
 
-fn from_rfc(value: &str) -> Result<OffsetDateTime, DomainError> {
+pub(crate) fn from_rfc(value: &str) -> Result<OffsetDateTime, DomainError> {
     OffsetDateTime::parse(value, &Rfc3339)
         .map(|dt| dt.to_offset(time::UtcOffset::UTC))
         .map_err(|e| storage(format!("invalid stored timestamp: {e}")))
 }
 
-fn to_rfc_opt(value: Option<OffsetDateTime>) -> Option<String> {
+pub(crate) fn to_rfc_opt(value: Option<OffsetDateTime>) -> Option<String> {
     value.map(to_rfc)
 }
 
-fn from_rfc_opt(value: Option<String>) -> Result<Option<OffsetDateTime>, DomainError> {
+pub(crate) fn from_rfc_opt(value: Option<String>) -> Result<Option<OffsetDateTime>, DomainError> {
     value.as_deref().map(from_rfc).transpose()
 }
 
-fn to_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
+pub(crate) fn to_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
     serde_json::to_string(value).map_err(|e| storage(format!("could not encode JSON: {e}")))
 }
 
-fn from_json<T: DeserializeOwned>(value: &str) -> Result<T, DomainError> {
+pub(crate) fn from_json<T: DeserializeOwned>(value: &str) -> Result<T, DomainError> {
     serde_json::from_str(value).map_err(|e| storage(format!("could not decode stored JSON: {e}")))
 }
 
@@ -188,7 +188,7 @@ impl SqliteStore {
         Ok(Self { pool })
     }
 
-    async fn begin(&self) -> Result<sqlx::Transaction<'_, sqlx::Sqlite>, DomainError> {
+    pub(crate) async fn begin(&self) -> Result<sqlx::Transaction<'_, sqlx::Sqlite>, DomainError> {
         // BEGIN IMMEDIATE takes the write lock up front, so two sources
         // recording listings concurrently wait on busy_timeout instead of
         // failing with SQLITE_BUSY when a deferred read upgrades to write.
@@ -291,6 +291,9 @@ fn row_to_card(row: &SqliteRow) -> Result<ListingCard, DomainError> {
         first_seen_at: from_rfc(&row.try_get::<String, _>("first_seen_at").map_err(db)?)?,
         last_seen_at: from_rfc(&row.try_get::<String, _>("last_seen_at").map_err(db)?)?,
         stale: row.try_get::<i64, _>("stale").map_err(db)? != 0,
+        stated: shopper_domain::devices::stated_on_card(&from_json(
+            &row.try_get::<String, _>("attributes_json").map_err(db)?,
+        )?),
     })
 }
 
@@ -2551,6 +2554,7 @@ impl Repository for SqliteStore {
             .execute(&mut *tx)
             .await
             .map_err(db)?;
+        crate::devices::move_devices(&mut tx, person, provisional).await?;
         tx.commit().await.map_err(db)?;
         Ok(())
     }

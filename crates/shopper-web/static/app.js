@@ -50,10 +50,12 @@
     });
   }
 
+  // `seen` is what the page shows, told only when it refreshes itself. The
+  // server starts no search for that: only a person does.
   function load(url, then, seen) {
     var turn = ++latest;
     window.clearTimeout(timer);
-    var ask = seen ? { headers: { "X-Part": "results", "X-Seen": seen }, credentials: "same-origin" } : part;
+    var ask = typeof seen === "string" ? { headers: { "X-Part": "results", "X-Seen": seen }, credentials: "same-origin" } : part;
     return fetch(url, ask).then(function (response) {
       // No other store has answered since: the page stays as it is.
       if (response.status === 204) { if (turn === latest) { watch(); } return null; }
@@ -92,7 +94,7 @@
     timer = window.setTimeout(function () {
       var active = document.activeElement;
       if (document.hidden || (active && active.tagName === "INPUT" && root.contains(active))) { watch(); return; }
-      load(window.location.href, null, root.dataset.seen).catch(watch);
+      load(window.location.href, null, root.dataset.seen || "").catch(watch);
     }, POLL_MS);
   }
 
@@ -256,7 +258,32 @@
     mark();
   }
 
+  // The state of the devices changes by itself; a person using the part is
+  // not interrupted.
+  function live() {
+    window.setTimeout(function () {
+      var root = document.querySelector("[data-live]");
+      if (!root) { return; }
+      if (document.hidden || root.contains(document.activeElement)) { live(); return; }
+      fetch("/sources", { headers: { "X-Part": root.id }, credentials: "same-origin" })
+        .then(function (response) { return response.ok ? response.text() : null; })
+        .then(function (html) {
+          var holder = document.createElement("template");
+          holder.innerHTML = html || "";
+          var fresh = holder.content.getElementById(root.id);
+          if (!fresh) { return; }
+          var was = root.querySelector("details");
+          var now = fresh.querySelector("details");
+          if (was && now) { now.open = was.open; }
+          root.replaceWith(fresh);
+        })
+        .catch(function () {})
+        .finally(live);
+    }, 5000);
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    live();
     photos(document);
     gallery();
     if (window.location.hash === "#filters" || window.location.hash === "#sort") {

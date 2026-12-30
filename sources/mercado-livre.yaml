@@ -3,7 +3,8 @@ id: mercado-livre
 name: Mercado Livre
 version: 0.1.0
 type: marketplace
-domains: ["www.mercadolivre.com.br", "mercadolivre.com.br"]
+# meli.la is the short address the application itself gives when it shares.
+domains: ["www.mercadolivre.com.br", "mercadolivre.com.br", "meli.la"]
 policy:
   access_basis: user_session
   enabled: false

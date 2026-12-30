@@ -62,9 +62,11 @@ an `idempotency_conflict` error.
 ## Arguments and limits
 
 - `marketplace_status` takes `{"source":"mercado-livre"}`. It returns the caller's
-  effective state and last recorded search health. `android_online` confirms
-  bridge connectivity only. `android_unavailable` indicates a failed health
-  check. Other states are `not_registered`, `blocked`, `disabled`,
+  effective state and last recorded search health. `android_online` says that a
+  device of the person is on for this store, and `android_unavailable` that it is
+  off or waits for the person. Both serve only searches made by the person on
+  the page: `search_listings` never uses a device and answers `policy_blocked`
+  for such a store. Other states are `not_registered`, `blocked`, `disabled`,
   `unsupported`, `account_required` and `enabled`. No login, search or
   screen interaction occurs. `list_sources` also uses the caller's profile.
 - `search_listings`: `query`, optional `sources`, `filters` (same shape as

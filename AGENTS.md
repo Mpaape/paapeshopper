@@ -50,6 +50,7 @@
 | `crates/shopper-mcp` | MCP server over Streamable HTTP with scoped read and write tools |
 | `crates/shopper-web` | server-rendered web interface for people |
 | `crates/shopper-paapeos` | app manifest and paapeOS app protocol endpoints |
+| `crates/shopper-device` | `paapeshopper-aparelho`, the program beside an Android: reads the lists of an application by its description and calls the shop |
 | `crates/shopperd` | the `paapeshopperd` binary: configuration, composition, worker loop, CLI |
 | `catalog/` | catalog of candidate origins and their honest state |
 | `sources/` | reviewed, versioned source manifests shipped with this release |

@@ -7,7 +7,7 @@ pub mod auth;
 pub mod browser;
 pub mod clock;
 pub mod cursor;
-mod device;
+pub mod devices;
 pub mod error;
 pub mod favorites;
 pub mod idempotency;
@@ -23,6 +23,7 @@ pub mod watches;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use shopper_domain::device_terms::{StoreTerms, SHIPPED_TERMS};
 use shopper_domain::official::OfficialApi;
 use shopper_domain::ports::Repository;
 use shopper_domain::source::SourceRegistry;
@@ -65,7 +66,12 @@ pub struct EngineConfig {
     /// The store read through its own API, when this build has one.
     pub official_api: Option<Arc<dyn OfficialApi>>,
     /// Address people open this server at; a store sends them back to it.
+    /// Without it, no picture of a device is kept: there would be no address
+    /// to show it at.
     pub public_url: Option<String>,
+    /// The terms of each store as they were read. A device reads no store
+    /// that is not here.
+    pub device_terms: &'static [StoreTerms],
 }
 
 impl Default for EngineConfig {
@@ -84,6 +90,7 @@ impl Default for EngineConfig {
             browser_url: None,
             official_api: None,
             public_url: None,
+            device_terms: SHIPPED_TERMS,
         }
     }
 }
@@ -97,7 +104,7 @@ pub struct SearchEvent {
 }
 
 pub struct Engine {
-    pub(crate) device: Option<device::Device>,
+    pub(crate) devices: devices::Devices,
     pub(crate) repo: Arc<dyn Repository>,
     pub(crate) registry: Arc<dyn SourceRegistry>,
     pub(crate) clock: Arc<dyn Clock>,
@@ -138,11 +145,19 @@ impl Engine {
             .get_or_init_secret("cursor_hmac_key", 32)
             .await
             .map_err(EngineError::from)?;
+        let paired = repo.all_devices().await.map_err(EngineError::from)?;
+        let mut consents = repo.all_consents().await.map_err(EngineError::from)?;
+        consents.retain(|consent| {
+            // A yes to an older reading of the terms is asked again.
+            config.device_terms.iter().any(|terms| {
+                terms.app == consent.app.as_str() && terms.read_on == consent.terms_read_on
+            })
+        });
         let mut cursor_secret = [0u8; 32];
         cursor_secret.copy_from_slice(&secret[..32]);
         let (events, _) = broadcast::channel(512);
         Ok(Arc::new(Self {
-            device: device::Device::configured(),
+            devices: devices::Devices::new(paired, consents),
             repo,
             registry,
             clock,

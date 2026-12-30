@@ -427,6 +427,7 @@ pub fn sources(
     sources: &[SourceView],
     tag: Option<&str>,
     connections: &[(SourceId, Connection)],
+    devices: &Html,
 ) -> Html {
     let can_admin = shell
         .principal
@@ -467,11 +468,18 @@ pub fn sources(
             @if searched.is_empty() {
                 div.nothing { h2 { "Nenhuma loja carregada" } p { "Inicie o servidor com a pasta de lojas (" code { "--sources" } ")." } }
             }
+            (devices)
             @for (id, connection) in connections {
                 @if sources.iter().any(|view| view.descriptor.id == *id && of_tag(&view.tags)) {
                     @let name = shell.store(id);
                     section.unconnected.glass aria-label=(name) {
-                        p { b { (name) } ": " (connection.missing().unwrap_or("conectado à sua conta")) "." }
+                        @let by_device = connection.missing().is_some()
+                            && sources.iter().any(|view| view.descriptor.id == *id && view.enabled);
+                        p { b { (name) } ": "
+                            @if by_device { "lida por um aparelho seu" }
+                            @else { (connection.missing().unwrap_or("conectado à sua conta")) }
+                            "."
+                        }
                         (connect::button(id, &name))
                     }
                 }

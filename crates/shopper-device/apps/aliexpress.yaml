@@ -1,0 +1,38 @@
+# AliExpress. Not proven: on the virtual device where it was tried on
+# 2026-12-30 the application ends itself whenever its results page opens, so
+# nobody saw this description read a list. The words and the form of the
+# amounts are those of its own first page; the names of the nodes are still to
+# be confirmed on a telephone (`paapeshopper-aparelho tela`). Until then the
+# shop shows the application and does not search in it.
+id: aliexpress
+name: AliExpress
+package: com.alibaba.aliexpresshd
+proven: false
+search: "https://m.aliexpress.com/search.htm?keywords={words}"
+join: "%20"
+words: { id: "^(search_text|tv_search_bar_text|search_hint)$" }
+list: { class: RecyclerView }
+card: { id: "^(product_card|search_item|productItemView)$" }
+parts:
+  picture:
+    - { class: ImageView }
+  title:
+    - { class: TextView, text: "^.{12,}$" }
+  price:
+    - { text: "^(?:R\\$|US ?\\$|\\$)\\s?[\\d.,]+$" }
+  installments:
+    - { text: "^(\\d+)x (?:de )?((?:R\\$|US ?\\$|\\$)\\s?[\\d.,]+)" }
+  rating:
+    - { text: "^(\\d[.,]\\d)$" }
+  sold:
+    - { text: "^(\\+?[\\d.,]+(?: ?mil)?\\+?) (?:vendidos?|sold)$" }
+  free_delivery:
+    - { text: "(?i)^(frete grátis|free shipping)$" }
+  sponsored:
+    - { text: "^(Ad|Anúncio|Patrocinado)$" }
+signals:
+  signed_out: []
+  challenge:
+    - { text: "(?i)captcha|slide to verify|deslize para verificar|unusual traffic|tráfego incomum" }
+  empty:
+    - { text: "(?i)^(no results|nenhum resultado|sem resultados)" }

@@ -476,7 +476,9 @@ pub fn answers(status: &SearchPage) -> String {
     } else {
         ""
     };
-    format!("{}-{done}{over}", status.search_id)
+    // A device tells its offers a screen at a time, long before it is done.
+    let found: u32 = status.sources.iter().map(|source| source.count).sum();
+    format!("{}-{done}-{found}{over}", status.search_id)
 }
 
 /// One thin line while the stores answer; each store on touch.

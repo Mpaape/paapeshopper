@@ -17,6 +17,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use ipnet::IpNet;
 use shopper_domain::auth::{Principal, Scope};
+use shopper_engine::devices::Asker;
 use shopper_engine::Engine;
 
 use crate::{constant_time_eq, cookie_token, SESSION_COOKIE};
@@ -182,9 +183,27 @@ impl Caller {
         self.headers.contains_key("x-part")
     }
 
-    /// What the script says its page already shows of a search.
+    /// What the script says its page already shows of a search. Only a page
+    /// that refreshes itself says so.
     pub fn seen(&self) -> Option<&str> {
         self.headers.get("x-seen")?.to_str().ok()
+    }
+
+    /// A browser that prepares a page before anyone opened it.
+    pub fn is_ahead(&self) -> bool {
+        self.headers
+            .get("sec-purpose")
+            .is_some_and(|purpose| purpose.as_bytes().starts_with(b"prefetch"))
+    }
+
+    /// Where paapeOS says who the person is, a session opened with a token may
+    /// be of a program that holds it: no device works for it.
+    pub fn asker(&self) -> Asker {
+        if self.web.trust.is_some() && self.vouched.is_none() {
+            Asker::Program
+        } else {
+            Asker::Person
+        }
     }
 
     pub fn cookie(&self, name: &str) -> Option<String> {

@@ -28,6 +28,13 @@ receive `401 unauthorized`.
 A token without the required scope receives `403 forbidden` with the message
 naming the missing scope, and nothing is changed.
 
+## Devices
+
+`POST /api/v1/devices/pair`, `/turn` and `/work/{id}` are for
+`paapeshopper-aparelho` only (ADR 0012). `pair` takes the code shown in Lojas,
+Aparelhos and returns a device token (`dvt_`), which opens nothing but the other
+two. A search created by this API is not sent to a device.
+
 ## Errors
 
 Non-2xx responses share one envelope:
