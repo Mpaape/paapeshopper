@@ -13,15 +13,26 @@ All notable changes to PaapeShopper are recorded here. The format follows
   a sheet on a phone, active filters that come off with one touch, order, grid
   or list. Filters live in the address, apply at once without moving the page,
   and work without a script. One search answers them all: the stores are not
-  asked again.
+  asked again. A group of filters whose every choice would leave the same
+  offers is not offered. On a phone, closing the sheet after a change shows the
+  new list from its start.
 - Home shelves from what the app knows: past searches, what the monitors
   found, price drops, favorites, stores by category. Empty ones are not drawn.
 - The offer page: gallery, a price block that stays in sight, price history,
-  the same title in other stores, the seller and the link to the origin.
+  the same title in other stores, the seller and the link to the origin. Each
+  offer of the same title says how much more or less it costs than the one on
+  the page, when both prices are stated alike; the page says that an equal
+  title is not proof of an equal product.
 - Saved searches in the web interface, and a monitor from any search with its
   filters.
-- Six themes of liquid glass (Cyberpunk by default, Claro, Oceano, Aurora,
-  Rubi, Grafite), all from the variables of one file, with a solid fallback.
+- Twelve themes of liquid glass (Cyberpunk by default, Claro, Oceano, Aurora,
+  Rubi, Grafite, Ametista, Âmbar, Meia-noite, Poente, Gelo, Areia), all from
+  the variables of one file, with a solid fallback. A theme may change the
+  material too: Meia-noite is a clearer pane, Gelo a frosted one. The page
+  wears a chosen theme at once, and a test holds every theme's text at a
+  contrast of 4.5 or more on its own surfaces.
+- The home tiles and the panel of the stores' progress are panes of glass.
+- A monitor says how long until it checks again, not an hour in UTC.
 - The storefront opens with the sign-in of paapeOS behind a reverse proxy that
   proves itself (`SHOPPER_TRUSTED_PROXIES`, `SHOPPER_PROXY_SECRET`,
   `SHOPPER_PAAPEOS_URL`). Off by default; ADR 0009.
