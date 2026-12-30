@@ -13,6 +13,9 @@ use crate::screen::{Node, Rect, Screen};
 
 /// Two edges closer than this are the same edge.
 const SLACK: i32 = 4;
+/// A screen rounds each edge by itself, so one scroll may measure 998 by one
+/// line and 999 by the next.
+const ROUNDING: i32 = 2;
 
 /// How a screen follows the one before it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,9 +83,9 @@ struct Mark {
 impl Mark {
     fn is_like(&self, other: &Self) -> bool {
         self.content == other.content
-            && self.left == other.left
-            && self.right == other.right
-            && self.height == other.height
+            && (self.left - other.left).abs() <= ROUNDING
+            && (self.right - other.right).abs() <= ROUNDING
+            && (self.height - other.height).abs() <= ROUNDING
     }
 }
 
@@ -126,11 +129,18 @@ fn moved(before: &[Mark], now: &[Mark]) -> Option<i32> {
             *votes.entry(old.top - new.top).or_default() += weight;
         }
     }
-    let (best, weight) = votes.iter().max_by_key(|(_, weight)| **weight)?;
+    let near = |at: i32| -> usize {
+        let close = votes.iter().filter(|(to, _)| (**to - at).abs() <= ROUNDING);
+        close.map(|(_, weight)| *weight).sum()
+    };
+    let best = *votes
+        .keys()
+        .max_by_key(|at| (near(**at), votes[*at], **at))?;
+    let weight = near(best);
     let ahead = votes
-        .iter()
-        .all(|(other, votes)| other == best || votes < weight);
-    (ahead && *weight >= 2).then_some(*best)
+        .keys()
+        .all(|other| (other - best).abs() <= 2 * ROUNDING || near(*other) < weight);
+    (ahead && weight >= 2).then_some(best)
 }
 
 fn first<'n>(ways: &[Where], nodes: &[&'n Node]) -> Option<(&'n Node, Vec<String>)> {
@@ -270,7 +280,7 @@ impl List {
         let now = marks(app, screen, area);
         let followed = if self.started {
             match moved(&self.marks, &now) {
-                Some(0) => Followed::Still,
+                Some(moved) if moved.abs() <= ROUNDING => Followed::Still,
                 Some(moved) => Followed::Moved(moved),
                 None => Followed::Lost,
             }
@@ -347,9 +357,12 @@ impl List {
                         // so when the edge of the screen cuts one of them.
                         let shared = held.rect.bottom.min(node.rect.bottom)
                             - held.rect.top.max(node.rect.top);
+                        let least = held.rect.height().min(node.rect.height());
                         let same_place = held.rect.left == node.rect.left
                             && held.class == node.class
-                            && shared * 2 > held.rect.height().min(node.rect.height());
+                            // Of a line cut to a thread nothing can be said.
+                            && least > 2 * SLACK
+                            && shared * 2 > least;
                         let lines = !held.text.is_empty() && !node.text.is_empty();
                         same_place && lines && held.text != node.text
                     })

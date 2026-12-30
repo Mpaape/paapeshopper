@@ -67,6 +67,11 @@ Each row names the automated test(s) that hold the scenario of PRD §15.2.
 | a verification or a sign-in stops it until the person comes back, not by a clock | `devices.rs::a_challenge_or_a_sign_in_stops_the_store_until_the_person_comes_back` |
 | one search in each device, and a lost one loses nothing | `devices.rs::two_devices_work_at_once_and_a_lost_one_loses_nothing` |
 | cents, "de/por", instalments, Pix, cut cards, advertisements | `shopper-device/tests/lista.rs`, over recorded screens without personal data |
+| a lost touch, another list or screen in the middle, prices written in another way, words like those of a verification | `shopper-device/tests/visita.rs` |
+| ten searches of one person in two devices, with another person's beside them | `devices.rs::ten_searches_in_two_devices_do_not_mix` |
+| the Android restarts in the middle | `devices.rs::an_android_that_restarts_goes_on_with_its_search`, `shopper-device/tests/emulador/dona.sh` |
+| a refresh or a page opened ahead starts nothing | `shopper-web/tests/devices.rs::a_page_that_refreshes_itself_does_not_start_a_search` |
+| from the page to a paired device, as written there | `shopper-web/tests/devices.rs::the_page_says_each_step_until_the_first_search`, `shopper-device/tests/emulador/dona.sh`, `shopper-device/tests/instalar-windows.ps1` |
 | nothing touched but titles, share and back | `shopper-device/tests/visita.rs` |
 | from the search to the application and back | `shopperd/tests/devices.rs` |
 | a real Android without an account | `shopper-device/tests/emulador.rs`, by the workflow `device` |

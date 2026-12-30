@@ -242,7 +242,7 @@ async fn a_whole_list_is_read_on_an_android_without_an_account() {
         }
         std::fs::write(results.join(format!("{words}.html")), sheet(words, &seen)).unwrap();
     }
-    assert!(many >= 18, "{many} offers in two lists");
+    assert_eq!(many, 20, "every offer of the two lists");
 
     // Quotes and the signs of a shell are only words.
     for words in ["d'água \"2,5\" lista 1", "a;reboot $(id) `id` && x | y > z"] {

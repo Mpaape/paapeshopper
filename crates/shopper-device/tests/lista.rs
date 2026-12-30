@@ -191,6 +191,41 @@ fn lines_that_touch_a_little_are_not_a_contradiction() {
     assert_eq!(list.whole(&app, true).len(), 2);
 }
 
+/// Two screens of the invented shop on an emulator, where one scroll measures
+/// 998 by one line and 999 by another: a whole row was left out.
+#[test]
+fn a_scroll_measured_with_rounding_joins_its_cards() {
+    let app: App = serde_yaml_ng::from_str(include_str!("emulador/loja.yaml")).unwrap();
+    let mut list = List::default();
+    let mut told = Vec::new();
+    for tree in [
+        include_str!("emulador/arredondada-1.xml"),
+        include_str!("emulador/arredondada-2.xml"),
+    ] {
+        assert_ne!(
+            list.add(&app, &Screen::parse(tree).unwrap()),
+            Followed::Lost
+        );
+        told.extend(list.whole(&app, false).into_iter().map(|one| one.offer));
+    }
+    let read: Vec<_> = told
+        .iter()
+        .map(|offer| {
+            let number = offer.title.split(' ').nth(3).unwrap();
+            (number, cents(offer.price.as_ref()).unwrap())
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("11", 118_217),
+            ("12", 140_688),
+            ("13", 165_113),
+            ("14", 191_492)
+        ]
+    );
+}
+
 #[test]
 fn every_price_read_is_shown_beside_the_place_it_was_read_from() {
     let folder = tempfile::tempdir().unwrap();
@@ -217,13 +252,15 @@ fn every_price_read_is_shown_beside_the_place_it_was_read_from() {
 struct Generated {
     /// Top and height of each row.
     rows: Vec<(i32, i32)>,
+    /// Each edge is rounded by itself, as by a browser.
+    rounds: bool,
 }
 
 const TOP: i32 = 71;
 const BOTTOM: i32 = 2187;
 
 impl Generated {
-    fn new(heights: &[i32]) -> Self {
+    fn new(heights: &[i32], rounds: bool) -> Self {
         let mut top = 0;
         let rows = heights
             .iter()
@@ -233,7 +270,7 @@ impl Generated {
                 row
             })
             .collect();
-        Self { rows }
+        Self { rows, rounds }
     }
 
     fn end(&self) -> i32 {
@@ -258,7 +295,11 @@ impl Generated {
                     (l, r): (i32, i32),
                     (t, b): (i32, i32),
                     open: bool| {
-            let (t, b) = (t - scrolled + TOP, b - scrolled + TOP);
+            let edge = |y: i32| {
+                let rounding = i32::from(self.rounds) * ((y * 7 + scrolled * 3) / 5 % 2);
+                y - scrolled + TOP + rounding
+            };
+            let (t, b) = (edge(t), edge(b));
             let (t, b) = (t.max(TOP), b.min(BOTTOM));
             if t < b {
                 xml.push_str(&format!(
@@ -344,8 +385,9 @@ fn no_length_of_scroll_gives_an_offer_the_price_of_another() {
     let app = app();
     let equal = vec![900; 12];
     let uneven: Vec<i32> = (0..12).map(|n| 900 + (n * 83) % 340).collect();
-    for heights in [equal, uneven] {
-        let list = Generated::new(&heights);
+    let kinds = [&equal, &uneven].map(|heights| [(heights, false), (heights, true)]);
+    for (heights, rounds) in kinds.into_iter().flatten() {
+        let list = Generated::new(heights, rounds);
         let last = list.end() - (BOTTOM - TOP);
         for step in (150..2100).step_by(50) {
             let mut read = List::default();
@@ -366,17 +408,21 @@ fn no_length_of_scroll_gives_an_offer_the_price_of_another() {
                 assert_eq!(
                     cents(offer.price.as_ref()),
                     Some(Generated::price(number) * 100),
-                    "step {step}, product {number}"
+                    "step {step}, product {number}, rounds {rounds}"
                 );
                 numbers.push(number);
             }
             let many = numbers.len();
             numbers.sort_unstable();
             numbers.dedup();
-            assert_eq!(numbers.len(), many, "step {step}: told twice");
+            assert_eq!(
+                numbers.len(),
+                many,
+                "step {step}, rounds {rounds}: told twice"
+            );
             // The program scrolls some 1270: nothing is left out up to there.
             if step <= 1300 {
-                assert_eq!(numbers.len(), 24, "step {step}");
+                assert_eq!(numbers.len(), 24, "step {step}, rounds {rounds}");
             }
         }
     }

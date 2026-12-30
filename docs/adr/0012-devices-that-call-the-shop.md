@@ -36,7 +36,9 @@ account.
    switch of a source does not replace this, and neither REST nor MCP offers it.
 4. **It answers only a person who searches on the page.** Monitors, MCP, REST,
    the command line and the paapeOS action go without it. Behind paapeOS, a
-   session opened with a token counts as a program.
+   session opened with a token counts as a program. A page that refreshes itself
+   shows the search there is and never starts one, and a page a browser opens
+   ahead of the person is refused.
 5. **A verification, a lost session or an unknown screen stops the store** for
    that person on all their devices, because it is the same account. It stays
    stopped, also over a restart, until the person says on the page that it is
@@ -51,6 +53,9 @@ account.
    scroll, and what is unique in both says how far the list moved. A card is
    told when it was seen from its first line to its last. If two screens
    contradict each other nothing is joined. The price is never the instalment.
+   A list ends when it stands still twice, because a touch may be lost. A list
+   below other words, or a whole list without one price, is an unknown screen.
+   An amount said in a way not known is none, never a part of it.
 9. **What is read belongs to that person**: listings have the scope
    `person:<id>`, and pictures (cut from the screen, up to 60 kB) last three
    days. The same words are answered from memory for ten minutes.
@@ -70,7 +75,9 @@ changed for an invented one.
 
 The whole path is also tried on a clean Android without an account, with a page
 of an invented shop in the place of the application
-(`.github/workflows/device.yml`).
+(`.github/workflows/device.yml`). It has thirty offers; the run keeps twenty of
+them beside their pictures (`precos-conferidos`), and follows the page of the
+shop from the code to a device that is on, through a restart of the Android.
 
 AliExpress has a description and is not proven: on the virtual device it closed
 itself when its results opened.
@@ -84,5 +91,10 @@ itself when its results opened.
 - The identity of an offer is its title, seller and price, because the list has
   no number. A new price is a new offer, so there is no price history and no
   monitor for what a device read.
+- An address of a results page is a search by whoever opens it, also from a link
+  or a tab brought back by the browser.
+- After scrolling, Mercado Livre hides the words of the search. If somebody opens
+  another list there and scrolls it in the same moment, it cannot be told apart
+  by its words; its offers keep their own prices.
 - The yes lowers no risk. Terms may still be broken, and the store may suspend
   the account.

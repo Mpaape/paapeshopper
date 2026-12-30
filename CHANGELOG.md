@@ -58,6 +58,10 @@ All notable changes to PaapeShopper are recorded here. The format follows
   page with its terms and the risk. A device answers only a search made on the
   page, never a monitor or a tool, and a verification or a sign-in stops it
   until the person says it is solved.
+- A guide in Portuguese from a spare telephone to its first search
+  (`deploy/device-host/GUIA.md`), an installer for Windows and a systemd unit for
+  Linux, in the same download as the program. The page has the same steps, and
+  says when a device has no application of a store or waits for a decision.
 
 ### Changed
 

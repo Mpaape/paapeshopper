@@ -8,7 +8,10 @@ $programa = Join-Path $env:LOCALAPPDATA "PaapeShopper\aparelho\paapeshopper-apar
 # Without an Android nothing is paired, and the message says why.
 $saida = Join-Path $env:RUNNER_TEMP "saida.txt"
 $pedido = "-NoProfile -ExecutionPolicy Bypass -File `"$instalar`" -Loja https://shopper.example.invalid -Codigo ABCD-EFGH"
-$fim = Start-Process powershell $pedido -Wait -PassThru -NoNewWindow -RedirectStandardError $saida
+# Not -Wait: it would wait for the server that adb leaves running as well.
+$fim = Start-Process powershell $pedido -PassThru -NoNewWindow -RedirectStandardError $saida
+$null = $fim.Handle
+if (-not $fim.WaitForExit(90000)) { throw "the installation does not end: $([IO.File]::ReadAllText($saida))" }
 if ($fim.ExitCode -eq 0) { throw "it paired nothing and said it did" }
 $disse = [IO.File]::ReadAllText($saida)
 if ($disse -notmatch "nenhum Android|o adb") { throw "it did not say what is missing: $disse" }
