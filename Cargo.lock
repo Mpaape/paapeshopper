@@ -2538,6 +2538,7 @@ dependencies = [
  "clap",
  "directories",
  "image",
+ "maud",
  "percent-encoding",
  "regex",
  "reqwest",
@@ -2546,6 +2547,7 @@ dependencies = [
  "serde_json",
  "serde_yaml_ng",
  "shopper-domain",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -2709,8 +2711,10 @@ name = "shopperd"
 version = "0.2.2"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
  "clap",
+ "image",
  "paapeos-app-sdk",
  "reqwest",
  "serde",

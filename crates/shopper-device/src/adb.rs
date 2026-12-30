@@ -84,6 +84,17 @@ impl Adb {
         Ok(done.stdout)
     }
 
+    /// The tree of the screen as `uiautomator` writes it.
+    pub async fn tree(&self) -> Result<Option<String>> {
+        // It waits for the screen to be quiet, and gives up on one that never is.
+        let answer = self
+            .run(&["exec-out", "uiautomator dump /dev/tty"], 30)
+            .await;
+        Ok(answer
+            .ok()
+            .map(|answer| String::from_utf8_lossy(&answer).into_owned()))
+    }
+
     async fn shell(&self, command: &str) -> Result<String> {
         let answer = self.run(&["shell", command], 30).await?;
         Ok(String::from_utf8_lossy(&answer).into_owned())
@@ -146,13 +157,7 @@ impl Android for Adb {
     }
 
     async fn screen(&self) -> Result<Option<Screen>> {
-        // It waits for the screen to be quiet, and gives up on one that never is.
-        let answer = self
-            .run(&["exec-out", "uiautomator dump /dev/tty"], 30)
-            .await;
-        Ok(answer
-            .ok()
-            .and_then(|answer| Screen::parse(&String::from_utf8_lossy(&answer))))
+        Ok(self.tree().await?.and_then(|tree| Screen::parse(&tree)))
     }
 
     async fn shot(&self) -> Result<DynamicImage> {

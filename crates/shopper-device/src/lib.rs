@@ -12,6 +12,8 @@ pub mod apps;
 pub mod config;
 pub mod list;
 pub mod picture;
+pub mod proof;
 pub mod screen;
 pub mod shop;
 pub mod visit;
+pub mod work;

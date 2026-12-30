@@ -1,24 +1,17 @@
 //! `paapeshopper-aparelho`: the program beside the Android devices.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
-use async_trait::async_trait;
 use clap::{Parser, Subcommand};
 use shopper_device::adb::{Adb, Android};
 use shopper_device::apps::{shipped, App};
 use shopper_device::config::{default_path, Config, PairedDevice};
-use shopper_device::screen::Trouble;
-use shopper_device::shop::{address, Removed, Shop};
-use shopper_device::visit::{Reader, Visit};
-use shopper_domain::devices::{
-    AppState, Need, Report, ReportReply, Stage, Task, Turn, Work, PROTOCOL,
-};
-use shopper_domain::JobId;
-use tokio::sync::Mutex;
+use shopper_device::proof::{read_folder, sheet};
+use shopper_device::screen::Screen;
+use shopper_device::shop::{address, Shop};
+use shopper_device::work::attend;
 
 #[derive(Parser)]
 #[command(
@@ -60,24 +53,27 @@ enum Command {
     Rodar,
     /// Lista os aparelhos pareados e os aplicativos conhecidos
     Listar,
-    /// Faz uma busca em um Android e mostra o que leu, sem falar com a loja
-    Ler {
-        #[arg(long)]
-        serial: String,
+    /// Lê telas já guardadas, sem nenhum aparelho, e escreve uma página com
+    /// cada preço lido ao lado do recorte da foto
+    Conferir {
         #[arg(long, default_value = "mercado-livre")]
         aplicativo: String,
-        /// Quantos anúncios têm o link lido
-        #[arg(long, default_value_t = 0)]
-        links: u8,
-        /// Pasta onde guardar a foto de cada tela, para conferir os preços
+        /// Pasta com os pares guardados por `tela --pasta`, em ordem de nome
         #[arg(long)]
-        provas: Option<PathBuf>,
-        palavras: String,
+        telas: PathBuf,
+        /// Página HTML a escrever
+        #[arg(long)]
+        saida: PathBuf,
     },
-    /// Mostra os nomes do que está na tela, para descrever outro aplicativo
+    /// Mostra os nomes do que está na tela agora, sem tocar em nada, para
+    /// descrever outro aplicativo
     Tela {
         #[arg(long)]
         serial: String,
+        /// Guarda também a árvore e a foto aqui. Podem ter nome e endereço:
+        /// apague depois de conferir
+        #[arg(long)]
+        pasta: Option<PathBuf>,
     },
 }
 
@@ -130,43 +126,41 @@ async fn main() -> Result<()> {
             }
             Ok(())
         }
-        Command::Ler {
-            serial,
+        Command::Conferir {
             aplicativo,
-            links,
-            provas,
-            palavras,
+            telas,
+            saida,
         } => {
             let apps = shipped()?;
             let app = apps
                 .iter()
                 .find(|app| app.id.as_str() == aplicativo)
                 .context("aplicativo desconhecido; veja `listar`")?;
-            if let Some(folder) = &provas {
-                std::fs::create_dir_all(folder)?;
-            }
-            let android = Adb::new(&cli.adb, &serial)?;
-            let visit = Visit {
-                android: &android,
-                app,
-                reader: &Terminal,
-                proof: provas,
-            };
-            let task = Task::Search {
-                words: palavras,
-                links,
-            };
-            match visit.run(&task).await {
-                Ok(()) | Err(Trouble::Stop) => Ok(()),
-                Err(Trouble::Need(need)) => bail!("{}", need.words(&app.name)),
-                Err(Trouble::Failed(error)) => Err(error),
-            }
+            let seen = read_folder(app, &telas)?;
+            std::fs::write(&saida, sheet(&app.name, &seen))?;
+            let priced = seen.iter().filter(|one| one.offer.price.is_some());
+            println!(
+                "{} anúncios inteiros, {} com preço, {} com recorte",
+                seen.len(),
+                priced.count(),
+                seen.iter().filter(|one| one.cut.is_some()).count()
+            );
+            Ok(())
         }
-        Command::Tela { serial } => {
-            let screen = Adb::new(&cli.adb, &serial)?
-                .screen()
+        Command::Tela { serial, pasta } => {
+            let android = Adb::new(&cli.adb, &serial)?;
+            let tree = android
+                .tree()
                 .await?
                 .context("a tela não pôde ser lida agora")?;
+            if let Some(folder) = &pasta {
+                std::fs::create_dir_all(folder)?;
+                let number = std::fs::read_dir(folder)?.count() / 2;
+                let name = |kind: &str| folder.join(format!("tela-{number:02}.{kind}"));
+                android.shot().await?.save(name("png"))?;
+                std::fs::write(name("xml"), &tree)?;
+            }
+            let screen = Screen::parse(&tree).context("a tela não pôde ser lida agora")?;
             for node in &screen.nodes {
                 if !(node.id.is_empty() && node.text.is_empty() && node.described.is_empty()) {
                     println!(
@@ -190,26 +184,6 @@ fn certificate(path: Option<&PathBuf>) -> Result<Option<Vec<u8>>> {
         .transpose()
 }
 
-/// Shows what is read instead of sending it. Pictures are only counted.
-struct Terminal;
-
-#[async_trait]
-impl Reader for Terminal {
-    async fn tell(&self, mut report: Report) -> Result<ReportReply> {
-        for offer in &mut report.offers {
-            offer.picture = offer
-                .picture
-                .take()
-                .map(|text| format!("{} bytes", text.len() * 3 / 4));
-        }
-        println!("{}", serde_json::to_string(&report)?);
-        Ok(ReportReply {
-            go_on: true,
-            known: Vec::new(),
-        })
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Serving the shop
 // ---------------------------------------------------------------------------
@@ -224,7 +198,7 @@ async fn serve(adb: &str, config: Config) -> Result<()> {
         let (adb, apps) = (adb.to_owned(), Arc::clone(&apps));
         tasks.spawn(async move {
             let name = device.name.clone();
-            if let Err(error) = attend(&adb, device, &apps).await {
+            if let Err(error) = open(&adb, device, &apps).await {
                 tracing::error!(aparelho = %name, "{error:#}");
             }
         });
@@ -235,184 +209,9 @@ async fn serve(adb: &str, config: Config) -> Result<()> {
     }
 }
 
-/// What this program remembers of its Android between two calls.
-#[derive(Default)]
-struct Health {
-    locked: bool,
-    /// Applications that ended themselves; tried again when the program
-    /// starts again.
-    closing: Vec<String>,
-}
-
-/// One device, for as long as it is paired. Whatever fails on the way is
-/// tried again: the shop may be restarting, the cable may be out.
-async fn attend(adb: &str, device: PairedDevice, apps: &[App]) -> Result<()> {
+async fn open(adb: &str, device: PairedDevice, apps: &[App]) -> Result<()> {
     let extra = certificate(device.certificate.as_ref())?;
     let shop = Shop::new(&device.shop, &device.token, extra.as_deref())?;
     let android = Adb::new(adb, &device.serial)?;
-    let mut health = Health::default();
-    let mut wait = 2;
-    let mut quiet = false;
-    loop {
-        let turn = state(&android, apps, &mut health).await;
-        match shop.turn(&turn).await {
-            Ok(reply) => {
-                if quiet || wait > 2 {
-                    tracing::info!(aparelho = %device.name, "ligado à loja");
-                }
-                (wait, quiet) = (2, false);
-                if let Some(work) = reply.work {
-                    perform(&shop, &android, apps, work, &mut health, &device.name).await;
-                } else if turn.need == Some(Need::Unplugged) {
-                    tokio::time::sleep(Duration::from_secs(5)).await;
-                }
-            }
-            Err(error) if error.is::<Removed>() => return Err(error),
-            Err(error) => {
-                if !quiet {
-                    tracing::warn!(aparelho = %device.name, "{error:#}; tento de novo");
-                }
-                quiet = true;
-                tokio::time::sleep(Duration::from_secs(wait)).await;
-                wait = (wait * 2).min(60);
-            }
-        }
-    }
-}
-
-async fn state(android: &Adb, apps: &[App], health: &mut Health) -> Turn {
-    let installed = match android.applications().await {
-        Ok(Ok(installed)) => installed,
-        _ => {
-            return Turn {
-                protocol: PROTOCOL,
-                need: Some(Need::Unplugged),
-                apps: Vec::new(),
-            }
-        }
-    };
-    if health.locked {
-        health.locked = android.locked().await.unwrap_or(true);
-    }
-    Turn {
-        protocol: PROTOCOL,
-        need: health.locked.then_some(Need::Locked),
-        apps: apps
-            .iter()
-            .map(|app| AppState {
-                app: app.id.clone(),
-                name: app.name.clone(),
-                proven: app.proven,
-                need: if !installed.contains(&app.package) {
-                    Some(Need::AppMissing)
-                } else if health.closing.contains(&app.package) {
-                    Some(Need::AppCloses)
-                } else {
-                    None
-                },
-            })
-            .collect(),
-    }
-}
-
-/// Tells the shop what is read, and that the device is still there between
-/// one screen and the next.
-struct ToShop {
-    shop: Shop,
-    work: JobId,
-    stopped: AtomicBool,
-    /// One report at a time, in the order they were read.
-    turn: Mutex<()>,
-}
-
-#[async_trait]
-impl Reader for ToShop {
-    async fn tell(&self, report: Report) -> Result<ReportReply> {
-        let _turn = self.turn.lock().await;
-        let mut tries = 0;
-        let reply = loop {
-            match self.shop.report(&self.work, &report).await {
-                Ok(reply) => break reply,
-                Err(error) if tries == 3 || error.is::<Removed>() => return Err(error),
-                Err(_) => {
-                    tries += 1;
-                    tokio::time::sleep(Duration::from_secs(2 * tries)).await;
-                }
-            }
-        };
-        if !reply.go_on || self.stopped.load(Ordering::Relaxed) {
-            self.stopped.store(true, Ordering::Relaxed);
-            return Ok(ReportReply {
-                go_on: false,
-                ..reply
-            });
-        }
-        Ok(reply)
-    }
-}
-
-async fn perform(
-    shop: &Shop,
-    android: &Adb,
-    apps: &[App],
-    work: Work,
-    health: &mut Health,
-    name: &str,
-) {
-    let Some(app) = apps.iter().find(|app| app.id == work.app) else {
-        return;
-    };
-    // The words are the person's own: they do not go to the log.
-    tracing::info!(aparelho = %name, aplicativo = %app.name, "trabalho recebido");
-    let reader = ToShop {
-        shop: shop.clone(),
-        work: work.id,
-        stopped: AtomicBool::new(false),
-        turn: Mutex::new(()),
-    };
-    let visit = Visit {
-        android,
-        app,
-        reader: &reader,
-        proof: None,
-    };
-    let still_here = async {
-        loop {
-            tokio::time::sleep(Duration::from_secs(10)).await;
-            let _ = reader.tell(Report::default()).await;
-        }
-    };
-    let outcome = tokio::select! {
-        outcome = visit.run(&work.task) => outcome,
-        () = still_here => return,
-    };
-    let need = match outcome {
-        Ok(()) => {
-            tracing::info!(aparelho = %name, "trabalho terminado");
-            return;
-        }
-        Err(Trouble::Stop) => {
-            tracing::info!(aparelho = %name, "a loja não precisa mais deste trabalho");
-            return;
-        }
-        Err(Trouble::Need(need)) => need,
-        Err(Trouble::Failed(error)) => {
-            // Without a word, the shop gives the work to another device.
-            tracing::warn!(aparelho = %name, "{error:#}");
-            return;
-        }
-    };
-    tracing::warn!(aparelho = %name, "{}", need.words(&app.name));
-    match need {
-        Need::Locked => health.locked = true,
-        Need::AppCloses => health.closing.push(app.package.clone()),
-        _ => {}
-    }
-    let _ = reader
-        .tell(Report {
-            stage: Stage::Done,
-            problem: Some(need),
-            ..Report::default()
-        })
-        .await;
+    attend(&shop, &android, apps, &device.name).await
 }

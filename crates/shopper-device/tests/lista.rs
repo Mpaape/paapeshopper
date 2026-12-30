@@ -168,6 +168,27 @@ fn a_list_below_other_words_is_not_of_this_search() {
     assert_eq!(app.is_about(&screen("lista-2"), "luminária"), None);
 }
 
+#[test]
+fn every_price_read_is_shown_beside_the_place_it_was_read_from() {
+    let folder = tempfile::tempdir().unwrap();
+    for (at, name) in ["lista-1", "lista-2", "lista-3", "lista-4"]
+        .into_iter()
+        .enumerate()
+    {
+        let from = format!("{}/tests/telas/{name}.xml", env!("CARGO_MANIFEST_DIR"));
+        std::fs::copy(from, folder.path().join(format!("tela-{at}.xml"))).unwrap();
+        image::RgbImage::new(1080, 2400)
+            .save(folder.path().join(format!("tela-{at}.png")))
+            .unwrap();
+    }
+    let seen = shopper_device::proof::read_folder(&app(), folder.path()).unwrap();
+    assert_eq!(seen.len(), 8);
+    assert!(seen.iter().all(|one| one.cut.is_some()));
+    let page = shopper_device::proof::sheet("Loja", &seen);
+    assert_eq!(page.matches("data:image/jpeg").count(), 8);
+    assert!(page.contains("1.105,00") && page.contains("10x de"));
+}
+
 /// A list as the application lays it out: rows of two cards with the same
 /// labels, seen through a window as `uiautomator` writes it, clipped.
 struct Generated {

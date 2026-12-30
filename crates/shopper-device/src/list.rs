@@ -52,6 +52,8 @@ impl Card {
 pub struct Told {
     pub offer: ReadOffer,
     pub price: Option<Rect>,
+    /// The left and right edges of its card.
+    pub column: (i32, i32),
 }
 
 #[derive(Debug, Default)]
@@ -394,13 +396,20 @@ impl List {
             let read = read(app, key(at), &card.nodes);
             self.cards[at].told = true;
             if let Some((offer, price)) = read {
+                let rect = self.cards[at].rect;
                 told.push(Told {
                     offer,
+                    column: (rect.left, rect.right),
                     price: price.map(|rect| rect.moved(-self.down)),
                 });
             }
         }
         told
+    }
+
+    /// How far down the list the present screen is.
+    pub fn down(&self) -> i32 {
+        self.down
     }
 
     /// The pictures the present screen shows whole, of cards that have none

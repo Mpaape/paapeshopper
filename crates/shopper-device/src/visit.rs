@@ -2,7 +2,6 @@
 //! screen, then the links of the first offers.
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -12,7 +11,7 @@ use shopper_domain::Money;
 
 use crate::adb::Android;
 use crate::apps::{App, LinkWay};
-use crate::list::{short, touchable, visible_area, Followed, List, Told};
+use crate::list::{short, touchable, visible_area, Followed, List};
 use crate::picture::{cut, has_content, in_text};
 use crate::screen::{Screen, Trouble};
 
@@ -33,9 +32,6 @@ pub struct Visit<'a> {
     pub android: &'a dyn Android,
     pub app: &'a App,
     pub reader: &'a dyn Reader,
-    /// Keeps the picture of each screen and where each price stands, to
-    /// compare one with the other. Only for trials on this computer.
-    pub proof: Option<PathBuf>,
 }
 
 type Outcome<T> = Result<T, Trouble>;
@@ -184,11 +180,9 @@ impl Visit<'_> {
             tracing::debug!(number, ?followed, at = ?started.elapsed(), "screen read");
             // What the first screen has is told before its pictures are cut.
             let first = number == 0;
-            let mut shot = None;
             if !first {
-                let taken = self.android.shot().await?;
-                self.cut_pictures(&mut list, &taken, &mut pictures);
-                shot = Some(taken);
+                let shot = self.android.shot().await?;
+                self.cut_pictures(&mut list, &shot, &mut pictures);
             }
             let mut told = list.whole(app, ended);
             for one in &mut told {
@@ -214,10 +208,7 @@ impl Visit<'_> {
             }
             if first {
                 let offers = told.iter().map(|one| one.offer.clone()).collect();
-                shot = Some(self.late_pictures(&mut list, offers, &mut pictures).await?);
-            }
-            if let Some(shot) = &shot {
-                self.keep_proof(number, shot, &told)?;
+                self.late_pictures(&mut list, offers, &mut pictures).await?;
             }
             if ended || offers >= OFFERS || number + 1 == SCREENS || started.elapsed() > LIST_TIME {
                 break;
@@ -269,7 +260,7 @@ impl Visit<'_> {
         list: &mut List,
         offers: Vec<ReadOffer>,
         pictures: &mut HashMap<u32, String>,
-    ) -> Outcome<image::DynamicImage> {
+    ) -> Outcome<()> {
         let mut shot = self.android.shot().await?;
         self.cut_pictures(list, &shot, pictures);
         if !list.pictures(self.app).is_empty() {
@@ -291,7 +282,7 @@ impl Visit<'_> {
             })
             .await?;
         }
-        Ok(shot)
+        Ok(())
     }
 
     /// Scrolls less than one screen, so that the two have something in common.
@@ -435,36 +426,5 @@ impl Visit<'_> {
             }
         }
         Ok(None)
-    }
-
-    // ---- trials ----------------------------------------------------------------
-
-    fn keep_proof(
-        &self,
-        number: usize,
-        shot: &image::DynamicImage,
-        told: &[Told],
-    ) -> anyhow::Result<()> {
-        let Some(folder) = &self.proof else {
-            return Ok(());
-        };
-        shot.save(folder.join(format!("tela-{number}.png")))?;
-        let lines: Vec<serde_json::Value> = told
-            .iter()
-            .map(|one| {
-                serde_json::json!({
-                    "title": one.offer.title,
-                    "price": one.offer.price,
-                    "kind": one.offer.price_kind,
-                    "before": one.offer.before,
-                    "at": one.price.map(|r| [r.left, r.top, r.right, r.bottom]),
-                })
-            })
-            .collect();
-        std::fs::write(
-            folder.join(format!("tela-{number}.json")),
-            serde_json::to_string_pretty(&lines)?,
-        )?;
-        Ok(())
     }
 }
