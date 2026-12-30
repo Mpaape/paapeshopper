@@ -23,6 +23,8 @@ shopper-web = { path = "../shopper-web" }
 shopper-paapeos = { path = "../shopper-paapeos" }
 paapeos-app-sdk = { git = "https://github.com/Mpaape/paapeos", tag = "v0.18.1" }
 anyhow = "1"
+async-trait.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 clap = { version = "4", features = ["derive", "env"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 tower = { version = "0.5", features = ["util"] }

@@ -2,6 +2,8 @@
 //! HTTP surfaces (REST API, MCP, web interface and the paapeOS app protocol)
 //! and the background worker loop.
 
+pub mod ask;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
