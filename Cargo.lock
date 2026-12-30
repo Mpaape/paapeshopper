@@ -2390,6 +2390,7 @@ dependencies = [
  "time",
  "tokio",
  "tower",
+ "tracing",
  "url",
 ]
 

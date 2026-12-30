@@ -97,7 +97,146 @@ impl PaapeosApp {
         }])
     }
 
+    /// paapeOS names a person two ways: to a reverse proxy by the name they
+    /// sign in with, to an app by an opaque key. An authenticated call that
+    /// carries both joins them, so the storefront behind the proxy opens the
+    /// profile this app already keeps. The name of a program of theirs
+    /// (`ana/phone`) is not a name anybody signs in with, and joins nothing.
+    async fn meet(&self, caller: &Caller, principal: &Principal) {
+        let Some(name) = caller.actor.as_deref() else {
+            return;
+        };
+        let name = name.trim();
+        if name.is_empty() || name.contains('/') {
+            return;
+        }
+        if let Err(error) = self
+            .engine
+            .link_paapeos_person(name, &principal.person_id)
+            .await
+        {
+            tracing::warn!(%error, "could not link the paapeOS name to its profile");
+        }
+    }
+
+    /// The short way into the storefront: open it, go on with a search, or
+    /// see what a monitor found.
+    async fn doorway(&self, principal: &Principal, storefront: String) -> ScreenAnswer {
+        let searchable = self
+            .engine
+            .sources_for(principal)
+            .await
+            .unwrap_or_default()
+            .iter()
+            .filter(|view| view.enabled)
+            .count();
+        let mut blocks = vec![Block::Cards {
+            title: "PaapeShopper".to_owned(),
+            style: CardStyle::Panel,
+            cards: vec![Card {
+                title: "Abrir a loja".to_owned(),
+                subtitle: Some(match searchable {
+                    0 => "Nenhuma loja ativa".to_owned(),
+                    1 => "Buscar em 1 loja".to_owned(),
+                    n => format!("Buscar em {n} lojas"),
+                }),
+                url: Some(storefront),
+                ..Card::default()
+            }],
+        }];
+        let past = self
+            .engine
+            .past_searches(principal, 6)
+            .await
+            .unwrap_or_default();
+        if !past.is_empty() {
+            blocks.push(Block::Cards {
+                title: "Últimas buscas".to_owned(),
+                style: CardStyle::Row,
+                cards: past
+                    .into_iter()
+                    .map(|search| {
+                        let query: String =
+                            url::form_urlencoded::byte_serialize(search.query.as_bytes()).collect();
+                        Card {
+                            url: self.web_url(&format!("/search?q={query}")),
+                            subtitle: Some(match search.found {
+                                1 => "1 anúncio".to_owned(),
+                                n => format!("{n} anúncios"),
+                            }),
+                            title: search.query,
+                            ..Card::default()
+                        }
+                    })
+                    .collect(),
+            });
+        }
+        blocks.push(self.recent_alerts(principal).await);
+        ScreenAnswer::new(blocks)
+    }
+
+    async fn recent_alerts(&self, principal: &Principal) -> Block {
+        let alerts = self
+            .engine
+            .list_alerts(principal, false, 4)
+            .await
+            .unwrap_or_default();
+        if alerts.is_empty() {
+            Block::Notice {
+                title: "Alertas".to_owned(),
+                tone: Tone::Empty,
+                text: "Nenhum alerta recente.".to_owned(),
+                detail: None,
+                code: None,
+            }
+        } else {
+            let cards = alerts
+                .iter()
+                .map(|alert| {
+                    let (title, subtitle, lines, url) = match &alert.card {
+                        Some(card) => (
+                            card.title.clone(),
+                            Some(format!(
+                                "{} · {}",
+                                card.price
+                                    .as_ref()
+                                    .map(|m| m.format_localized("pt-BR"))
+                                    .unwrap_or_else(|| "Preço não informado pela fonte".to_owned()),
+                                condition_pt(card.condition)
+                            )),
+                            vec![event_pt(&alert.occurrence.event_kind).to_owned()],
+                            self.web_url(&format!("/listings/{}", card.listing_id))
+                                .or_else(|| Some(card.url.as_str().to_owned())),
+                        ),
+                        None => (
+                            "Anúncio indisponível".to_owned(),
+                            None,
+                            vec![event_pt(&alert.occurrence.event_kind).to_owned()],
+                            None,
+                        ),
+                    };
+                    Card {
+                        title,
+                        subtitle,
+                        lines,
+                        url,
+                        ..Card::default()
+                    }
+                })
+                .collect();
+            Block::Cards {
+                title: "Alertas recentes".to_owned(),
+                style: CardStyle::Row,
+                cards,
+            }
+        }
+    }
+
     async fn explore(&self, principal: &Principal) -> ScreenAnswer {
+        // Without an address a browser can open, the search stays here.
+        if let Some(storefront) = self.web_url("/") {
+            return self.doorway(principal, storefront).await;
+        }
         let mut blocks = Vec::new();
         if let Ok(form) = paapeos_app_sdk::form(
             &self.manifest,
@@ -155,15 +294,15 @@ impl PaapeosApp {
                                 SourceRunState::Running => "buscando".to_owned(),
                                 SourceRunState::Ok => format!("{} ofertas", source.count),
                                 SourceRunState::AuthRequired | SourceRunState::AuthExpired => {
-                                    "login necess?rio".to_owned()
+                                    "login necessário".to_owned()
                                 }
                                 SourceRunState::ChallengeRequired => {
-                                    "verifica??o necess?ria".to_owned()
+                                    "verificação necessária".to_owned()
                                 }
                                 SourceRunState::RateLimited => {
                                     "limite de consultas atingido".to_owned()
                                 }
-                                _ => "indispon?vel".to_owned(),
+                                _ => "indisponível".to_owned(),
                             };
                             format!("{}: {}", source.source_id, status)
                         })
@@ -172,7 +311,7 @@ impl PaapeosApp {
                         blocks.push(Block::Notice {
                             title: "Lojas".into(),
                             tone: Tone::Good,
-                            text: stores.join(" ? "),
+                            text: stores.join(" · "),
                             detail: None,
                             code: None,
                         });
@@ -226,91 +365,7 @@ impl PaapeosApp {
                 }),
             }
         }
-        let alerts = self
-            .engine
-            .list_alerts(principal, false, 4)
-            .await
-            .unwrap_or_default();
-        if alerts.is_empty() {
-            blocks.push(Block::Notice {
-                title: "Alertas".to_owned(),
-                tone: Tone::Empty,
-                text: "Nenhum alerta recente.".to_owned(),
-                detail: None,
-                code: None,
-            });
-        } else {
-            let cards = alerts
-                .iter()
-                .map(|alert| {
-                    let (title, subtitle, lines, url) = match &alert.card {
-                        Some(card) => (
-                            card.title.clone(),
-                            Some(format!(
-                                "{} · {}",
-                                card.price
-                                    .as_ref()
-                                    .map(|m| m.format_localized("pt-BR"))
-                                    .unwrap_or_else(|| "Preço não informado pela fonte".to_owned()),
-                                condition_pt(card.condition)
-                            )),
-                            vec![format!("Evento: {}", alert.occurrence.event_kind)],
-                            self.web_url(&format!("/listings/{}", card.listing_id))
-                                .or_else(|| Some(card.url.as_str().to_owned())),
-                        ),
-                        None => (
-                            "Anúncio indisponível".to_owned(),
-                            None,
-                            vec![format!("Evento: {}", alert.occurrence.event_kind)],
-                            None,
-                        ),
-                    };
-                    Card {
-                        title,
-                        subtitle,
-                        lines,
-                        footer: Some("Abra o anúncio para conferir a oferta.".to_owned()),
-                        url,
-                        ..Card::default()
-                    }
-                })
-                .collect();
-            blocks.push(Block::Cards {
-                title: "Alertas recentes".to_owned(),
-                style: CardStyle::Row,
-                cards,
-            });
-        }
-        let sources = self.engine.list_sources().await.unwrap_or_default();
-        if let Some(source) = sources.iter().find(|view| {
-            view.descriptor
-                .operations
-                .iter()
-                .any(|op| op.auth == shopper_domain::source::AuthKind::WebSession)
-        }) {
-            if let Some(url) = self.web_url("/") {
-                if let Ok(ticket) = self.engine.issue_portal_ticket(principal).await {
-                    let source_id = source.descriptor.id.to_string();
-                    if let Some(link) = self.web_url(&format!(
-                        "/accounts/connect?ticket={ticket}&source={source_id}"
-                    )) {
-                        let _ = url;
-                        blocks.push(Block::Cards {
-                            title: "Minhas contas".into(),
-                            style: CardStyle::Panel,
-                            cards: vec![Card {
-                                title: format!("Conectar {}", source.descriptor.name),
-                                subtitle: Some(
-                                    "Entrar no site pelo celular e consultar seus dados".into(),
-                                ),
-                                url: Some(link),
-                                ..Card::default()
-                            }],
-                        });
-                    }
-                }
-            }
-        }
+        blocks.push(self.recent_alerts(principal).await);
         ScreenAnswer::new(blocks)
     }
 
@@ -460,7 +515,6 @@ impl PaapeosApp {
                     Column { label: "Regra".to_owned(), numeric: false },
                     Column { label: "Alvo".to_owned(), numeric: false },
                     Column { label: "Estado".to_owned(), numeric: false },
-                    Column::text("Tags"),
                     Column { label: "Próxima verificação".to_owned(), numeric: false },
                     Column { label: "Ações".to_owned(), numeric: false },
                 ],
@@ -547,6 +601,7 @@ impl PaapeosApp {
                 columns: vec![
                     Column { label: "Fonte".to_owned(), numeric: false },
                     Column { label: "Estado".to_owned(), numeric: false },
+                    Column::text("Tags"),
                     Column { label: "Operações".to_owned(), numeric: false },
                 ],
                 rows,
@@ -620,7 +675,10 @@ impl App for PaapeosApp {
     async fn screen(&self, caller: &Caller, screen: &str) -> Result<ScreenAnswer, AppError> {
         match screen {
             "explore" => match Self::principal(caller) {
-                Some(principal) => Ok(self.explore(&principal).await),
+                Some(principal) => {
+                    self.meet(caller, &principal).await;
+                    Ok(self.explore(&principal).await)
+                }
                 None => Ok(Self::no_person("Explorar")),
             },
             "favorites" => match Self::principal(caller) {
@@ -907,6 +965,16 @@ fn condition_pt(condition: shopper_domain::Condition) -> &'static str {
         Refurbished => "Recondicionado",
         ForParts => "Para peças / defeito",
         Unknown => "Condição não informada",
+    }
+}
+
+fn event_pt(kind: &str) -> &'static str {
+    match kind {
+        "price_below" => "Preço abaixo do alvo",
+        "back_in_stock" => "Voltou ao estoque",
+        "availability_changed" => "Mudou de disponibilidade",
+        "new_result" => "Anúncio novo",
+        _ => "Novidade",
     }
 }
 
