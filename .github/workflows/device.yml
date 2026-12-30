@@ -1,0 +1,56 @@
+name: device
+
+on:
+  pull_request:
+    paths: ["crates/shopper-device/**", "crates/shopper-domain/src/devices.rs", ".github/workflows/device.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The program runs beside the Android: a Windows computer or a Linux server.
+  program:
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p shopper-device --locked
+      - run: cargo build --release --locked -p shopper-device
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paapeshopper-aparelho-${{ runner.os }}
+          path: |
+            target/release/paapeshopper-aparelho
+            target/release/paapeshopper-aparelho.exe
+          if-no-files-found: error
+
+  # A clean Android, an invented shop, no account.
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p shopper-device --locked --test emulador --no-run
+      - name: Let the emulator use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: cargo test -p shopper-device --locked --test emulador -- --ignored --nocapture

@@ -1,0 +1,33 @@
+# A page of an invented shop in the browser that comes with Android: another
+# application is another description.
+id: loja-de-teste
+name: Loja de Teste
+package: org.chromium.webview_shell
+proven: true
+search: "http://10.0.2.2:8099/?q={words}"
+join: "%20"
+words: { id: "^palavras$" }
+list: { id: "^lista$" }
+card: { id: "^cartao$" }
+parts:
+  picture:
+    - { id: "^foto$" }
+  title:
+    - { id: "^titulo$" }
+  price:
+    - { id: "^preco$" }
+  before:
+    - { id: "^antes$" }
+  installments:
+    - { id: "^parcelas$", text: "^(\\d+)x (.+?)(?: sem juros)?$" }
+  sponsored:
+    - { id: "^patrocinado$" }
+signals:
+  challenge:
+    - { text: "(?i)confirme que é você" }
+link:
+  page: { id: "^oferta_titulo$" }
+  steps:
+    - tap: { id: "^compartilhar$" }
+      with: { id: "^oferta_titulo$" }
+  address: { id: "^endereco$", text: "(https://\\S+)" }

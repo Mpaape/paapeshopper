@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Loja de teste</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 16px sans-serif; background: #fff; }
+  #palavras { height: 48px; padding: 12px; }
+  #lista { height: calc(100vh - 48px); overflow-y: scroll; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; list-style: none; background: #ddd; }
+  li { background: #fff; padding: 8px; }
+  img { width: 100%; height: 150px; display: block; }
+  p, a { display: block; padding: 3px 0; color: #111; text-decoration: none; }
+  #antes { text-decoration: line-through; color: #777; }
+  #preco { font-size: 24px; }
+  #oferta, #folha, #aviso { position: fixed; inset: 0; background: #fff; padding: 24px; }
+  button { font-size: 20px; padding: 12px; }
+  [hidden] { display: none !important; }
+</style>
+<h2 id="palavras"></h2>
+<ul id="lista"></ul>
+<section id="oferta" hidden><h1 id="oferta_titulo"></h1><button id="carrinho">Adicionar ao carrinho</button><button id="compartilhar">Compartilhar</button></section>
+<section id="folha" hidden><p id="endereco"></p></section>
+<section id="aviso" hidden><p>Confirme que é você</p></section>
+<script>
+  // Everything here is invented. The amounts follow from the number of the
+  // product, so that the test knows them without reading this page.
+  const words = new URLSearchParams(location.search).get("q");
+  const at = (id) => document.getElementById(id);
+  const brl = (cents) => "R$ " + (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: cents % 100 ? 2 : 0 });
+  at("palavras").textContent = words;
+  if (words.includes("verificação")) at("aviso").hidden = false;
+  const line = (id, text) => `<p id="${id}">${text}</p>`;
+  for (let n = 1; n <= 14; n++) {
+    const price = 10000 + n * 1111, colour = (n * 47) % 360;
+    const photo = `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='150'><rect width='200' height='150' fill='hsl(${colour},70%,80%)'/><circle cx='100' cy='75' r='55' fill='hsl(${colour},80%,30%)'/></svg>`;
+    const card = document.createElement("li");
+    card.id = "cartao";
+    card.innerHTML = `<img id="foto" alt="foto" src="data:image/svg+xml,${encodeURIComponent(photo)}">` +
+      (n % 5 == 1 ? line("patrocinado", "Patrocinado") : "") +
+      `<a id="titulo" href="#">Produto inventado número ${n}${" de nome comprido".repeat(n % 3)}</a>` +
+      (n % 2 ? line("antes", "Antes " + brl(price + 5000)) : "") +
+      line("preco", brl(price)) +
+      (n % 3 ? line("parcelas", `10x ${brl(Math.round(price / 10))} sem juros`) : "");
+    card.querySelector("a").onclick = (event) => {
+      event.preventDefault();
+      at("oferta_titulo").textContent = event.target.textContent;
+      at("endereco").textContent = "https://loja.example.org/p/" + n;
+      history.pushState({ open: "oferta" }, "");
+      show("oferta");
+    };
+    at("lista").append(card);
+  }
+  function show(which) {
+    at("lista").hidden = which != null;
+    at("oferta").hidden = which !== "oferta";
+    at("folha").hidden = which !== "folha";
+  }
+  at("compartilhar").onclick = () => { history.pushState({ open: "folha" }, ""); show("folha"); };
+  at("carrinho").onclick = () => { document.title = "carrinho"; fetch("/carrinho"); };
+  onpopstate = (event) => show(event.state && event.state.open);
+</script>
+</html>
