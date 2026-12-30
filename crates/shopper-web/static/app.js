@@ -1,6 +1,7 @@
 // The shop works without this file: every filter, order and page is a link.
 // With it, the results change in place, the page keeps where it was, stores
-// that answer late come in by themselves, and a favorite does not reload.
+// that answer late come in by themselves, and a favorite or a theme does not
+// reload.
 // Nothing is drawn here: the server sends the part that changes.
 (function () {
   "use strict";
@@ -103,6 +104,16 @@
     }
   }
 
+  function wear(theme) {
+    document.documentElement.dataset.theme = theme;
+    var scheme = document.querySelector("meta[name=color-scheme]");
+    var chosen = document.querySelector('.swatch[value="' + theme + '"]');
+    if (scheme && chosen) { scheme.content = chosen.dataset.scheme; }
+    document.querySelectorAll(".swatch").forEach(function (swatch) {
+      swatch.setAttribute("aria-pressed", swatch === chosen ? "true" : "false");
+    });
+  }
+
   function photos(root) {
     root.querySelectorAll(".plate img").forEach(function (img) {
       function broken() { img.closest(".plate").classList.add("broken"); }
@@ -142,6 +153,17 @@
       event.preventDefault();
       if (form.closest(".sheet.open")) { sheetChanged = true; }
       go(form.getAttribute("action") + "?" + new URLSearchParams(new FormData(form)).toString());
+    } else if (form.classList.contains("themes") && event.submitter && event.submitter.value) {
+      // The page wears the theme at once; the server keeps it for the next one.
+      event.preventDefault();
+      var chosen = event.submitter;
+      var before = document.documentElement.dataset.theme;
+      var body = new URLSearchParams(new FormData(form));
+      body.set("theme", chosen.value);
+      wear(chosen.value);
+      fetch(form.getAttribute("action"), { method: "POST", body: body, headers: { "X-Part": "theme" }, credentials: "same-origin" })
+        .then(function (response) { if (!response.ok) { throw new Error("status " + response.status); } })
+        .catch(function () { wear(before); });
     } else if (form.classList.contains("heart")) {
       event.preventDefault();
       var button = form.querySelector("button");

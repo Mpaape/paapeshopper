@@ -89,7 +89,7 @@ select option { background: var(--solid); color: var(--ink); }
 .dot[data-tone="bad"] { background: var(--warn); }
 
 /* ---------- header ---------- */
-.top { position: sticky; top: 12px; z-index: 40; max-width: 1408px; margin: 12px auto 0; --tint-alpha: .80; }
+.top { position: sticky; top: 12px; z-index: 40; max-width: 1408px; margin: 12px auto 0; --tint-alpha: var(--tint-top); }
 .top-in { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px; padding: 10px 12px 10px 20px; }
 .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 18px; font-weight: 720; letter-spacing: -.01em; text-decoration: none; }
 .brand .i { width: 26px; height: 26px; color: var(--main); }
@@ -101,8 +101,8 @@ select option { background: var(--solid); color: var(--ink); }
 .top-nav > a:hover, .top-nav summary:hover, .menu[open] summary { background: var(--hover); color: var(--ink); }
 .top-nav > a[aria-current] { color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .menu { position: relative; }
-.pop { position: absolute; z-index: 50; top: calc(100% + 16px); left: 0; width: max-content; max-width: min(560px, calc(100vw - 24px)); padding: 16px; --tint-alpha: .78; }
-.menu.end .pop { left: auto; right: 0; width: 300px; }
+.pop { position: absolute; z-index: 50; top: calc(100% + 16px); left: 0; width: max-content; max-width: min(560px, calc(100vw - 24px)); padding: 16px; --tint-alpha: var(--tint-pop); }
+.menu.end .pop { left: auto; right: 0; width: 344px; }
 .pop-title { padding: 0 8px 8px; color: var(--ink-2); font-size: 13px; font-weight: 640; }
 .pop-title small { display: block; color: var(--ink-3); font-weight: 400; }
 .pop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
@@ -113,8 +113,8 @@ select option { background: var(--solid); color: var(--ink); }
 .pop-grid a:hover, .pop-list a:hover, .pop-list button:hover { background: var(--hover); }
 .pop-list .i { color: var(--ink-3); }
 .pop-list + .themes, .themes + .pop-list { margin-top: 8px; padding-top: 12px; box-shadow: inset 0 1px 0 var(--edge-lo); }
-.swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.swatch { display: grid; justify-items: center; gap: 6px; padding: 8px 4px; border: 0; border-radius: 12px; background: none; color: inherit; font-size: 12px; }
+.swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.swatch { display: grid; justify-items: center; gap: 6px; min-height: 44px; padding: 6px 4px; border: 0; border-radius: 12px; background: none; color: inherit; font-size: 12px; }
 .pop .swatch { color: inherit; }
 .swatch i { width: 100%; height: 36px; border-radius: 10px; box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 0 0 1px var(--edge-lo); background: linear-gradient(120deg, var(--main) 0 22%, transparent 22%), linear-gradient(300deg, var(--line) 0 16%, transparent 16%), linear-gradient(160deg, var(--glow-a), var(--glow-b)), var(--ground-2); }
 [data-theme] .swatches .swatch { color: inherit; }
@@ -150,7 +150,7 @@ select option { background: var(--solid); color: var(--ink); }
 .stores summary { display: inline-flex; align-items: center; min-height: 34px; color: var(--ink-3); font-size: 13px; }
 .stores summary::after { content: ""; width: 7px; height: 7px; margin: -3px 0 0 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .stores summary:hover { color: var(--ink); }
-.stores-pop { display: grid; gap: 14px; justify-items: start; margin: 6px 0 14px; padding: 16px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-edge); }
+.stores-pop { display: grid; gap: 14px; justify-items: start; margin: 6px 0 14px; padding: 16px; border-radius: 16px; }
 .stores-pop ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 24px; width: 100%; }
 .stores-pop li { display: flex; align-items: baseline; gap: 8px; }
 .stores-pop li b { font-weight: 600; }
@@ -229,8 +229,7 @@ select option { background: var(--solid); color: var(--ink); }
 .price small { font-size: .62em; font-weight: 600; }
 .price sup { position: relative; top: -.42em; margin-left: 2px; vertical-align: baseline; font-size: .52em; font-weight: 640; }
 .price.none { color: var(--ink-3); font-size: 16px; font-weight: 600; letter-spacing: 0; line-height: 1.65; }
-.off { padding: 2px 6px; border-radius: 6px; background: var(--good); color: var(--ground); font-size: 12px; font-weight: 720; }
-[data-theme="claro"] .off { color: #fff; }
+.off { padding: 2px 6px; border-radius: 6px; background: var(--good); color: var(--on-good); font-size: 12px; font-weight: 720; }
 .kind, .plan { color: var(--ink-2); font-size: 13px; }
 .ship { font-size: 13px; color: var(--ink-2); }
 .ship.free { color: var(--good); font-weight: 640; }
@@ -275,8 +274,10 @@ select option { background: var(--solid); color: var(--ink); }
 .shelf-head h2 { font-size: 20px; }
 .rail, .rail.offers { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 212px; justify-content: start; gap: 16px; margin: 0 -24px; padding: 2px 24px 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding: 0 24px; scrollbar-width: thin; scrollbar-color: var(--edge-lo) transparent; }
 .rail > li { scroll-snap-align: start; }
-.past a { display: grid; gap: 2px; padding: 8px 8px 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-edge); color: var(--ink); text-decoration: none; }
-.past a:hover { box-shadow: inset 0 0 0 2px var(--line); }
+/* Panes of glass on the ground; the offers beside them stay solid. */
+.past a { display: grid; gap: 2px; padding: 8px 8px 14px; border-radius: 16px; color: var(--ink); text-decoration: none; }
+.past a:hover, .departments a:hover { outline: 2px solid var(--line); outline-offset: -2px; }
+.past a::before, .departments a::before { box-shadow: 0 2px 8px -2px var(--shadow), inset 0 1px 0 var(--edge-lo), inset 0 -18px 28px -24px var(--sheen); }
 .past b { margin: 8px 8px 0; font-weight: 640; overflow-wrap: anywhere; }
 .past a > span { margin: 0 8px; color: var(--ink-3); font-size: 13px; }
 .mosaic { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; aspect-ratio: 1; overflow: hidden; border-radius: 10px; }
@@ -292,8 +293,7 @@ select option { background: var(--solid); color: var(--ink); }
 .reason .i { width: 16px; height: 16px; color: var(--line); }
 .unread .reason { color: var(--ink); font-weight: 600; }
 .departments { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 12px; }
-.departments a { display: grid; align-content: start; gap: 2px; height: 100%; padding: 14px 16px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-edge); color: var(--ink); text-decoration: none; }
-.departments a:hover { box-shadow: inset 0 0 0 2px var(--line); }
+.departments a { display: grid; align-content: start; gap: 2px; height: 100%; padding: 14px 16px; border-radius: 16px; color: var(--ink); text-decoration: none; }
 .departments b { font-weight: 640; }
 .departments span { color: var(--ink-3); font-size: 13px; }
 .footnote { font-size: 13px; }

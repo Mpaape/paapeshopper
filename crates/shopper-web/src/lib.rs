@@ -665,7 +665,12 @@ async fn ui_theme(State(engine): State<EngineState>, caller: Caller, body: Bytes
     if !verify_csrf(&token, &form) {
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
-    let mut response = redirect(&came_from(&caller).unwrap_or_else(|| "/".to_owned()));
+    // A script already changed the page: it needs the cookie and no page.
+    let mut response = if caller.wants_part() {
+        StatusCode::NO_CONTENT.into_response()
+    } else {
+        redirect(&came_from(&caller).unwrap_or_else(|| "/".to_owned()))
+    };
     if let Some(theme) = form.get("theme").and_then(shell::known_theme) {
         let cookie =
             format!("{THEME_COOKIE}={theme}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000");

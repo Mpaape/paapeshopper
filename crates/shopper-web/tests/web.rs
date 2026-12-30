@@ -433,6 +433,23 @@ async fn a_theme_is_one_of_the_known_ones_and_stays_in_the_browser() {
     .await;
     assert!(headers.get("set-cookie").is_none());
 
+    // A script that already changed the page is given the cookie and no page.
+    let request = Request::builder()
+        .method(Method::POST)
+        .uri("/ui/theme")
+        .header("cookie", format!("shopper_session={ADMIN}"))
+        .header("content-type", "application/x-www-form-urlencoded")
+        .header("x-part", "theme")
+        .body(Body::from(pick("meianoite")))
+        .unwrap();
+    let response = h.router.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let cookie = response.headers().get("set-cookie").unwrap();
+    assert!(cookie
+        .to_str()
+        .unwrap()
+        .starts_with("shopper_theme=meianoite;"));
+
     // The page wears it, and every theme offered exists in the style sheet.
     let request = Request::builder()
         .uri("/")
@@ -453,7 +470,129 @@ async fn a_theme_is_one_of_the_known_ones_and_stays_in_the_browser() {
         assert!(css.contains(&format!("[data-theme=\"{key}\"]")), "{key}");
         offered += 1;
     }
-    assert!(offered >= 2);
+    // And every theme the style sheet has is offered: none is left unreachable.
+    assert_eq!(offered, themes(&css).len());
+    assert!(offered >= 12);
+
+    // A light theme tells the browser so, for the parts it draws itself.
+    for (theme, scheme) in [("gelo", "light"), ("areia", "light"), ("poente", "dark")] {
+        let request = Request::builder()
+            .uri("/")
+            .header(
+                "cookie",
+                format!("shopper_session={ADMIN}; shopper_theme={theme}"),
+            )
+            .body(Body::empty())
+            .unwrap();
+        let response = h.router.clone().oneshot(request).await.unwrap();
+        let html = response.into_body().collect().await.unwrap().to_bytes();
+        let html = String::from_utf8_lossy(&html).into_owned();
+        assert!(html.contains(&format!("data-theme=\"{theme}\"")), "{theme}");
+        assert!(
+            html.contains(&format!("name=\"color-scheme\" content=\"{scheme}\"")),
+            "{theme}"
+        );
+        assert!(
+            css.contains(&format!(
+                "[data-theme=\"{theme}\"] {{\n  color-scheme: {scheme};"
+            )),
+            "{theme}"
+        );
+    }
+}
+
+/// The themes of the style sheet: the key and its variables.
+fn themes(css: &str) -> Vec<(String, std::collections::BTreeMap<String, String>)> {
+    css.split("[data-theme=\"")
+        .skip(1)
+        .filter_map(|part| {
+            let (key, rest) = part.split_once("\"] {")?;
+            let block = rest.split("\n}").next()?;
+            let variables = block
+                .lines()
+                .filter_map(|line| line.trim().strip_prefix("--")?.split_once(": "))
+                .map(|(name, value)| (name.to_owned(), value.trim_end_matches(';').to_owned()))
+                .collect();
+            Some((key.to_owned(), variables))
+        })
+        .collect()
+}
+
+/// Relative luminance of `#rrggbb`, by the WCAG 2 formula.
+fn luminance(color: &str) -> f64 {
+    let channel = |at: usize| {
+        let value = f64::from(u8::from_str_radix(&color[at..at + 2], 16).unwrap()) / 255.0;
+        if value <= 0.03928 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+}
+
+fn contrast(a: &str, b: &str) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+#[tokio::test]
+async fn every_theme_keeps_its_text_readable_on_its_own_surfaces() {
+    let h = harness().await;
+    let (_, _, css) = send(&h.router, Method::GET, "/static/theme.css", None, None).await;
+    let themes = themes(&css);
+    assert!(themes.len() >= 12);
+    for (key, variables) in &themes {
+        let color = |name: &str| {
+            let value = variables
+                .get(name)
+                .unwrap_or_else(|| panic!("{key} has no --{name}"));
+            assert!(
+                value.len() == 7 && value.starts_with('#'),
+                "{key} --{name}: {value}"
+            );
+            value.clone()
+        };
+        // The body of the glass, were nothing behind it.
+        let tint: Vec<u8> = variables["tint"]
+            .split(' ')
+            .map(|part| part.parse().unwrap())
+            .collect();
+        let tint = format!("#{:02x}{:02x}{:02x}", tint[0], tint[1], tint[2]);
+        let grounds = [
+            color("card"),
+            color("ground"),
+            color("ground-2"),
+            color("solid"),
+            tint,
+        ];
+        for ink in ["ink", "ink-2", "ink-3", "line", "good", "warn", "bad"] {
+            for ground in &grounds {
+                let ratio = contrast(&color(ink), ground);
+                assert!(ratio >= 4.5, "{key}: --{ink} on {ground} is {ratio:.2}");
+            }
+        }
+        for (ink, ground) in [("on-main", "main"), ("on-good", "good")] {
+            let ratio = contrast(&color(ink), &color(ground));
+            assert!(ratio >= 4.5, "{key}: --{ink} on --{ground} is {ratio:.2}");
+        }
+        // Every part of the material is said, so no theme borrows another's.
+        for name in [
+            "glow-a",
+            "glow-b",
+            "glow-c",
+            "tint-alpha",
+            "edge-hi",
+            "edge-lo",
+            "sheen",
+            "shadow",
+            "card-edge",
+            "field",
+            "hover",
+        ] {
+            assert!(variables.contains_key(name), "{key} has no --{name}");
+        }
+    }
 }
 
 #[tokio::test]

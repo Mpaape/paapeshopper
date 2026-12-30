@@ -88,7 +88,7 @@ fn past(shell: &Shell, past: &[PastSearch]) -> Html {
             ul.rail {
                 @for search in past {
                     li.past {
-                        a href=(Ask::new(&search.query).href()) {
+                        a.glass href=(Ask::new(&search.query).href()) {
                             div.mosaic data-photos=(search.photos.len()) {
                                 @for photo in &search.photos {
                                     span.plate { img src=(photo.as_str()) alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"; }
@@ -178,7 +178,7 @@ fn stores(stores: &[(String, Vec<String>)]) -> Html {
         html! {
             ul.departments {
                 @for (tag, names) in stores {
-                    li { a href=(department_href(tag, "")) { b { (tag) } span { (names.join(", ")) } } }
+                    li { a.glass href=(department_href(tag, "")) { b { (tag) } span { (names.join(", ")) } } }
                 }
             }
         },

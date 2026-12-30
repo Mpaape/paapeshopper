@@ -20,19 +20,38 @@ pub const APP_CSS: &str = include_str!("../static/style.css");
 pub const FONT: &[u8] = include_bytes!("../static/archivo.woff2");
 pub const FONT_LICENSE: &str = include_str!("../static/archivo-OFL.txt");
 
-/// The themes of `static/theme.css`: the key in the page and the name read.
-/// The first one is the default.
-pub const THEMES: [(&str, &str); 6] = [
-    ("cyberpunk", "Cyberpunk"),
-    ("claro", "Claro"),
-    ("oceano", "Oceano"),
-    ("aurora", "Aurora"),
-    ("rubi", "Rubi"),
-    ("grafite", "Grafite"),
+/// The themes of `static/theme.css`: the key in the page, the name read and
+/// whether its ground is light. The first one is the default.
+pub const THEMES: [(&str, &str, bool); 12] = [
+    ("cyberpunk", "Cyberpunk", false),
+    ("claro", "Claro", true),
+    ("oceano", "Oceano", false),
+    ("aurora", "Aurora", false),
+    ("rubi", "Rubi", false),
+    ("grafite", "Grafite", false),
+    ("ametista", "Ametista", false),
+    ("ambar", "Âmbar", false),
+    ("meianoite", "Meia-noite", false),
+    ("poente", "Poente", false),
+    ("gelo", "Gelo", true),
+    ("areia", "Areia", true),
 ];
 
 pub fn known_theme(key: &str) -> Option<&'static str> {
-    THEMES.iter().map(|(k, _)| *k).find(|known| *known == key)
+    THEMES
+        .iter()
+        .map(|(known, ..)| *known)
+        .find(|known| *known == key)
+}
+
+/// `light` or `dark`, for the parts the browser draws itself.
+fn color_scheme(theme: &str) -> &'static str {
+    let light = THEMES.iter().any(|(key, _, light)| *key == theme && *light);
+    if light {
+        "light"
+    } else {
+        "dark"
+    }
 }
 
 /// Changes with the files, so that a browser keeps them until they change.
@@ -125,7 +144,7 @@ fn document(title: &str, theme: &str, reload: bool, body: Html) -> Html {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover";
-                meta name="color-scheme" content=(if theme == "claro" { "light" } else { "dark" });
+                meta name="color-scheme" content=(color_scheme(theme));
                 title { (title) " · PaapeShopper" }
                 link rel="preload" href="/static/archivo.woff2" as="font" type="font/woff2" crossorigin;
                 link rel="stylesheet" href=(format!("/static/theme.css?v={version}"));
@@ -198,8 +217,9 @@ fn account_menu(shell: &Shell, current: &dyn Fn(&str) -> Option<&'static str>) -
             input type="hidden" name="_csrf" value=(shell.csrf);
             p.pop-title { "Tema" }
             div.swatches {
-                @for (key, name) in THEMES {
+                @for (key, name, light) in THEMES {
                     button.swatch type="submit" name="theme" value=(key) data-theme=(key)
+                        data-scheme=(if light { "light" } else { "dark" })
                         aria-pressed=(if shell.theme == key { "true" } else { "false" }) {
                         i {} (name)
                     }
@@ -530,5 +550,14 @@ mod tests {
         ] {
             assert_eq!(until(now, at), text);
         }
+    }
+
+    #[test]
+    fn a_theme_is_light_only_when_listed_so() {
+        assert_eq!(color_scheme("gelo"), "light");
+        assert_eq!(color_scheme("meianoite"), "dark");
+        assert_eq!(color_scheme("unknown"), "dark");
+        assert_eq!(known_theme("areia"), Some("areia"));
+        assert_eq!(known_theme("Areia"), None);
     }
 }

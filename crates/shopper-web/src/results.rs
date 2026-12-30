@@ -395,7 +395,7 @@ fn progress(shell: &Shell, ask: &Ask, results: &Results) -> Html {
                         }
                     }
                 }
-                div.stores-pop {
+                div.stores-pop.glass {
                     ul {
                         @for source in sources {
                             @let (tone, text) = store_state(source.status);
