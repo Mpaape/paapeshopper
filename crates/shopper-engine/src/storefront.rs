@@ -229,6 +229,9 @@ impl Engine {
                 .search_cards(&run.id)
                 .await
                 .map_err(EngineError::from)?;
+            if cards.is_empty() {
+                continue;
+            }
             past.push(PastSearch {
                 query: run.request.query,
                 at: run.created_at,

@@ -157,12 +157,12 @@ async fn login_sets_hardened_cookie_and_pages_require_a_session() {
     assert!(cookie.contains("HttpOnly"));
     assert!(cookie.contains("SameSite=Strict"));
 
-    // The explore page renders with the session and carries the security headers.
+    // The home page renders with the session and carries the security headers.
     let (status, headers, html) = send(&h.router, Method::GET, "/", Some(ADMIN), None).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(html.contains("Explorar"));
+    assert!(html.contains("O que você procura?"));
     assert!(html.contains("Loja Exemplo"));
-    assert!(html.contains("fixture"));
+    assert!(html.contains("anúncios inventados"));
     let csp = headers
         .get("content-security-policy")
         .unwrap()
@@ -181,78 +181,299 @@ async fn login_sets_hardened_cookie_and_pages_require_a_session() {
     assert!(!html.contains(ADMIN));
 }
 
-#[tokio::test]
-async fn search_form_creates_a_run_and_fragments_arrive_progressively() {
-    let h = harness().await;
-    let (_, _, html) = send(&h.router, Method::GET, "/", Some(ADMIN), None).await;
-    let csrf = extract_csrf(&html);
+/// Asks for the results of an address until the stores have all answered.
+async fn finished_results(router: &Router, uri: &str, token: &str) -> String {
+    for _ in 0..200 {
+        let (status, _, html) = send(router, Method::GET, uri, Some(token), None).await;
+        assert_eq!(status, StatusCode::OK, "{uri}");
+        if html.contains("data-running=\"false\"") {
+            return html;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("the search never finished");
+}
 
-    // Missing CSRF is refused and creates nothing.
+/// How many listings the counter of a filter promises.
+fn promised(html: &str, key: &str) -> usize {
+    let at = html
+        .find(&format!("data-key=\"{key}\""))
+        .unwrap_or_else(|| panic!("no filter {key}"));
+    let start = html[at..].find("<b>").unwrap() + at + 3;
+    let end = html[start..].find("</b>").unwrap() + start;
+    html[start..end].parse().unwrap()
+}
+
+fn offers(html: &str) -> usize {
+    html.matches("<article class=\"offer\"").count()
+}
+
+#[tokio::test]
+async fn a_search_is_its_address_and_filters_count_what_they_leave() {
+    let h = harness().await;
+    let all = finished_results(&h.router, "/search?q=snes", ADMIN).await;
+    assert!(all.contains("SNES original completo"));
+    assert!(all.contains("SNES usado com dois controles"));
+
+    // Every counter keeps its promise, in the page the filter opens.
+    for key in [
+        "store:loja-exemplo",
+        "store:classificados-exemplo",
+        "condition:used",
+        "condition:new",
+        "condition:for_parts",
+        "place:RJ",
+        "tag:Games",
+    ] {
+        let (facet, value) = key.split_once(':').unwrap();
+        let html =
+            finished_results(&h.router, &format!("/search?q=snes&{facet}={value}"), ADMIN).await;
+        assert_eq!(offers(&html), promised(&all, key), "{key}");
+        // The active filter comes off with one link, back to the same search.
+        assert!(
+            html.contains("class=\"chip\" href=\"/search?q=snes\""),
+            "{key}"
+        );
+    }
+
+    // Two filters narrow each other; what has no price is named, not dropped
+    // in silence nor taken for zero.
+    let narrowed = finished_results(
+        &h.router,
+        "/search?q=snes&condition=used&condition=for_parts&max=250,00",
+        ADMIN,
+    )
+    .await;
+    assert!(narrowed.contains("SNES usado com dois controles"));
+    assert!(!narrowed.contains("SNES novo lacrado"));
+    assert!(narrowed.contains("sem preço"));
+    assert!(narrowed.contains("fora da faixa"));
+
+    // The whole evening of filters was one search: the stores were asked once.
+    let principal = h.engine.authenticate(ADMIN).await.unwrap().unwrap();
+    assert_eq!(
+        h.engine.list_history(&principal, 10).await.unwrap().len(),
+        1
+    );
+
+    // A script is given only the part that changes; nobody else gets it.
+    let request = Request::builder()
+        .uri("/search?q=snes&condition=new")
+        .header("cookie", format!("shopper_session={ADMIN}"))
+        .header("x-part", "results")
+        .body(Body::empty())
+        .unwrap();
+    let response = h.router.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.headers().get("vary").unwrap(), "x-part");
+    let part = response.into_body().collect().await.unwrap().to_bytes();
+    let part = String::from_utf8_lossy(&part);
+    assert!(part.starts_with("<div class=\"shop\" id=\"results\""));
+    let request = Request::builder()
+        .uri("/search?q=snes")
+        .header("x-part", "results")
+        .body(Body::empty())
+        .unwrap();
+    let response = h.router.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn asking_the_stores_again_needs_the_form_and_other_peoples_searches_stay_theirs() {
+    let h = harness().await;
+    let html = finished_results(&h.router, "/search?q=snes", ADMIN).await;
+    let csrf = extract_csrf(&html);
+    let operator = h.engine.authenticate(ADMIN).await.unwrap().unwrap();
+
     let (status, _, html) = send(
         &h.router,
         Method::POST,
-        "/ui/search",
+        "/ui/search/renew",
         Some(ADMIN),
-        Some("query=snes&source=loja-exemplo"),
+        Some("q=snes"),
     )
     .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert!(html.contains("recarregue"));
-    let principal = h.engine.authenticate(ADMIN).await.unwrap().unwrap();
-    assert!(h
-        .engine
-        .list_history(&principal, 10)
-        .await
-        .unwrap()
-        .is_empty());
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(html.contains("Recarregue"));
+    assert_eq!(h.engine.list_history(&operator, 10).await.unwrap().len(), 1);
 
-    // Valid form: percent-encoded repeated source fields and pt-BR price.
-    let form = format!(
-        "_csrf={csrf}&query=snes+original&source=loja-exemplo&source=classificados-exemplo&max_price=250%2C00&condition=used&order=relevance"
-    );
+    let form = format!("_csrf={csrf}&q=snes&back=https://example.org/");
     let (status, headers, _) = send(
         &h.router,
         Method::POST,
-        "/ui/search",
+        "/ui/search/renew",
         Some(ADMIN),
         Some(&form),
     )
     .await;
     assert_eq!(status, StatusCode::SEE_OTHER);
-    let target = location(&headers);
-    assert!(target.starts_with("/search/srch_"), "target: {target}");
+    // Never to another site.
+    assert_eq!(location(&headers), "/search?q=snes");
+    assert_eq!(h.engine.list_history(&operator, 10).await.unwrap().len(), 2);
 
-    // Result page + fragment polling converge to a terminal state with 3 cards.
-    let (status, _, mut html) = send(&h.router, Method::GET, &target, Some(ADMIN), None).await;
-    assert_eq!(status, StatusCode::OK);
-    assert!(html.contains("/static/app.js"));
-    let fragment_uri = format!(
-        "/ui/search/{}/fragment",
-        target.trim_start_matches("/search/")
-    );
-    for _ in 0..100 {
-        let (status, _, fragment) =
-            send(&h.router, Method::GET, &fragment_uri, Some(ADMIN), None).await;
-        assert_eq!(status, StatusCode::OK);
-        html = fragment;
-        if html.contains("data-terminal=\"true\"") {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    // An address by number leads to the one by words, only for its owner.
+    let run = h.engine.open_search(&operator, "snes").await.unwrap();
+    let old = format!("/search/{}", run.id);
+    let (status, headers, _) = send(&h.router, Method::GET, &old, Some(ADMIN), None).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(location(&headers), "/search?q=snes");
+    let (_, theirs) = h
+        .engine
+        .create_token(
+            PersonId::parse("bia").unwrap(),
+            "web".into(),
+            Scope::ALL.to_vec(),
+        )
+        .await
+        .unwrap();
+    let (status, _, _) = send(&h.router, Method::GET, &old, Some(&theirs), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (_, _, home) = send(&h.router, Method::GET, "/", Some(&theirs), None).await;
+    assert!(!home.contains("snes"), "another person's search is shown");
+}
+
+#[tokio::test]
+async fn a_search_is_kept_and_watched_with_the_filters_it_can_hold() {
+    let h = harness().await;
+    let address = "/search?q=snes&condition=used&max=300&shipping=unknown";
+    let html = finished_results(&h.router, address, ADMIN).await;
+    assert!(html.contains("não guardam: frete"));
+    let csrf = extract_csrf(&html);
+    let back: String = url_encode(address);
+    let form = format!("_csrf={csrf}&action=add&back={back}");
+    let (status, _, _) = send(
+        &h.router,
+        Method::POST,
+        "/ui/saved",
+        Some(ADMIN),
+        Some(&form),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let (_, _, home) = send(&h.router, Method::GET, "/", Some(ADMIN), None).await;
+    assert!(home.contains("/search?q=snes&amp;condition=used&amp;max=300"));
+
+    let ask = url_encode("/search?q=snes&condition=used&max=300");
+    let form = format!("_csrf={csrf}&kind=query&interval_seconds=3600&ask={ask}");
+    send(
+        &h.router,
+        Method::POST,
+        "/ui/watches",
+        Some(ADMIN),
+        Some(&form),
+    )
+    .await;
+    let operator = h.engine.authenticate(ADMIN).await.unwrap().unwrap();
+    let watches = h.engine.list_watches(&operator).await.unwrap();
+    let filters = &watches[0].query.as_ref().unwrap().filters;
+    assert_eq!(filters.max_price.as_ref().unwrap().minor_units(), 30_000);
+    assert_eq!(filters.conditions, vec![shopper_domain::Condition::Used]);
+
+    let form = format!("_csrf={csrf}&action=remove&back={ask}");
+    send(
+        &h.router,
+        Method::POST,
+        "/ui/saved",
+        Some(ADMIN),
+        Some(&form),
+    )
+    .await;
+    assert!(h
+        .engine
+        .list_saved_searches(&operator)
+        .await
+        .unwrap()
+        .is_empty());
+}
+
+fn url_encode(text: &str) -> String {
+    text.bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() {
+                char::from(b).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_theme_is_one_of_the_known_ones_and_stays_in_the_browser() {
+    let h = harness().await;
+    let (_, _, html) = send(&h.router, Method::GET, "/", Some(ADMIN), None).await;
+    assert!(html.contains("data-theme=\"cyberpunk\""));
+    let csrf = extract_csrf(&html);
+    let pick = |theme: &str| format!("_csrf={csrf}&theme={theme}");
+    let (status, headers, _) = send(
+        &h.router,
+        Method::POST,
+        "/ui/theme",
+        Some(ADMIN),
+        Some(&pick("claro")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let cookie = headers.get("set-cookie").unwrap().to_str().unwrap();
+    assert!(cookie.starts_with("shopper_theme=claro;"));
+    let (_, headers, _) = send(
+        &h.router,
+        Method::POST,
+        "/ui/theme",
+        Some(ADMIN),
+        Some(&pick("other")),
+    )
+    .await;
+    assert!(headers.get("set-cookie").is_none());
+
+    // The page wears it, and every theme offered exists in the style sheet.
+    let request = Request::builder()
+        .uri("/")
+        .header(
+            "cookie",
+            format!("shopper_session={ADMIN}; shopper_theme=claro"),
+        )
+        .body(Body::empty())
+        .unwrap();
+    let response = h.router.clone().oneshot(request).await.unwrap();
+    let html = response.into_body().collect().await.unwrap().to_bytes();
+    let html = String::from_utf8_lossy(&html).into_owned();
+    assert!(html.contains("<html lang=\"pt-BR\" data-theme=\"claro\""));
+    let (_, _, css) = send(&h.router, Method::GET, "/static/theme.css", None, None).await;
+    let mut offered = 0;
+    for part in html.split("name=\"theme\" value=\"").skip(1) {
+        let key = part.split('"').next().unwrap();
+        assert!(css.contains(&format!("[data-theme=\"{key}\"]")), "{key}");
+        offered += 1;
     }
-    assert!(
-        html.contains("data-terminal=\"true\""),
-        "fragment never became terminal"
-    );
-    assert!(html.contains("SNES original completo"));
-    assert!(html.contains("SNES Original completo com manuais"));
-    assert!(html.contains("SNES usado com dois controles"));
-    assert!(html.contains("excluded_unknown_price"));
-    assert!(html.contains("price_max"));
-    assert!(html.contains("completa"));
-    // Unauthenticated fragment requests are refused.
-    let (status, _, _) = send(&h.router, Method::GET, &fragment_uri, None, None).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert!(offered >= 2);
+}
+
+#[tokio::test]
+async fn signing_in_goes_back_to_the_page_asked_for_and_never_elsewhere() {
+    let h = harness().await;
+    let (status, headers, _) = send(
+        &h.router,
+        Method::GET,
+        "/search?q=snes&condition=used",
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let login = location(&headers);
+    assert_eq!(login, "/login?next=%2Fsearch%3Fq%3Dsnes%26condition%3Dused");
+    let (_, _, html) = send(&h.router, Method::GET, &login, None, None).await;
+    assert!(html.contains("name=\"next\" value=\"/search?q=snes&amp;condition=used\""));
+    for (next, goes) in [
+        ("%2Fsearch%3Fq%3Dsnes", "/search?q=snes"),
+        ("%2F%2Fexample.org", "/"),
+        ("%2F%5Cexample.org", "/"),
+        ("https%3A%2F%2Fexample.org", "/"),
+    ] {
+        let form = format!("token={ADMIN}&next={next}");
+        let (_, headers, _) = send(&h.router, Method::POST, "/login", None, Some(&form)).await;
+        assert_eq!(location(&headers), goes);
+    }
 }
 
 #[tokio::test]
@@ -281,35 +502,7 @@ async fn listing_content_with_scripts_and_markup_stays_inert() {
     std::fs::write(&detail, html).unwrap();
     let h = harness_with(root).await;
 
-    let (_, _, index) = send(&h.router, Method::GET, "/", Some(ADMIN), None).await;
-    let csrf = extract_csrf(&index);
-    let form = format!("_csrf={csrf}&query=snes&source=loja-exemplo");
-    let (_, headers, _) = send(
-        &h.router,
-        Method::POST,
-        "/ui/search",
-        Some(ADMIN),
-        Some(&form),
-    )
-    .await;
-    let target = location(&headers);
-    let search_id = target.trim_start_matches("/search/").to_owned();
-    let mut fragment = String::new();
-    for _ in 0..100 {
-        let (_, _, text) = send(
-            &h.router,
-            Method::GET,
-            &format!("/ui/search/{search_id}/fragment"),
-            Some(ADMIN),
-            None,
-        )
-        .await;
-        fragment = text;
-        if fragment.contains("data-terminal=\"true\"") {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    }
+    let fragment = finished_results(&h.router, "/search?q=snes&store=loja-exemplo", ADMIN).await;
     assert!(
         fragment.contains("&lt;script&gt;alert('xss')&lt;/script&gt; SNES usado"),
         "escaped title missing: {fragment}"
@@ -319,7 +512,7 @@ async fn listing_content_with_scripts_and_markup_stays_inert() {
     // Extract the listing id of the hostile listing and open its detail page.
     let marker = "href=\"/listings/";
     let title_pos = fragment
-        .find("&lt;script&gt;alert('xss')")
+        .find(">&lt;script&gt;alert('xss')")
         .expect("hostile title in fragment");
     let link_pos = fragment[..title_pos].rfind(marker).expect("listing link") + marker.len();
     let end = fragment[link_pos..].find('"').unwrap() + link_pos;
@@ -357,34 +550,9 @@ async fn forms_write_favorites_watches_and_alerts_with_csrf() {
     let _ = principal;
     let (_, _, index) = send(&h.router, Method::GET, "/", Some(&token), None).await;
     let csrf = extract_csrf(&index);
-    let form = format!("_csrf={csrf}&query=snes&source=loja-exemplo");
-    let (_, headers, _) = send(
-        &h.router,
-        Method::POST,
-        "/ui/search",
-        Some(&token),
-        Some(&form),
-    )
-    .await;
-    let search_id = location(&headers).trim_start_matches("/search/").to_owned();
-    let mut fragment = String::new();
-    for _ in 0..100 {
-        let (_, _, text) = send(
-            &h.router,
-            Method::GET,
-            &format!("/ui/search/{search_id}/fragment"),
-            Some(&token),
-            None,
-        )
-        .await;
-        fragment = text;
-        if fragment.contains("data-terminal=\"true\"") {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    }
+    let fragment = finished_results(&h.router, "/search?q=snes&store=loja-exemplo", &token).await;
     // Pick the SNES used listing (R$ 220) from the fragment link order.
-    let card_start = fragment.find("SNES usado com dois controles").unwrap();
+    let card_start = fragment.find(">SNES usado com dois controles<").unwrap();
     let href_marker = "href=\"/listings/";
     let link_start = fragment[..card_start].rfind(href_marker).unwrap() + href_marker.len();
     let link_end = fragment[link_start..].find('"').unwrap() + link_start;
@@ -403,7 +571,9 @@ async fn forms_write_favorites_watches_and_alerts_with_csrf() {
     assert!(detail_html.contains("SNES usado com dois controles"));
     assert!(detail_html.contains("Monitorar preço"));
     assert!(!detail_html.contains("10x"));
-    assert!(detail_html.contains("3x de R$ 73,33 BRL"));
+    assert!(detail_html.contains("3x de R$ 73,33"));
+    // The source prints no previous price, so there is no discount.
+    assert!(!detail_html.contains("class=\"off\""));
 
     // Favorite without CSRF -> 403 and nothing saved.
     let (status, _, _) = send(
@@ -434,7 +604,7 @@ async fn forms_write_favorites_watches_and_alerts_with_csrf() {
     let (_, _, favorites_html) =
         send(&h.router, Method::GET, "/favorites", Some(&token), None).await;
     assert!(favorites_html.contains("SNES usado com dois controles"));
-    assert!(favorites_html.contains("remover"));
+    assert!(favorites_html.contains("name=\"action\" value=\"remove\""));
 
     // Collection create + add via the detail form.
     let (status, _, _) = send(
@@ -464,7 +634,7 @@ async fn forms_write_favorites_watches_and_alerts_with_csrf() {
     assert_eq!(status, StatusCode::SEE_OTHER);
     assert_eq!(location(&headers), "/monitors");
     let (_, _, monitors_html) = send(&h.router, Method::GET, "/monitors", Some(&token), None).await;
-    assert!(monitors_html.contains("preço abaixo de"));
+    assert!(monitors_html.contains("Preço abaixo de"));
     assert!(monitors_html.contains("SNES usado com dois controles"));
     let watches = h.engine.list_watches(&ana).await.unwrap();
     assert_eq!(watches.len(), 1);
@@ -482,7 +652,7 @@ async fn forms_write_favorites_watches_and_alerts_with_csrf() {
     assert_eq!(status, StatusCode::SEE_OTHER);
     let (_, _, alerts_html) = send(&h.router, Method::GET, "/alerts", Some(&token), None).await;
     assert!(alerts_html.contains("SNES usado com dois controles"));
-    assert!(alerts_html.contains("marcar como lido"));
+    assert!(alerts_html.contains("Marcar como lido"));
     let alerts = h.engine.list_alerts(&ana, true, 10).await.unwrap();
     let alert_id = alerts[0].occurrence.id.to_string();
     let (status, _, _) = send(
@@ -532,17 +702,6 @@ async fn sources_accounts_and_admin_pages_render_honestly_and_actions_are_audite
     .await;
     assert!(filtered.contains("OLX"));
     assert!(!filtered.contains("Mercado Livre"));
-    let body = format!("_csrf={csrf}&query=snes&source=loja-exemplo&tag=Games");
-    let (status, _, _) = send(
-        &h.router,
-        Method::POST,
-        "/ui/search",
-        Some(ADMIN),
-        Some(&body),
-    )
-    .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-
     // Disable and re-enable through the UI; both are audited.
     let (status, _, _) = send(
         &h.router,
@@ -580,4 +739,254 @@ async fn sources_accounts_and_admin_pages_render_honestly_and_actions_are_audite
     let (status, _, html) = send(&h.router, Method::GET, "/nope", Some(ADMIN), None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(html.contains("Página não encontrada"));
+}
+
+// ---------------------------------------------------------------------------
+// The sign-in of paapeOS
+// ---------------------------------------------------------------------------
+
+const PROOF: &str = "invented-proxy-proof-0123456789-abcdef";
+const PROXY: &str = "192.0.2.10:40000";
+
+struct Behind {
+    harness: Harness,
+    router: Router,
+}
+
+/// The same server, told to believe one proxy.
+async fn behind_a_proxy() -> Behind {
+    let harness = harness().await;
+    let router = shopper_web::routes_with(shopper_web::WebConfig {
+        trust: Some(shopper_web::ProxyTrust::new("192.0.2.10", PROOF).unwrap()),
+        paapeos_url: Some("https://paapeos.example.org".into()),
+    })
+    .with_state(harness.engine.clone());
+    Behind { harness, router }
+}
+
+async fn from(
+    router: &Router,
+    peer: &str,
+    headers: &[(&str, &str)],
+    method: Method,
+    uri: &str,
+    form: Option<&str>,
+) -> (StatusCode, axum::http::HeaderMap, String) {
+    let mut builder =
+        Request::builder()
+            .method(method)
+            .uri(uri)
+            .extension(axum::extract::ConnectInfo(
+                peer.parse::<std::net::SocketAddr>().unwrap(),
+            ));
+    for (name, value) in headers {
+        builder = builder.header(*name, *value);
+    }
+    let body = match form {
+        Some(form) => {
+            builder = builder.header("content-type", "application/x-www-form-urlencoded");
+            Body::from(form.to_owned())
+        }
+        None => Body::empty(),
+    };
+    let response = router
+        .clone()
+        .oneshot(builder.body(body).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let headers = response.headers().clone();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        headers,
+        String::from_utf8_lossy(&bytes).into_owned(),
+    )
+}
+
+#[tokio::test]
+async fn a_name_from_anywhere_but_the_proxy_is_ignored() {
+    let b = behind_a_proxy().await;
+    // Another machine knows even the proof: its word is not read at all.
+    for (peer, headers) in [
+        (
+            "192.0.2.11:40000",
+            vec![("remote-user", "ana"), ("x-shopper-proxy-proof", PROOF)],
+        ),
+        (PROXY, vec![("x-shopper-proxy-proof", PROOF)]),
+        (PROXY, vec![]),
+    ] {
+        let (status, answer, _) = from(&b.router, peer, &headers, Method::GET, "/", None).await;
+        assert_eq!(status, StatusCode::SEE_OTHER);
+        assert_eq!(location(&answer), "/login");
+    }
+    // A connection whose address is not known is nobody's either.
+    let request = Request::builder()
+        .uri("/")
+        .header("remote-user", "ana")
+        .header("x-shopper-proxy-proof", PROOF)
+        .body(Body::empty())
+        .unwrap();
+    let response = b.router.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    // Off by default: the same words of the same proxy mean nothing.
+    let (status, answer, _) = from(
+        &b.harness.router,
+        PROXY,
+        &[("remote-user", "ana"), ("x-shopper-proxy-proof", PROOF)],
+        Method::GET,
+        "/",
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(location(&answer), "/login");
+
+    // The own sign-in still works beside it.
+    let cookie = format!("shopper_session={ADMIN}");
+    let (status, _, html) = from(
+        &b.router,
+        "192.0.2.11:40000",
+        &[("cookie", &cookie), ("remote-user", "ana")],
+        Method::GET,
+        "/",
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("operator"));
+}
+
+#[tokio::test]
+async fn a_forged_or_missing_proof_is_refused_even_with_a_good_cookie() {
+    let b = behind_a_proxy().await;
+    let cookie = format!("shopper_session={ADMIN}");
+    for proof in [
+        None,
+        Some(""),
+        Some("invented-proxy-proof-0123456789-abcdeX"),
+        Some("invented-proxy-proof"),
+    ] {
+        let mut headers = vec![("remote-user", "ana"), ("cookie", cookie.as_str())];
+        if let Some(proof) = proof {
+            headers.push(("x-shopper-proxy-proof", proof));
+        }
+        for path in ["/", "/favorites", "/search?q=snes"] {
+            let (status, _, html) = from(&b.router, PROXY, &headers, Method::GET, path, None).await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{proof:?} {path}");
+            assert!(!html.contains(PROOF));
+        }
+    }
+}
+
+#[tokio::test]
+async fn two_people_of_paapeos_have_two_profiles_and_leave_through_paapeos() {
+    let b = behind_a_proxy().await;
+    let ana = [("remote-user", "ana"), ("x-shopper-proxy-proof", PROOF)];
+    let bia = [
+        ("remote-user", "bia"),
+        ("remote-groups", "operator"),
+        ("x-shopper-proxy-proof", PROOF),
+    ];
+    let operator = [
+        ("remote-user", "operator"),
+        ("x-shopper-proxy-proof", PROOF),
+    ];
+    let mut html = String::new();
+    for _ in 0..200 {
+        let (status, _, page) =
+            from(&b.router, PROXY, &ana, Method::GET, "/search?q=snes", None).await;
+        assert_eq!(status, StatusCode::OK);
+        html = page;
+        if html.contains("data-running=\"false\"") {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(html.contains("Entrou pelo paapeOS"));
+    assert!(!html.contains(PROOF));
+    let csrf = extract_csrf(&html);
+    let at = html.find("name=\"listing_id\" value=\"").unwrap() + 25;
+    let id = html[at..].split('"').next().unwrap().to_owned();
+    let form = format!("_csrf={csrf}&action=add&listing_id={id}");
+
+    // The form of one person is worth nothing in the hands of another.
+    let (status, _, _) = from(
+        &b.router,
+        PROXY,
+        &bia,
+        Method::POST,
+        "/ui/favorites",
+        Some(&form),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _, _) = from(
+        &b.router,
+        PROXY,
+        &ana,
+        Method::POST,
+        "/ui/favorites",
+        Some(&form),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+
+    let mine = format!("/listings/{id}");
+    for (who, sees) in [(&ana[..], true), (&bia[..], false), (&operator[..], false)] {
+        let (_, _, html) = from(&b.router, PROXY, who, Method::GET, "/favorites", None).await;
+        assert_eq!(html.contains(&mine), sees, "{who:?}");
+        let (_, _, html) = from(&b.router, PROXY, who, Method::GET, "/", None).await;
+        assert_eq!(html.contains("Continue procurando"), sees, "{who:?}");
+    }
+    // Neither does the operator token, although one of them has its name.
+    let token = b.harness.engine.authenticate(ADMIN).await.unwrap().unwrap();
+    assert!(b
+        .harness
+        .engine
+        .list_favorites(&token)
+        .await
+        .unwrap()
+        .is_empty());
+
+    // The role of paapeOS decides who manages the stores.
+    let (_, _, html) = from(&b.router, PROXY, &ana, Method::GET, "/sources", None).await;
+    assert!(!html.contains("desabilitar"));
+    let (_, _, html) = from(&b.router, PROXY, &bia, Method::GET, "/sources", None).await;
+    assert!(html.contains("desabilitar"));
+
+    // Signing out ends the own cookie and says where the door is.
+    let (status, headers, html) =
+        from(&b.router, PROXY, &ana, Method::POST, "/logout", Some("")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("Sair pelo paapeOS"));
+    assert!(html.contains("https://paapeos.example.org"));
+    assert!(headers
+        .get("set-cookie")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .contains("Max-Age=0"));
+    // Out of paapeOS the proxy sends no name, and the shop is closed.
+    let (status, answer, _) = from(&b.router, PROXY, &[], Method::GET, "/favorites", None).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(location(&answer), "/login?next=%2Ffavorites");
+}
+
+#[tokio::test]
+async fn signing_out_of_the_own_sign_in_closes_the_session() {
+    let h = harness().await;
+    let (status, headers, _) =
+        send(&h.router, Method::POST, "/logout", Some(ADMIN), Some("")).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(location(&headers), "/login");
+    let cookies: Vec<_> = headers
+        .get_all("set-cookie")
+        .iter()
+        .map(|c| c.to_str().unwrap().to_owned())
+        .collect();
+    assert!(cookies
+        .iter()
+        .any(|c| c.starts_with("shopper_session=;") && c.contains("Max-Age=0")));
 }

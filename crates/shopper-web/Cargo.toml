@@ -13,6 +13,7 @@ shopper-engine = { path = "../shopper-engine" }
 axum = { version = "0.8", default-features = false, features = ["http1", "query", "tokio"] }
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 maud = "0.28"
+ipnet = "2"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

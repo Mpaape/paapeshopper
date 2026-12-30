@@ -3,6 +3,7 @@ id: loja-exemplo
 name: Loja Exemplo
 version: 0.1.0
 type: retail
+tags: [Games]
 domains: ["loja-exemplo.example.invalid"]
 policy:
   access_basis: public_html
