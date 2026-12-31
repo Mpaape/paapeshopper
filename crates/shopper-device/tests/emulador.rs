@@ -75,6 +75,9 @@ impl Android for Filmed<'_> {
     async fn locked(&self) -> anyhow::Result<bool> {
         self.adb.locked().await
     }
+    async fn online(&self) -> anyhow::Result<bool> {
+        self.adb.online().await
+    }
     async fn open(&self, address: &str, package: &str) -> anyhow::Result<()> {
         self.adb.open(address, package).await
     }
@@ -165,32 +168,66 @@ async fn search(
     (outcome, told.0.into_inner().unwrap())
 }
 
+/// Whether these words come to the screen. Nothing is opened again meanwhile.
+async fn comes(android: &Adb, words: &str) -> bool {
+    for _ in 0..15 {
+        android.pause(Duration::from_secs(2)).await;
+        let tree = android.tree().await.unwrap().unwrap_or_default();
+        if tree.contains(words) {
+            return true;
+        }
+    }
+    false
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs an emulator"]
 async fn a_whole_list_is_read_on_an_android_without_an_account() {
-    let cart = page().await;
     let serial = std::env::var("ANDROID_SERIAL").unwrap_or_else(|_| "emulator-5554".into());
+    let outcome = tokio::spawn(whole_list(serial.clone())).await;
+    if let Err(error) = outcome {
+        // Nobody is at this computer: what was in front goes to its log.
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/emulador/tela.sh");
+        let told = std::process::Command::new("bash")
+            .arg(script)
+            .env("ANDROID_SERIAL", serial)
+            .status();
+        println!("tela.sh: {told:?}");
+        std::panic::resume_unwind(error.into_panic());
+    }
+}
+
+async fn whole_list(serial: String) {
     let android = Adb::new("adb", &serial).unwrap();
     assert!(android.applications().await.unwrap().is_ok());
 
-    // An Android just started takes a while to have a network.
-    let mut ready = false;
-    for _ in 0..30 {
-        let (address, browser) = (
-            "http://10.0.2.2:8099/?q=espera",
-            "org.chromium.webview_shell",
-        );
-        android.open(address, browser).await.unwrap();
-        android.pause(Duration::from_secs(4)).await;
-        let tree = android.tree().await.unwrap().unwrap_or_default();
-        ready = tree.contains("Produto inventado");
-        if ready {
+    // The first screen of a clean Android sets up its network, and an
+    // application opened over it leaves the Android without one.
+    let mut online = false;
+    for _ in 0..60 {
+        online = android.online().await.unwrap();
+        if online {
             break;
         }
+        android.pause(Duration::from_secs(2)).await;
     }
-    assert!(ready, "the page never opened");
+    assert!(online, "the Android never had a network");
 
-    let (outcome, reports) = search(&android, "café em grãos", 2).await;
+    // Nobody serves the page yet. Once somebody does, the same address opened
+    // again is the page, and not the error the browser had.
+    let (app, words) = (invented(), "café em grãos");
+    let address = app.search_url(words);
+    android.open(&address, &app.package).await.unwrap();
+    assert!(comes(&android, "net::ERR_").await, "no error to begin with");
+    let cart = page().await;
+    android.open(&address, &app.package).await.unwrap();
+    assert!(
+        comes(&android, "Produto inventado").await,
+        "the page never opened"
+    );
+
+    // The links are read from the same address, opened a second time.
+    let (outcome, reports) = search(&android, words, 2).await;
     // Enough to see what went wrong on a computer nobody is at.
     for report in &reports {
         let read = report.offers.iter().map(|offer| offer.key);

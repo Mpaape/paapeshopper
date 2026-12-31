@@ -6,6 +6,16 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A device with Android 10 or newer opens each search anew. The address an
+  application was started with, opened again, only brought it to the front as it
+  was: with the error of a network that had been out, or with the list where it
+  was left, and then no link was read.
+- A device without a network, as one that has just started, waits for it before
+  it opens the application of a store. The error the application shows would be
+  taken for a screen not known, and the store would stop until a person came.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added

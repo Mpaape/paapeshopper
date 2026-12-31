@@ -9,7 +9,11 @@ folder=$(mktemp -d)
 export PAAPESHOPPER_APARELHOS="$folder/aparelhos.json"
 loja=http://127.0.0.1:8787
 
-trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+over() {
+  [ "$1" = 0 ] || bash crates/shopper-device/tests/emulador/tela.sh || true
+  kill $(jobs -p) 2>/dev/null || true
+}
+trap 'over $?' EXIT
 db="$folder/shopper.db"
 token=$(paapeshopperd --db "$db" token create --person ana --label teste --scopes all | sed -n 's/^token: *//p')
 paapeshopperd --db "$db" serve --sources sources --web-base-url "$loja" >"$folder/loja.log" 2>&1 &

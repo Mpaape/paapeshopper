@@ -125,6 +125,7 @@ O andamento fica em `journalctl --user -u paapeshopper-aparelho`.
 | O programa responde, mas o Android não | Confira o cabo, ou espere o aparelho reiniciar |
 | A tela está bloqueada | Desbloqueie e veja o item 5 do primeiro passo |
 | Parada, espera você | A loja pediu uma verificação, a conta saiu ou a tela mudou. Resolva no aparelho e toque em "Já resolvi no aparelho" |
+| no registro, o Android está sem rede | Ligue o Wi-Fi do aparelho: sem rede ele não abre a loja |
 | no registro, `INJECT_EVENTS` | Falta a Depuração USB (configurações de segurança), num Xiaomi |
 
 Não use o aparelho enquanto ele busca: outra tela no meio da lista faz a loja
