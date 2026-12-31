@@ -1,0 +1,36 @@
+schema_version: 1
+id: novo-mundo
+name: "Novo Mundo"
+version: 0.1.0
+type: retail
+domains: ["www.novomundo.com.br", "novomundo.com.br"]
+image_domains: ["novomundo.fbitsstatic.net"]
+ask: "geladeira"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 1500
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 3000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /busca
+      query:
+        busca: { from: query.text }
+    items: { css: "div.spot" }
+    max_items: 24
+    # With nothing found it still shows offers of other things.
+    no_results: { css: ".page__catalog-empty" }
+    fields:
+      native_id: { css: "div.spot", attr: data-id, required: true }
+      title: { css: "div.spot__info h3", required: true, transform: [collapse_whitespace, trim] }
+      url: { css: "div.spot__info a", attr: href, transform: absolute_url }
+      price: { css: ".product__price-value b", transform: { type: money, locale: pt-BR, currency: BRL } }
+      previous_price: { css: ".product__price s", transform: [{ type: regex_extract, pattern: '([\d.]+,\d{2})' }, { type: money, locale: pt-BR, currency: BRL }] }
+      installments: { css: ".product__installment p", transform: { type: installments, locale: pt-BR, currency: BRL } }
+      image: { css: "div.spot__image img", attr: src, transform: absolute_url }

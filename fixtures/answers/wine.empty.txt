@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="pt-br"><body>
+<div class="ProductList-content--no-results-search"><h2>Não encontramos resultados</h2></div>
+<article class="ProductDisplay">
+ <img class="CartItem-image" data-sku="32368" data-fullprice="44.90" data-saleprice="32.82" data-src="https://www.wine.com.br/cdn-cgi/image/f=png,h=176,q=99/assets-images/produtos/32368-01.png" alt="">
+ <div class="ProductDisplay-name"><a href="/vinhos/condor-peak-red-blend-2026/prod32368.html"><h2>Condor Peak Red Blend 2026</h2></a></div>
+</article>
+</body></html>

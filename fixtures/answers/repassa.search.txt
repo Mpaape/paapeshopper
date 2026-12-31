@@ -1,0 +1,20 @@
+{
+ "data": [
+  {
+   "id": 198095015,
+   "name": "Vestido Dress to",
+   "price": 183.9,
+   "images": [
+    "https://alvaro-br-prod.s3.amazonaws.com/products/2026/08/26/198095015/ai-photo-6ebdea4e-605f-44b0-830e-3a971b4a47dd.png"
+   ]
+  },
+  {
+   "id": 173871006,
+   "name": "Vestido Dress to",
+   "price": 156.9,
+   "images": [
+    "https://alvaro-br-prod.s3.amazonaws.com/products/2026/10/16/173871006/ai-photo-2792209f-fecb-4a78-81cb-e41c3fe744b7.png"
+   ]
+  }
+ ]
+}

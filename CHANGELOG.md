@@ -8,8 +8,7 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ### Added
 
-- Stores that had nobody finishing their check are being checked one by one.
-  The catalogue says, with `needs_device`, when only the store's application on
+- Every store still waiting in the catalogue was checked. The catalogue says, with `needs_device`, when only the store's application on
   a signed-in telephone would show what it sells.
 - Alibaba is searched. Its prices come in euros, wholesale, from the least
   quantity.
@@ -17,6 +16,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
   off.
 - Sold, Freitas Leiloeiro and Sebo do Messias are searched. A manifest may name
   with `empty_redirect` where a store sends a word it has nothing for.
+- Le Biscuit, Britânia, Philco and Fila are searched and come turned off; Novo
+  Mundo, Wine and Repassa are searched. 85 stores are searched in all.
 
 ### Fixed
 

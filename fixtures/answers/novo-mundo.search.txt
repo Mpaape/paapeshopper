@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="pt-br"><body>
+<div class="spot" data-id="356861">
+ <div class="spot__image"><a href="/produto/geladeira-electrolux-frost-free-492l-ib7s-inox-bivolt-164708"><img src="https://novomundo.fbitsstatic.net/img/p/geladeira-electrolux-frost-free-492l-ib7s-inox-bivolt-164708/356861-1.jpg?w=262&h=262&v=202610311515" alt="Imagem do produto"></a></div>
+ <div class="spot__info"><a href="/produto/geladeira-electrolux-frost-free-492l-ib7s-inox-bivolt-164708"><h3>Geladeira Electrolux Frost Free 492L IB7S Inox-Bivolt</h3>
+  <div class="product__price"><s>De: R$ 6.099,00</s> <div class="product__price-value"><p>Por: <b>R$ 4.299,00</b></p><div class="product__installment"><p>em até <b>10x</b> de <b>R$ 429,90</b> sem juros</p></div></div></div></a></div>
+</div>
+<div class="spot" data-id="356860">
+ <div class="spot__image"><a href="/produto/geladeira-electrolux-frost-free-492l-ib7-branco-bivolt-164707"><img src="https://novomundo.fbitsstatic.net/img/p/geladeira-electrolux-frost-free-492l-ib7-branco-bivolt-164707/356860-5.jpg?w=262&h=262&v=202611301115" alt="Imagem do produto"></a></div>
+ <div class="spot__info"><a href="/produto/geladeira-electrolux-frost-free-492l-ib7-branco-bivolt-164707"><h3>Geladeira Electrolux Frost Free 492L IB7 Branco Bivolt</h3>
+  <div class="product__price"><s>De: R$ 5.609,00</s> <div class="product__price-value"><p>Por: <b>R$ 4.199,00</b></p><div class="product__installment"><p>em até <b>10x</b> de <b>R$ 419,90</b> sem juros</p></div></div></div></a></div>
+</div>
+</body></html>

@@ -208,6 +208,21 @@
     "picture": "opens",
     "seen_on": "2026-12-30"
   },
+  "britania": {
+    "asked": "liquidificador",
+    "state": "answers",
+    "message": "Liquidificador Rosa Britânia 1400W 3L 12 Velocidades BLQ1300RS",
+    "listings": 12,
+    "with_price": 12,
+    "with_previous_price": 11,
+    "with_installments": 12,
+    "with_picture": 12,
+    "with_seller": 12,
+    "with_code": 12,
+    "available": 12,
+    "empty": "recognized",
+    "seen_on": "2026-12-31"
+  },
   "buscape": {
     "asked": "ssd",
     "state": "answers",
@@ -524,6 +539,21 @@
     "picture": "opens",
     "seen_on": "2026-12-30"
   },
+  "fila": {
+    "asked": "tenis",
+    "state": "answers",
+    "message": "Regata Fila F-Box Racer Masculina",
+    "listings": 12,
+    "with_price": 12,
+    "with_previous_price": 4,
+    "with_installments": 12,
+    "with_picture": 12,
+    "with_seller": 12,
+    "with_code": 12,
+    "available": 12,
+    "empty": "recognized",
+    "seen_on": "2026-12-31"
+  },
   "freitas-leiloeiro": {
     "asked": "notebook",
     "state": "answers",
@@ -715,6 +745,21 @@
     "link": "opens",
     "picture": "policy_blocked",
     "seen_on": "2026-12-30"
+  },
+  "le-biscuit": {
+    "asked": "panela",
+    "state": "answers",
+    "message": "Conjunto de Panelas Antiaderente Eirilar Copacabana Grafite 4 Peças",
+    "listings": 12,
+    "with_price": 12,
+    "with_previous_price": 8,
+    "with_installments": 11,
+    "with_picture": 12,
+    "with_seller": 12,
+    "with_code": 12,
+    "available": 12,
+    "empty": "recognized",
+    "seen_on": "2026-12-31"
   },
   "le-postiche": {
     "asked": "mala media",
@@ -965,6 +1010,22 @@
     "picture": "opens",
     "seen_on": "2026-12-30"
   },
+  "novo-mundo": {
+    "asked": "geladeira",
+    "state": "answers",
+    "message": "Geladeira Electrolux Frost Free 492L IB7S Inox-Bivolt",
+    "listings": 14,
+    "with_price": 14,
+    "with_previous_price": 13,
+    "with_installments": 14,
+    "with_picture": 14,
+    "with_seller": 0,
+    "with_code": 0,
+    "available": 0,
+    "empty": "recognized",
+    "seen_on": "2026-12-31",
+    "link": "opens"
+  },
   "olympikus": {
     "asked": "tenis",
     "state": "answers",
@@ -1019,6 +1080,21 @@
     "picture": "opens",
     "seen_on": "2026-12-30"
   },
+  "philco": {
+    "asked": "liquidificador",
+    "state": "answers",
+    "message": "Liquidificador Philco 1200W 3L 12 Velocidades Preto PH900",
+    "listings": 12,
+    "with_price": 12,
+    "with_previous_price": 12,
+    "with_installments": 12,
+    "with_picture": 12,
+    "with_seller": 12,
+    "with_code": 12,
+    "available": 12,
+    "empty": "recognized",
+    "seen_on": "2026-12-31"
+  },
   "poloar": {
     "asked": "split",
     "state": "answers",
@@ -1072,6 +1148,21 @@
     "link": "opens",
     "picture": "opens",
     "seen_on": "2026-12-30"
+  },
+  "repassa": {
+    "asked": "vestido",
+    "state": "answers",
+    "message": "Vestido Dress to",
+    "listings": 24,
+    "with_price": 24,
+    "with_previous_price": 0,
+    "with_installments": 0,
+    "with_picture": 24,
+    "with_seller": 0,
+    "with_code": 0,
+    "available": 0,
+    "empty": "recognized",
+    "seen_on": "2026-12-31"
   },
   "reserva": {
     "asked": "polo",
@@ -1333,6 +1424,22 @@
     "link": "opens",
     "picture": "opens",
     "seen_on": "2026-12-30"
+  },
+  "wine": {
+    "asked": "malbec",
+    "state": "answers",
+    "message": "Condor Peak Red Blend 2026",
+    "listings": 12,
+    "with_price": 12,
+    "with_previous_price": 12,
+    "with_installments": 0,
+    "with_picture": 12,
+    "with_seller": 0,
+    "with_code": 0,
+    "available": 0,
+    "empty": "recognized",
+    "seen_on": "2026-12-31",
+    "link": "opens"
   },
   "zema": {
     "asked": "geladeira",

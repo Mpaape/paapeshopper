@@ -1,0 +1,140 @@
+{
+ "products": [
+  {
+   "productId": "2013586330",
+   "productName": "Conjunto de Panelas Antiaderente Eirilar Copacabana Grafite 4 Peças",
+   "brand": "Eirilar",
+   "linkText": "cj-4pcs-aa-copacabana-estamp-eirilar-gf-5155386",
+   "categories": [
+    "/Cozinha/Panelas/Conjunto de panelas/",
+    "/Cozinha/Panelas/",
+    "/Cozinha/"
+   ],
+   "items": [
+    {
+     "itemId": "302246",
+     "ean": "7896747018308",
+     "images": [
+      {
+       "imageUrl": "https://lebiscuit.vtexassets.com/arquivos/ids/83420938/5155386_00000_01.jpg?v=639282948287600000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 109.89,
+        "ListPrice": 129.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 54.94,
+          "InterestRate": 0,
+          "NumberOfInstallments": 2,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "2014432390",
+   "productName": "Panela de Pressão Elétrica Electrolux por Rita Lobo 6L Preta Experience Digital (PCC20)",
+   "brand": "Electrolux",
+   "linkText": "panela-de-pressao-eletrica-electrolux-por-rita-lobo-6l-preta-experience-digital--pcc20--2014432390",
+   "categories": [
+    "/Cozinha/Panelas/Panela de pressão/",
+    "/Cozinha/Panelas/",
+    "/Cozinha/"
+   ],
+   "items": [
+    {
+     "itemId": "501279",
+     "ean": "7896347148665",
+     "images": [
+      {
+       "imageUrl": "https://lebiscuit.vtexassets.com/arquivos/ids/76149411/17302235079436.jpg?v=639045876480800000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": false,
+       "commertialOffer": {
+        "Price": 0,
+        "ListPrice": 0,
+        "AvailableQuantity": 0,
+        "Installments": []
+       }
+      },
+      {
+       "sellerId": "LB042",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 499.9,
+        "ListPrice": 819.9,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 49.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "501281",
+     "ean": "7896347148764",
+     "images": [
+      {
+       "imageUrl": "https://lebiscuit.vtexassets.com/arquivos/ids/76957374/17302235087531.jpg?v=639050267766330000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": false,
+       "commertialOffer": {
+        "Price": 0,
+        "ListPrice": 0,
+        "AvailableQuantity": 0,
+        "Installments": []
+       }
+      },
+      {
+       "sellerId": "LB042",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 499.9,
+        "ListPrice": 819.9,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 49.99,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "recordsFiltered": 2
+}

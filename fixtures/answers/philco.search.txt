@@ -1,0 +1,138 @@
+{
+ "products": [
+  {
+   "productId": "659",
+   "productName": "Liquidificador Philco 1200W 3L 12 Velocidades Preto PH900",
+   "brand": "Philco",
+   "linkText": "liquidificador-ph900-preto-1200w",
+   "categories": [
+    "/Cozinha/Liquidificadores/",
+    "/Cozinha/"
+   ],
+   "items": [
+    {
+     "itemId": "944",
+     "ean": "7899466417056",
+     "images": [
+      {
+       "imageUrl": "https://philco.vtexassets.com/arquivos/ids/292757/Liq.-PH900-PR.jpg?v=639310383455600000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 119.9,
+        "ListPrice": 169.9,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 23.98,
+          "InterestRate": 0,
+          "NumberOfInstallments": 5,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "19082",
+     "ean": "7899466417117",
+     "images": [
+      {
+       "imageUrl": "https://philco.vtexassets.com/arquivos/ids/292768/Liq.-PH900-PR.jpg?v=639310383457030000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 119.9,
+        "ListPrice": 169.9,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 23.98,
+          "InterestRate": 0,
+          "NumberOfInstallments": 5,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "4318",
+   "productName": "Liquidificador Philco 1200W 2,6L Turbo Glass PLQ1350",
+   "brand": "Philco",
+   "linkText": "liquidificador-philco-1200w-2-6l-12-velocidades-turbo-glass-plq1350",
+   "categories": [
+    "/Cozinha/Liquidificadores/",
+    "/Cozinha/"
+   ],
+   "items": [
+    {
+     "itemId": "8539",
+     "ean": "7899466435203",
+     "images": [
+      {
+       "imageUrl": "https://philco.vtexassets.com/arquivos/ids/292664/Liquidificador-PLQ1350-Turbo-Glass_2.jpg?v=639325101616730000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": false,
+       "commertialOffer": {
+        "Price": 179.9,
+        "ListPrice": 259.9,
+        "AvailableQuantity": 0,
+        "Installments": []
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "8540",
+     "ean": "7899466435210",
+     "images": [
+      {
+       "imageUrl": "https://philco.vtexassets.com/arquivos/ids/292672/Liquidificador-PLQ1350-Turbo-Glass_2.jpg?v=639325101617030000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 179.9,
+        "ListPrice": 259.9,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 22.48,
+          "InterestRate": 0,
+          "NumberOfInstallments": 8,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "recordsFiltered": 2
+}

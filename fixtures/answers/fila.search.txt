@@ -1,0 +1,276 @@
+{
+ "products": [
+  {
+   "productId": "1357187",
+   "productName": "Regata Fila F-Box Racer Masculina",
+   "brand": "Fila Acessorios",
+   "linkText": "regata-fila-f-box-racer-masculina-1357187",
+   "categories": [
+    "/Confecção/Regata/",
+    "/Confecção/"
+   ],
+   "items": [
+    {
+     "itemId": "4147039",
+     "ean": "7909946456168",
+     "images": [
+      {
+       "imageUrl": "https://fila.vtexassets.com/arquivos/ids/1021085/F11R00337_1587.jpg?v=639111631044400000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 139.99,
+        "ListPrice": 219.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 11.66,
+          "InterestRate": 0,
+          "NumberOfInstallments": 12,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "4147040",
+     "ean": "7909946456175",
+     "images": [
+      {
+       "imageUrl": "https://fila.vtexassets.com/arquivos/ids/1021085/F11R00337_1587.jpg?v=639111631044400000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 139.99,
+        "ListPrice": 219.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 11.66,
+          "InterestRate": 0,
+          "NumberOfInstallments": 12,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "4147041",
+     "ean": "7909946456151",
+     "images": [
+      {
+       "imageUrl": "https://fila.vtexassets.com/arquivos/ids/1021085/F11R00337_1587.jpg?v=639111631044400000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": false,
+       "commertialOffer": {
+        "Price": 139.99,
+        "ListPrice": 219.99,
+        "AvailableQuantity": 0,
+        "Installments": []
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "4147042",
+     "ean": "7909946456144",
+     "images": [
+      {
+       "imageUrl": "https://fila.vtexassets.com/arquivos/ids/1021085/F11R00337_1587.jpg?v=639111631044400000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": false,
+       "commertialOffer": {
+        "Price": 139.99,
+        "ListPrice": 219.99,
+        "AvailableQuantity": 0,
+        "Installments": []
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "1404367",
+   "productName": "Bermuda Fila Speed Tech Feminina",
+   "brand": "Fila Acessorios",
+   "linkText": "bermuda-fila-speed-tech-feminina-1404367",
+   "categories": [
+    "/Confecção/Bermuda/",
+    "/Confecção/"
+   ],
+   "items": [
+    {
+     "itemId": "4378582",
+     "ean": "7909946844538",
+     "images": [
+      {
+       "imageUrl": "https://fila.vtexassets.com/arquivos/ids/1041593/F12R00403_3893.jpg?v=639251767759800000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 259.99,
+        "ListPrice": 259.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 21.66,
+          "InterestRate": 0,
+          "NumberOfInstallments": 12,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "4378583",
+     "ean": "7909946844545",
+     "images": [
+      {
+       "imageUrl": "https://fila.vtexassets.com/arquivos/ids/1041593/F12R00403_3893.jpg?v=639251767759800000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 259.99,
+        "ListPrice": 259.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 21.66,
+          "InterestRate": 0,
+          "NumberOfInstallments": 12,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "4378584",
+     "ean": "7909946844521",
+     "images": [
+      {
+       "imageUrl": "https://fila.vtexassets.com/arquivos/ids/1041593/F12R00403_3893.jpg?v=639251767759800000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 259.99,
+        "ListPrice": 259.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 21.66,
+          "InterestRate": 0,
+          "NumberOfInstallments": 12,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "4378585",
+     "ean": "7909946844514",
+     "images": [
+      {
+       "imageUrl": "https://fila.vtexassets.com/arquivos/ids/1041593/F12R00403_3893.jpg?v=639251767759800000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 259.99,
+        "ListPrice": 259.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 21.66,
+          "InterestRate": 0,
+          "NumberOfInstallments": 12,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "4378586",
+     "ean": "7909946844507",
+     "images": [
+      {
+       "imageUrl": "https://fila.vtexassets.com/arquivos/ids/1041593/F12R00403_3893.jpg?v=639251767759800000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 259.99,
+        "ListPrice": 259.99,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 21.66,
+          "InterestRate": 0,
+          "NumberOfInstallments": 12,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "recordsFiltered": 2
+}
