@@ -162,6 +162,30 @@ async fn what_needs_a_person_stops_the_work_without_a_touch() {
     assert!(android.opened.lock().unwrap().is_empty());
 }
 
+/// An Android just started has no network for a while. The application would
+/// show an error of its own, and the store would stop until a person came.
+#[tokio::test]
+async fn nothing_is_opened_before_the_android_has_a_network() {
+    let android = Recorded::new(&[], &LIST);
+    *android.offline.lock().unwrap() = 5;
+    let told = Told::default();
+    visit(&android, &told, search(0)).await.unwrap();
+    assert_eq!(*android.offline.lock().unwrap(), 0);
+    assert_eq!(android.opened.lock().unwrap().len(), 1);
+    assert_eq!(told.reports.lock().unwrap()[0].offers.len(), 2);
+
+    let android = Recorded::new(&[], &LIST);
+    *android.offline.lock().unwrap() = usize::MAX;
+    let told = Told::default();
+    let outcome = visit(&android, &told, search(0)).await;
+    let Err(Trouble::Failed(error)) = outcome else {
+        panic!("a network that is out is not a screen of the store");
+    };
+    assert!(error.to_string().contains("sem rede"), "{error}");
+    assert!(android.opened.lock().unwrap().is_empty());
+    assert!(told.reports.lock().unwrap().is_empty());
+}
+
 #[tokio::test]
 async fn results_that_never_come_are_not_an_empty_list() {
     let loading = recorded("carregando");

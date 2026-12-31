@@ -62,6 +62,21 @@ struct Filmed<'a> {
     app: App,
     folder: PathBuf,
     number: AtomicUsize,
+    /// How many times the program was told that there is no network.
+    offline: AtomicUsize,
+}
+
+impl<'a> Filmed<'a> {
+    fn new(adb: &'a Adb, folder: PathBuf) -> Self {
+        std::fs::create_dir_all(&folder).unwrap();
+        Self {
+            adb,
+            app: invented(),
+            folder,
+            number: AtomicUsize::new(0),
+            offline: AtomicUsize::new(0),
+        }
+    }
 }
 
 #[async_trait]
@@ -74,6 +89,13 @@ impl Android for Filmed<'_> {
     }
     async fn locked(&self) -> anyhow::Result<bool> {
         self.adb.locked().await
+    }
+    async fn online(&self) -> anyhow::Result<bool> {
+        let online = self.adb.online().await?;
+        if !online {
+            self.offline.fetch_add(1, Ordering::Relaxed);
+        }
+        Ok(online)
     }
     async fn open(&self, address: &str, package: &str) -> anyhow::Result<()> {
         self.adb.open(address, package).await
@@ -165,32 +187,76 @@ async fn search(
     (outcome, told.0.into_inner().unwrap())
 }
 
+/// Whether these words come to the screen. Nothing is opened again meanwhile.
+async fn comes(android: &Adb, words: &str) -> bool {
+    for _ in 0..15 {
+        android.pause(Duration::from_secs(2)).await;
+        let tree = android.tree().await.unwrap().unwrap_or_default();
+        if tree.contains(words) {
+            return true;
+        }
+    }
+    false
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs an emulator"]
 async fn a_whole_list_is_read_on_an_android_without_an_account() {
-    let cart = page().await;
     let serial = std::env::var("ANDROID_SERIAL").unwrap_or_else(|_| "emulator-5554".into());
+    let outcome = tokio::spawn(whole_list(serial.clone())).await;
+    if let Err(error) = outcome {
+        // Nobody is at this computer: what was in front goes to its log.
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/emulador/tela.sh");
+        let told = std::process::Command::new("bash")
+            .arg(script)
+            .env("ANDROID_SERIAL", serial)
+            .status();
+        println!("tela.sh: {told:?}");
+        std::panic::resume_unwind(error.into_panic());
+    }
+}
+
+/// Turns one of the networks of the Android, `wifi` or `data`, on or off.
+async fn turn(serial: &str, network: &str, state: &str) {
+    let done = tokio::process::Command::new("adb")
+        .args(["-s", serial, "shell", "svc", network, state])
+        .status()
+        .await
+        .unwrap();
+    assert!(done.success(), "svc {network} {state}");
+}
+
+async fn whole_list(serial: String) {
     let android = Adb::new("adb", &serial).unwrap();
     assert!(android.applications().await.unwrap().is_ok());
 
-    // An Android just started takes a while to have a network.
-    let mut ready = false;
-    for _ in 0..30 {
-        let (address, browser) = (
-            "http://10.0.2.2:8099/?q=espera",
-            "org.chromium.webview_shell",
-        );
-        android.open(address, browser).await.unwrap();
-        android.pause(Duration::from_secs(4)).await;
-        let tree = android.tree().await.unwrap().unwrap_or_default();
-        ready = tree.contains("Produto inventado");
-        if ready {
+    // The first screen of a clean Android sets up its network, and an
+    // application opened over it leaves the Android without one.
+    let mut online = false;
+    for _ in 0..60 {
+        online = android.online().await.unwrap();
+        if online {
             break;
         }
+        android.pause(Duration::from_secs(2)).await;
     }
-    assert!(ready, "the page never opened");
+    assert!(online, "the Android never had a network");
 
-    let (outcome, reports) = search(&android, "café em grãos", 2).await;
+    // Nobody serves the page yet. Once somebody does, the same address opened
+    // again is the page, and not the error the browser had.
+    let (app, words) = (invented(), "café em grãos");
+    let address = app.search_url(words);
+    android.open(&address, &app.package).await.unwrap();
+    assert!(comes(&android, "net::ERR_").await, "no error to begin with");
+    let cart = page().await;
+    android.open(&address, &app.package).await.unwrap();
+    assert!(
+        comes(&android, "Produto inventado").await,
+        "the page never opened"
+    );
+
+    // The links are read from the same address, opened a second time.
+    let (outcome, reports) = search(&android, words, 2).await;
     // Enough to see what went wrong on a computer nobody is at.
     for report in &reports {
         let read = report.offers.iter().map(|offer| offer.key);
@@ -224,13 +290,7 @@ async fn a_whole_list_is_read_on_an_android_without_an_account() {
     let mut many = 0;
     for words in ["lista 2", "lista 3"] {
         let folder = results.join(words);
-        std::fs::create_dir_all(&folder).unwrap();
-        let filmed = Filmed {
-            adb: &android,
-            app: invented(),
-            folder: folder.clone(),
-            number: AtomicUsize::new(0),
-        };
+        let filmed = Filmed::new(&android, folder.clone());
         let (outcome, reports) = search(&filmed, words, 0).await;
         outcome.unwrap();
         let told: std::collections::BTreeSet<i64> =
@@ -250,6 +310,50 @@ async fn a_whole_list_is_read_on_an_android_without_an_account() {
         outcome.unwrap_or_else(|_| panic!("{words}"));
         assert!(!reports[0].offers.is_empty(), "{words}");
     }
+
+    // The Wi-Fi falls, and no mobile network takes its place: the program sees
+    // it, and waits until it is back.
+    turn(&serial, "data", "disable").await;
+    turn(&serial, "wifi", "disable").await;
+    let mut fell = false;
+    for _ in 0..20 {
+        fell = !android.online().await.unwrap();
+        if fell {
+            break;
+        }
+        android.pause(Duration::from_secs(1)).await;
+    }
+    assert!(fell, "with both turned off the Android still has a network");
+    let filmed = Filmed::new(&android, results.join("lista 4"));
+    let started = std::time::Instant::now();
+    let ((outcome, reports), back) = tokio::join!(search(&filmed, "lista 4", 0), async {
+        // Only once the program was told that there is none: turned on before
+        // that, it would find a network and have nothing to wait for.
+        for _ in 0..60 {
+            if filmed.offline.load(Ordering::Relaxed) > 0 {
+                break;
+            }
+            android.pause(Duration::from_millis(500)).await;
+        }
+        turn(&serial, "wifi", "enable").await;
+        for _ in 0..60 {
+            if android.online().await.unwrap_or(false) {
+                return Some(started.elapsed());
+            }
+            android.pause(Duration::from_millis(500)).await;
+        }
+        None
+    });
+    let waits = filmed.offline.load(Ordering::Relaxed);
+    println!(
+        "told {waits} times of no network, back after {back:?}, read after {:?}",
+        started.elapsed()
+    );
+    outcome.unwrap();
+    assert!(waits > 0, "the program never saw the network missing");
+    let read: std::collections::BTreeSet<i64> =
+        reports.iter().flat_map(|r| &r.offers).map(check).collect();
+    assert!(!read.is_empty());
 
     let (outcome, reports) = search(&android, "verificação", 2).await;
     assert!(matches!(outcome, Err(Trouble::Need(Need::Challenge))));

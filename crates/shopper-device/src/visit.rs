@@ -21,6 +21,9 @@ const OFFERS: usize = 40;
 const LIST_TIME: Duration = Duration::from_secs(80);
 /// How many times a screen is read while the results do not come.
 const WAITS: usize = 10;
+/// How many times an Android without a network is asked again: one that has just
+/// started, or a Wi-Fi that fell, takes a while.
+const NETWORK_WAITS: usize = 20;
 /// So many offers and no price in any: the application writes them in another
 /// way now.
 const NO_PRICE: usize = 4;
@@ -59,6 +62,7 @@ impl Visit<'_> {
         if self.android.wake().await? {
             return Err(Trouble::Need(Need::Locked));
         }
+        self.network().await?;
         match task {
             Task::Search { words, links } => self.search(words, usize::from(*links)).await,
             Task::Link {
@@ -81,6 +85,18 @@ impl Visit<'_> {
                 .map(|_| ())
             }
         }
+    }
+
+    /// An application opened without a network shows an error of its own, which
+    /// would be taken for a screen not known and stop the store.
+    async fn network(&self) -> Outcome<()> {
+        for _ in 0..NETWORK_WAITS {
+            if self.android.online().await? {
+                return Ok(());
+            }
+            self.android.pause(Duration::from_millis(1500)).await;
+        }
+        Err(anyhow::anyhow!("o Android está sem rede; confira o Wi-Fi dele").into())
     }
 
     async fn tell(&self, report: Report) -> Outcome<Vec<u32>> {

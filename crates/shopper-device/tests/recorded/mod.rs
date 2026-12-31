@@ -29,6 +29,8 @@ pub struct Recorded {
     /// The page of an offer and what opens over it.
     pub over: Mutex<usize>,
     pub locked: bool,
+    /// How many times it says that it has no network yet.
+    pub offline: Mutex<usize>,
     /// How many of the next swipes do nothing.
     pub lost: Mutex<usize>,
 }
@@ -43,6 +45,7 @@ impl Recorded {
             at: Mutex::new(0),
             over: Mutex::new(0),
             locked: false,
+            offline: Mutex::new(0),
             lost: Mutex::new(0),
         }
     }
@@ -62,6 +65,12 @@ impl Android for Recorded {
     }
     async fn locked(&self) -> anyhow::Result<bool> {
         Ok(self.locked)
+    }
+    async fn online(&self) -> anyhow::Result<bool> {
+        let mut offline = self.offline.lock().unwrap();
+        let online = *offline == 0;
+        *offline = offline.saturating_sub(1);
+        Ok(online)
     }
     async fn open(&self, address: &str, _: &str) -> anyhow::Result<()> {
         self.opened.lock().unwrap().push(address.to_owned());

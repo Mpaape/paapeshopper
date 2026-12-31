@@ -21,6 +21,9 @@ pub trait Android: Send + Sync {
     /// Lights the screen; tells whether it is still locked.
     async fn wake(&self) -> Result<bool>;
     async fn locked(&self) -> Result<bool>;
+    /// Whether the Android has a network at this moment.
+    async fn online(&self) -> Result<bool>;
+    /// Opens an address anew, whatever the application had open.
     async fn open(&self, address: &str, package: &str) -> Result<()>;
     /// Which process the application has now: another one means that it fell.
     async fn process(&self, package: &str) -> Result<Option<String>>;
@@ -48,6 +51,14 @@ fn plain<'a>(text: &'a str, also: &[u8]) -> Result<&'a str> {
         bail!("valor recusado: tem caracteres inesperados");
     }
     Ok(text)
+}
+
+/// Only an Android that says it has no network is without one.
+fn has_network(said: &str) -> bool {
+    !said
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("Active default network:"))
+        .any(|network| network.trim() == "none")
 }
 
 /// Where `adb` is: on the path of the system, or where the tools of Android
@@ -221,11 +232,25 @@ impl Android for Adb {
         )
     }
 
+    async fn online(&self) -> Result<bool> {
+        let network = self
+            .shell("dumpsys connectivity | grep 'Active default network:' || true")
+            .await?;
+        Ok(has_network(&network))
+    }
+
     async fn open(&self, address: &str, package: &str) -> Result<()> {
         let address = plain(address, b":/.%-_?=&")?;
         let package = plain(package, b"._")?;
+        // The address an application was started with, asked for again, only
+        // brings it to the front as it was: with the error of a network that
+        // was out, or with the list where it was left. With a name of its own
+        // it is another request, as another search is. Android 9 and older
+        // have no such name.
+        let name = std::time::UNIX_EPOCH.elapsed()?.as_millis();
         self.shell(&format!(
-            "am start -a android.intent.action.VIEW -d '{address}' -p {package}"
+            "[ \"$(getprop ro.build.version.sdk)\" -ge 29 ] && name='-i {name}'; \
+             am start $name -a android.intent.action.VIEW -d '{address}' -p {package}"
         ))
         .await?;
         Ok(())
@@ -281,6 +306,13 @@ mod tests {
         }
         assert!(plain("https://store.example.org/a?b=%20c", b":/.%-_?=&").is_ok());
         assert!(plain("https://store.example.org/a'; reboot", b":/.%-_?=&").is_err());
+    }
+
+    #[test]
+    fn only_a_network_said_to_be_none_is_missing() {
+        assert!(!has_network("Active default network: none\r\n"));
+        assert!(has_network("Active default network: 100\n"));
+        assert!(has_network(""), "another Android may not say it");
     }
 
     #[test]
