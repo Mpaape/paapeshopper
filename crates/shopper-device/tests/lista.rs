@@ -195,13 +195,27 @@ fn lines_that_touch_a_little_are_not_a_contradiction() {
 /// 998 by one line and 999 by another: a whole row was left out.
 #[test]
 fn a_scroll_measured_with_rounding_joins_its_cards() {
+    two_rows(
+        include_str!("emulador/arredondada-1.xml"),
+        include_str!("emulador/arredondada-2.xml"),
+    );
+}
+
+/// The same list, where the scroll measures 1012 or 1015 and the edge leaves 11
+/// pixels of a price: with three of difference they were half in the line below.
+#[test]
+fn a_thread_of_a_line_does_not_contradict_the_next_one() {
+    two_rows(
+        include_str!("emulador/fio-1.xml"),
+        include_str!("emulador/fio-2.xml"),
+    );
+}
+
+fn two_rows(first: &str, second: &str) {
     let app: App = serde_yaml_ng::from_str(include_str!("emulador/loja.yaml")).unwrap();
     let mut list = List::default();
     let mut told = Vec::new();
-    for tree in [
-        include_str!("emulador/arredondada-1.xml"),
-        include_str!("emulador/arredondada-2.xml"),
-    ] {
+    for tree in [first, second] {
         assert_ne!(
             list.add(&app, &Screen::parse(tree).unwrap()),
             Followed::Lost

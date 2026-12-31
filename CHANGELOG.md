@@ -15,6 +15,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
 - A device without a network, as one that has just started, waits for it before
   it opens the application of a store. The error the application shows would be
   taken for a screen not known, and the store would stop until a person came.
+- A price cut to a few pixels by the edge of the screen no longer leaves out the
+  offers of the row below it.
 
 ## [0.4.0] - 2026-12-30
 
