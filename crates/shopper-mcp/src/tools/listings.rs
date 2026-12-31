@@ -1,7 +1,6 @@
 use super::*;
 use shopper_domain::contacts::cover_contacts;
 use shopper_domain::ListingId;
-use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
 pub(super) fn specs() -> Vec<Spec> {
@@ -82,7 +81,9 @@ pub(super) async fn get_seller(
         seller.other_offers.len(),
         seller.not_stated.join(", ")
     );
-    Ok(ok(serde_json::to_value(&seller)?, summary))
+    let mut answer = serde_json::to_value(&seller)?;
+    answer["other_offers"] = seller.other_offers.iter().map(offer_line).collect();
+    Ok(ok(answer, summary))
 }
 
 pub(super) async fn get_delivery(

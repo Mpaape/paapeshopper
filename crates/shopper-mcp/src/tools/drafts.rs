@@ -6,7 +6,6 @@ use shopper_domain::drafts::{
 use shopper_domain::requests::{ReadBefore, MAX_QUANTITY};
 use shopper_domain::{Condition, DraftId, SourceId};
 use std::time::Duration;
-use time::format_description::well_known::Rfc3339;
 
 fn patch_schema() -> Value {
     let facts: serde_json::Map<String, Value> = FactKind::ALL
@@ -258,7 +257,9 @@ pub(super) async fn suggest_price(
             ""
         }
     );
-    Ok(ok(serde_json::to_value(&market)?, text))
+    let mut answer = serde_json::to_value(&market)?;
+    answer["examples"] = market.examples.iter().map(offer_line).collect();
+    Ok(ok(answer, text))
 }
 
 pub(super) async fn create(

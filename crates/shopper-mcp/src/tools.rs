@@ -7,8 +7,10 @@ use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use shopper_domain::auth::{Principal, Scope};
+use shopper_domain::search::ListingCard;
 use shopper_engine::error::EngineError;
 use shopper_engine::Engine;
+use time::format_description::well_known::Rfc3339;
 
 pub const MAX_TOOL_ITEMS: usize = 50;
 pub const MAX_DESCRIPTION_CHARS: usize = 4000;
@@ -204,6 +206,21 @@ fn paginate(
     let page: Vec<Value> = items[start..end].to_vec();
     let next_cursor = (end < total).then(|| end.to_string());
     Ok(json!({ "items": page, "total": total, "next_cursor": next_cursor }))
+}
+
+/// An offer in a list beside something else: what it is, how much, where, and
+/// the moment it was seen.
+fn offer_line(card: &ListingCard) -> Value {
+    json!({
+        "listing_id": card.listing_id,
+        "title": card.title,
+        "price": card.price,
+        "price_kind": card.price_kind,
+        "condition": card.condition,
+        "source_id": card.source_id,
+        "url": card.url,
+        "seen_at": card.observed_at.format(&Rfc3339).unwrap_or_default(),
+    })
 }
 
 fn truncate_chars(text: &str, max: usize) -> String {

@@ -32,6 +32,7 @@ pub struct SellerView {
     pub not_stated: Vec<&'static str>,
     /// Other offers of the same name in the same store, among the recent
     /// searches of the person.
+    #[serde(skip)]
     pub other_offers: Vec<ListingCard>,
 }
 

@@ -1159,7 +1159,8 @@ async fn an_agent_prepares_what_the_person_sells_and_has_no_tool_to_finish_it() 
     let ask = json!({ "query": "snes" });
     let prices = call_tool(&h.router, &tokens[1], "suggest_price", ask).await;
     let example = &ok_result(&prices)["structuredContent"]["examples"][0];
-    assert!(example["url"].is_string() && example["observed_at"].is_string());
+    assert!(example["url"].is_string());
+    assert_eq!(example["seen_at"], "2026-12-27T15:00:00Z");
 
     let all = call_tool(&h.router, &tokens[0], "list_listing_drafts", json!({})).await;
     assert_eq!(ok_result(&all)["structuredContent"]["total"], 1);

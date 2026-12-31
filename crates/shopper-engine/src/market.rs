@@ -40,8 +40,8 @@ pub struct MarketPrices {
     pub lowest: Option<Money>,
     pub highest: Option<Money>,
     pub middle: Option<Middle>,
-    /// Offers next to the middle, from the lowest price, each with its link
-    /// and the moment it was seen.
+    /// Offers next to the middle, from the lowest price.
+    #[serde(skip)]
     pub examples: Vec<ListingCard>,
     /// Every comparable price, in order, for the drawing of the page.
     #[serde(skip)]
