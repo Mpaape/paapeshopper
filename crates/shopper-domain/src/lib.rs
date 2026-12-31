@@ -5,6 +5,7 @@
 
 pub mod accounts;
 pub mod auth;
+pub mod contacts;
 pub mod device_terms;
 pub mod devices;
 pub mod error;
