@@ -62,6 +62,21 @@ struct Filmed<'a> {
     app: App,
     folder: PathBuf,
     number: AtomicUsize,
+    /// How many times the program was told that there is no network.
+    offline: AtomicUsize,
+}
+
+impl<'a> Filmed<'a> {
+    fn new(adb: &'a Adb, folder: PathBuf) -> Self {
+        std::fs::create_dir_all(&folder).unwrap();
+        Self {
+            adb,
+            app: invented(),
+            folder,
+            number: AtomicUsize::new(0),
+            offline: AtomicUsize::new(0),
+        }
+    }
 }
 
 #[async_trait]
@@ -76,7 +91,11 @@ impl Android for Filmed<'_> {
         self.adb.locked().await
     }
     async fn online(&self) -> anyhow::Result<bool> {
-        self.adb.online().await
+        let online = self.adb.online().await?;
+        if !online {
+            self.offline.fetch_add(1, Ordering::Relaxed);
+        }
+        Ok(online)
     }
     async fn open(&self, address: &str, package: &str) -> anyhow::Result<()> {
         self.adb.open(address, package).await
@@ -271,13 +290,7 @@ async fn whole_list(serial: String) {
     let mut many = 0;
     for words in ["lista 2", "lista 3"] {
         let folder = results.join(words);
-        std::fs::create_dir_all(&folder).unwrap();
-        let filmed = Filmed {
-            adb: &android,
-            app: invented(),
-            folder: folder.clone(),
-            number: AtomicUsize::new(0),
-        };
+        let filmed = Filmed::new(&android, folder.clone());
         let (outcome, reports) = search(&filmed, words, 0).await;
         outcome.unwrap();
         let told: std::collections::BTreeSet<i64> =
@@ -311,14 +324,36 @@ async fn whole_list(serial: String) {
         android.pause(Duration::from_secs(1)).await;
     }
     assert!(fell, "with both turned off the Android still has a network");
+    let filmed = Filmed::new(&android, results.join("lista 4"));
     let started = std::time::Instant::now();
-    let ((outcome, reports), ()) = tokio::join!(search(&android, "lista 4", 0), async {
-        android.pause(Duration::from_secs(3)).await;
+    let ((outcome, reports), back) = tokio::join!(search(&filmed, "lista 4", 0), async {
+        // Only once the program was told that there is none: turned on before
+        // that, it would find a network and have nothing to wait for.
+        for _ in 0..60 {
+            if filmed.offline.load(Ordering::Relaxed) > 0 {
+                break;
+            }
+            android.pause(Duration::from_millis(500)).await;
+        }
         turn(&serial, "wifi", "enable").await;
+        for _ in 0..60 {
+            if android.online().await.unwrap_or(false) {
+                return Some(started.elapsed());
+            }
+            android.pause(Duration::from_millis(500)).await;
+        }
+        None
     });
-    println!("without a network, then read: {:?}", started.elapsed());
+    let waits = filmed.offline.load(Ordering::Relaxed);
+    println!(
+        "told {waits} times of no network, back after {back:?}, read after {:?}",
+        started.elapsed()
+    );
     outcome.unwrap();
-    assert!(!reports[0].offers.is_empty());
+    assert!(waits > 0, "the program never saw the network missing");
+    let read: std::collections::BTreeSet<i64> =
+        reports.iter().flat_map(|r| &r.offers).map(check).collect();
+    assert!(!read.is_empty());
 
     let (outcome, reports) = search(&android, "verificação", 2).await;
     assert!(matches!(outcome, Err(Trouble::Need(Need::Challenge))));
