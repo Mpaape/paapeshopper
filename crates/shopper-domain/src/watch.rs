@@ -675,7 +675,7 @@ mod tests {
             below: false,
             below_initialized: true,
             cycle: 3,
-            last_availability: None,
+            ..Default::default()
         };
         let (event, next) = evaluate_listing_rule(&rule, &state, None, Availability::Sold);
         assert!(event.is_none());

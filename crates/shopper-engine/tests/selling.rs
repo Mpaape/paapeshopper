@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use common::{harness, harness_at, principal, temp_fixtures, Harness};
 use shopper_domain::auth::{Principal, Scope};
-use shopper_domain::drafts::{DraftPatch, FactKind, PhotoOrigin};
+use shopper_domain::drafts::{DraftPatch, FactKind, PhotoOrigin, SaleDraft};
 use shopper_domain::ports::DraftRepository;
 use shopper_domain::{Condition, Currency, ErrorCode, ListingDraft, Money, SourceId};
 use shopper_engine::EngineError;
@@ -68,9 +68,8 @@ async fn an_agent_prepares_a_draft_and_only_the_person_makes_it_ready() {
         .unwrap();
     assert_eq!((photo.origin, photo.by_agent), (None, true));
 
-    let missing = |draft: &shopper_domain::drafts::SaleDraft| {
-        let codes: Vec<_> = draft.problems().iter().map(|p| p.code).collect();
-        codes
+    let missing = |draft: &SaleDraft| -> Vec<&'static str> {
+        draft.problems().iter().map(|p| p.code).collect()
     };
     let now = h.engine.sale_draft(&agent, &draft.id).await.unwrap();
     assert_eq!(missing(&now), ["photo_not_seen", "unconfirmed_fact"]);
