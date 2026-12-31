@@ -197,6 +197,16 @@ async fn a_whole_list_is_read_on_an_android_without_an_account() {
     }
 }
 
+/// Turns one of the networks of the Android, `wifi` or `data`, on or off.
+async fn turn(serial: &str, network: &str, state: &str) {
+    let done = tokio::process::Command::new("adb")
+        .args(["-s", serial, "shell", "svc", network, state])
+        .status()
+        .await
+        .unwrap();
+    assert!(done.success(), "svc {network} {state}");
+}
+
 async fn whole_list(serial: String) {
     let android = Adb::new("adb", &serial).unwrap();
     assert!(android.applications().await.unwrap().is_ok());
@@ -287,6 +297,28 @@ async fn whole_list(serial: String) {
         outcome.unwrap_or_else(|_| panic!("{words}"));
         assert!(!reports[0].offers.is_empty(), "{words}");
     }
+
+    // The Wi-Fi falls, and no mobile network takes its place: the program sees
+    // it, and waits until it is back.
+    turn(&serial, "data", "disable").await;
+    turn(&serial, "wifi", "disable").await;
+    let mut fell = false;
+    for _ in 0..20 {
+        fell = !android.online().await.unwrap();
+        if fell {
+            break;
+        }
+        android.pause(Duration::from_secs(1)).await;
+    }
+    assert!(fell, "with both turned off the Android still has a network");
+    let started = std::time::Instant::now();
+    let ((outcome, reports), ()) = tokio::join!(search(&android, "lista 4", 0), async {
+        android.pause(Duration::from_secs(3)).await;
+        turn(&serial, "wifi", "enable").await;
+    });
+    println!("without a network, then read: {:?}", started.elapsed());
+    outcome.unwrap();
+    assert!(!reports[0].offers.is_empty());
 
     let (outcome, reports) = search(&android, "verificação", 2).await;
     assert!(matches!(outcome, Err(Trouble::Need(Need::Challenge))));
