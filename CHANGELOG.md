@@ -6,6 +6,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
 ### Added
 
 - Vender: drafts of what the person wants to sell. An agent writes the words;
