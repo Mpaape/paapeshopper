@@ -6,6 +6,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
 ### Added
 
 - `request_ask_question`: an agent asks the person to put a question to the seller; the person copies the text and opens the offer in the store, and nothing is sent to a store. A fourth equal question, a sixth request by the same agent in a day and a question with personal data are refused.
