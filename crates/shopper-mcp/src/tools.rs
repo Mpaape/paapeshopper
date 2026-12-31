@@ -127,6 +127,7 @@ struct Spec {
 mod alerts;
 mod favorites;
 mod listings;
+mod requests;
 mod search;
 mod sources;
 mod watches;
@@ -139,6 +140,7 @@ fn specs() -> Vec<Spec> {
     tools.extend(favorites::specs());
     tools.extend(alerts::specs());
     tools.extend(watches::specs());
+    tools.extend(requests::specs());
     tools
 }
 
@@ -226,7 +228,7 @@ pub async fn call_tool(
     if !principal.has(scope) {
         return Err(ToolError::Forbidden(scope));
     }
-    match name {
+    let mut answer = match name {
         "list_sources" => sources::list_sources(engine, principal, arguments).await,
         "marketplace_status" => sources::marketplace_status(engine, principal, arguments).await,
         "get_store_capabilities" => {
@@ -245,6 +247,17 @@ pub async fn call_tool(
         "update_watch" => watches::update_watch(engine, principal, arguments).await,
         "pause_watch" => watches::pause_watch(engine, principal, arguments).await,
         "delete_watch" => watches::delete_watch(engine, principal, arguments).await,
+        "request_purchase" => requests::request_purchase(engine, principal, arguments).await,
+        "cancel_request" => requests::cancel_request(engine, principal, arguments).await,
+        "list_requests" => requests::list_requests(engine, principal, arguments).await,
+        "get_request" => requests::get_request(engine, principal, arguments).await,
+        "get_limits" => requests::get_limits(engine, principal, arguments).await,
+        "list_activity" => requests::list_activity(engine, principal, arguments).await,
         other => Err(ToolError::UnknownTool(other.to_owned())),
+    }?;
+    // Whatever a tool gives, no contact inside the words of a seller passes.
+    if let Some(structured) = answer.get_mut("structuredContent") {
+        shopper_domain::contacts::cover_answer(structured);
     }
+    Ok(answer)
 }
