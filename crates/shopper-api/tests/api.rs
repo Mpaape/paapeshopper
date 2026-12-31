@@ -973,3 +973,60 @@ async fn catalog_reports_honest_coverage_and_admin_routes_work() {
         expires_at: None,
     };
 }
+
+#[tokio::test]
+async fn an_agent_reads_no_contact_and_finds_no_way_to_confirm() {
+    let h = harness().await;
+    let draft: shopper_domain::ListingDraft = serde_json::from_value(json!({
+        "native_id": "snes-2",
+        "title": "SNES, zap 21 99999-0000",
+        "description": "Fale em loja@example.org",
+        "url": "https://loja-exemplo.example.invalid/item/snes-2",
+        "price": { "currency": "BRL", "minor_units": 9000 },
+        "price_kind": "fixed",
+    }))
+    .unwrap();
+    let recorded = h
+        .engine
+        .repository()
+        .record_listing(
+            &shopper_domain::SourceId::parse("loja-exemplo").unwrap(),
+            "public",
+            &draft,
+            h.engine.now(),
+            "test",
+        )
+        .await
+        .unwrap();
+    let uri = format!("/api/v1/listings/{}", recorded.listing_id);
+    let ana = PersonId::parse("ana").unwrap();
+    let (_, agent) = h
+        .engine
+        .create_agent_token(
+            ana.clone(),
+            "assistente".into(),
+            vec![Scope::ListingsRead, Scope::RequestsRead, Scope::BuyRequest],
+        )
+        .await
+        .unwrap();
+    let (_, person) = h
+        .engine
+        .create_token(ana, "navegador".into(), vec![Scope::ListingsRead])
+        .await
+        .unwrap();
+    for (token, covered) in [(&agent, true), (&person, false)] {
+        let (status, body, _) = call(&h.router, Method::GET, &uri, Some(token), None, None).await;
+        assert_eq!(status, StatusCode::OK);
+        let text = body.to_string();
+        assert_eq!(text.contains("99999-0000"), !covered);
+        assert_eq!(text.contains("loja@example.org"), !covered);
+    }
+    for path in ["requests", "requests/req_1/confirm", "limits", "agents"] {
+        for method in [Method::GET, Method::POST] {
+            let uri = format!("/api/v1/{path}");
+            let (status, _, _) =
+                call(&h.router, method, &uri, Some(&agent), Some(json!({})), None).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+        }
+    }
+}
