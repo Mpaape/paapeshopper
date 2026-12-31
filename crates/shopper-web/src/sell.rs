@@ -522,7 +522,7 @@ fn market_part(
                 p.muted {
                     (count(market.comparable, "comparável", "comparáveis")) " de " (count(seen, "anúncio visto", "anúncios vistos"))
                     @if let Some(condition) = market.condition { ", só " (condition_name(condition.as_str()).to_lowercase()) }
-                    ". Ficam de fora outras palavras, lances e parcelas."
+                    ". Ficam de fora outras palavras, lances, parcelas e anúncios repetidos."
                 }
                 @if let (None, Some(condition)) = (market.condition, draft.body.condition()) {
                     p.notice { "Poucas lojas dizem a condição: estes preços são de todas elas, não só de " (condition_name(condition.as_str()).to_lowercase()) "." }

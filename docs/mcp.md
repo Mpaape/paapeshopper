@@ -107,7 +107,7 @@ in the middle answers `conflict`, because its end is not known.
   `median`, `three_quarters`) is `null` with fewer than five comparable offers.
   `left_out` counts the others by reason: `other_words`, `other_condition`,
   `other_store`, `other_currency`, `no_price`, `not_a_whole_price`,
-  `not_available`, `terms_of_the_store`, `only_on_page`.
+  `not_available`, `repeated`, `terms_of_the_store`, `only_on_page`.
 - `create_watch` takes for a listing the rules `price_below`,
   `{"type":"price_dropped","percent":10}`, `lowest_price`, `back_in_stock` and
   `availability_changed`, and for a query `new_results`.

@@ -262,6 +262,34 @@ async fn a_seller_is_told_by_what_the_store_says_and_the_rest_is_named_as_not_st
     let others: Vec<_> = seller.other_offers.iter().map(|o| &o.listing_id).collect();
     assert_eq!(others, [&ids[1]]);
 
+    // One seller at one price is one offer, whatever the titles.
+    let count = || async {
+        let seen = h.engine.seen_prices(&ana, "snes", None).await.unwrap();
+        let seen = seen.unwrap();
+        (seen.comparable, seen.left_out.get("repeated").copied())
+    };
+    let (before, repeated) = count().await;
+    assert_eq!(repeated, None);
+    let mut again: ListingDraft = serde_json::from_value(serde_json::json!({
+        "native_id": "snes-2",
+        "title": "SNES",
+        "url": "https://loja-exemplo.example.invalid/item/snes-2",
+        "price": { "currency": "BRL", "minor_units": 20_001 },
+        "price_kind": "fixed",
+    }))
+    .unwrap();
+    again.seller = Some(shopper_domain::Seller {
+        name: Some("LOJA DA BIA".into()),
+        public_id: None,
+    });
+    h.clock.advance(time::Duration::minutes(1));
+    h.engine
+        .repository()
+        .record_listing(&store(), "public", &again, h.engine.now(), "test")
+        .await
+        .unwrap();
+    assert_eq!(count().await, (before - 1, Some(1)));
+
     // Silence about the delivery is not free delivery.
     let delivery = h.engine.delivery_of(&ana, &ids[0]).await.unwrap();
     assert_eq!((delivery.free, delivery.label), (None, None));

@@ -214,9 +214,9 @@ fn seller(shell: &Shell, card: &ListingCard, view: Option<&SellerView>, here: &s
                     small { "Anunciado em " (shell.store(&card.source_id)) @if let Some(place) = place_name(card) { ", " (place) } }
                 }
             }
-            p.muted { "A loja não informou reputação, vendas nem desde quando ele vende." }
+            p.muted { "A loja não informou reputação, vendas nem há quanto tempo o vendedor está nela." }
             @if !others.is_empty() {
-                h3 { "Outros anúncios dele nas suas buscas recentes" }
+                h3 { "Outros anúncios do mesmo vendedor nas suas buscas recentes" }
                 ul.rail.offers { @for other in others { (offer_card(other, shell, here, false)) } }
             }
         }

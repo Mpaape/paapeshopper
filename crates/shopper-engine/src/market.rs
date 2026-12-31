@@ -1,13 +1,14 @@
 //! What others ask for the same thing now: numbers of offers the stores
 //! showed, and no guess. With too few of them there is no middle to tell.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
 use serde::Serialize;
 use shopper_domain::auth::Principal;
 use shopper_domain::matching::{Wanted, WordMatch};
+use shopper_domain::normalize::matching_key;
 use shopper_domain::search::{ListingCard, SearchRun, SearchState};
 use shopper_domain::{Condition, Money, PriceKind, SourceId};
 
@@ -60,6 +61,14 @@ fn median(prices: &[i64]) -> i64 {
     } else {
         prices[half - 1] + (prices[half] - prices[half - 1]) / 2
     }
+}
+
+/// A seller lists one thing under several titles at one price: that is one
+/// offer. Without the name of the seller nothing is taken for another.
+fn same_offer(card: &ListingCard) -> Option<(SourceId, String, i64)> {
+    let seller = card.seller.as_ref()?.name.as_deref()?;
+    let price = card.price.as_ref()?.minor_units();
+    Some((card.source_id.clone(), matching_key(seller), price))
 }
 
 /// Why an offer says nothing about the price asked for one like it.
@@ -139,6 +148,7 @@ impl Engine {
         let official = self.official_source();
         let mut left_out: BTreeMap<&'static str, usize> = BTreeMap::new();
         let mut cards = Vec::new();
+        let mut counted = HashSet::new();
         for card in self
             .repo
             .search_cards(&run.id)
@@ -158,6 +168,8 @@ impl Engine {
             } else if principal.token_id.is_some() && self.read_by_device(&card.listing_id).await {
                 // What a device read is for the page of the person.
                 Some("only_on_page")
+            } else if same_offer(&card).is_some_and(|offer| !counted.insert(offer)) {
+                Some("repeated")
             } else {
                 None
             };
