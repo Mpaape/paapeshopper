@@ -558,13 +558,11 @@ impl PaapeosApp {
     }
 
     async fn sources(&self, principal: Option<&Principal>) -> ScreenAnswer {
-        let mut sources = match principal {
+        let sources = match principal {
             Some(person) => self.engine.sources_for(person).await,
             None => self.engine.list_sources().await,
         }
         .unwrap_or_default();
-        // Test origins are for development and never shown to people.
-        sources.retain(|view| !view.fixture);
         let enabled = sources
             .iter()
             .filter(|s| s.enabled)

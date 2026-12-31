@@ -221,9 +221,10 @@ async fn screens_show_no_personal_data_without_a_person_and_real_data_with_one()
     let blocks = sources["blocks"].as_array().unwrap();
     assert_eq!(blocks[0]["type"], "hero");
     assert_eq!(blocks[1]["type"], "table");
-    // One line for a group, however many stores it has. Test origins are not shown.
+    // One line for a group, however many stores it has.
     let rows = blocks[1]["rows"].as_array().unwrap();
-    assert!(rows.is_empty(), "{rows:?}");
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].to_string().contains("4 de 4 ligadas"));
     for word in ["(fixture)", "example.invalid", "sintétic", "candidat"] {
         assert!(!sources.to_string().contains(word), "{word}");
     }
