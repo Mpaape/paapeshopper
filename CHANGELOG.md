@@ -6,6 +6,19 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Stores that had nobody finishing their check are being checked one by one.
+  The catalogue says, with `needs_device`, when only the store's application on
+  a signed-in telephone would show what it sells.
+- Alibaba is searched. Its prices come in euros, wholesale, from the least
+  quantity.
+
+### Fixed
+
+- A long page whose scripts only name the elements of a challenge was taken for
+  a challenge.
+
 ## [0.5.0] - 2026-12-31
 
 ### Security

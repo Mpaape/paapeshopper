@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt"><body>
+<section>
+<div class="traffic-card-gallery">
+ <img class="il-aspect-square" alt="" src="//s.alicdn.com/@sc04/kf/H4ec21e9ec8ff4252979181aa748370d8P.jpg_200x200.jpg">
+ <a class="product-title" href="https://portuguese.alibaba.com/product-detail/SanDisk-SSD-NVME-Plus-Series-Read_1601858201220.html"><h2>SSD SanDisk NVME Plus Série Leitura 3200MB/s Gravação 2500MB/s SDSSDA3N-1T00-G26 Alta Velocidade</h2></a>
+ <div class="il-text-lg il-font-bold">132,55 €</div>
+</div>
+<div class="traffic-card-gallery">
+ <img class="il-aspect-square" alt="" src="//s.alicdn.com/@sc04/kf/H0640d38a9c204edda0ff652322c10093H.png_200x200.png">
+ <a class="product-title" href="https://portuguese.alibaba.com/product-detail/HFS1T9G32FEH-BA10A-1-92TB-2-5_1601777421661.html"><h2>HFS1T9G32FEH-BA10A 1.92TB SSD SATA de 2.5 Polegadas HFS1T9G32FEH-BA10A 6Gb/s TLC Unidade de Estado Sólido Empresarial Fornecedor OEM</h2></a>
+ <div class="il-text-lg il-font-bold">55,31-57,22 €</div>
+</div>
+</section>
+</body></html>

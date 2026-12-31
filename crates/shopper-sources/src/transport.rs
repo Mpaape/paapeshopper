@@ -386,7 +386,8 @@ const CHALLENGE_MARKERS: [&str; 6] = [
 ];
 
 /// A page this long that was served as any other is a page, even when its
-/// forms use reCAPTCHA; a page that only asks for a challenge is short.
+/// forms use reCAPTCHA or its scripts name the elements of a challenge it may
+/// show later; a page that only asks for a challenge is short.
 const CHALLENGE_PAGE_BYTES: usize = 64 * 1024;
 
 fn looks_like_challenge(body: &str) -> bool {
@@ -396,7 +397,7 @@ fn looks_like_challenge(body: &str) -> bool {
         .collect::<String>()
         .to_ascii_lowercase();
     if body.len() > CHALLENGE_PAGE_BYTES {
-        sample = sample.replace("recaptcha", "");
+        sample = sample.replace("recaptcha", "").replace("div.captcha-", "");
     }
     CHALLENGE_MARKERS
         .iter()
@@ -808,6 +809,19 @@ mod tests {
             classify_status(504, &headers, "", false).unwrap_err().code,
             ErrorCode::UpstreamTimeout
         );
+    }
+
+    #[test]
+    fn a_long_page_that_only_names_a_challenge_in_a_selector_is_a_page() {
+        let named = "<script>['div.captcha-tips>center']</script>";
+        let long = format!("{named}{}", "x".repeat(CHALLENGE_PAGE_BYTES));
+        assert!(!looks_like_challenge(&long));
+        assert!(looks_like_challenge(named), "a short one still stops");
+        let asked = format!(
+            "<div class=\"captcha-tips\"></div>{}",
+            "x".repeat(CHALLENGE_PAGE_BYTES)
+        );
+        assert!(looks_like_challenge(&asked));
     }
 
     #[test]

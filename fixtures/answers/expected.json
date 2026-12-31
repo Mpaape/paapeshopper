@@ -12,6 +12,19 @@
   "availability": "available",
   "price_kind": "fixed"
  },
+ "alibaba": {
+  "listings": 2,
+  "native_id": "1601858201220",
+  "title": "SSD SanDisk NVME Plus Série Leitura 3200MB/s Gravação 2500MB/s SDSSDA3N-1T00-G26 Alta Velocidade",
+  "url": "https://portuguese.alibaba.com/product-detail/SanDisk-SSD-NVME-Plus-Series-Read_1601858201220.html",
+  "price": 13255,
+  "previous_price": null,
+  "installments": null,
+  "picture": "https://s.alicdn.com/@sc04/kf/H4ec21e9ec8ff4252979181aa748370d8P.jpg_200x200.jpg",
+  "code": null,
+  "availability": "unknown",
+  "price_kind": "from"
+ },
  "aliexpress": {
   "listings": 2,
   "native_id": "1005007614526322",

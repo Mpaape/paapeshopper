@@ -17,6 +17,22 @@
     "picture": "opens",
     "seen_on": "2026-12-30"
   },
+  "alibaba": {
+    "asked": "ssd",
+    "state": "answers",
+    "message": "SSD SanDisk NVME Plus Série Leitura 3200MB/s Gravação 2500MB/s SDSSDA3N-1T00-G26 Alta Velocidade",
+    "listings": 24,
+    "with_price": 24,
+    "with_previous_price": 0,
+    "with_installments": 0,
+    "with_picture": 20,
+    "with_seller": 0,
+    "with_code": 0,
+    "available": 0,
+    "empty": "recognized",
+    "seen_on": "2026-12-31",
+    "link": "opens"
+  },
   "aliexpress": {
     "asked": "ssd",
     "state": "answers",

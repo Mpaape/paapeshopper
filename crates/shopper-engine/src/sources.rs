@@ -47,6 +47,10 @@ pub struct CatalogEntry {
     /// Why the store is not searched or comes turned off, for people.
     #[serde(default)]
     pub reason: String,
+    /// The program cannot search the store and its application, signed in on
+    /// a telephone, would show what it sells.
+    #[serde(default)]
+    pub needs_device: bool,
 }
 
 /// The catalogue, in the order its groups are shown.

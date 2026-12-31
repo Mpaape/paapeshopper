@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt"><body>
+<section>
+<div class="traffic-card-gallery">
+ <img class="il-aspect-square" alt="" src="//s.alicdn.com/@sc04/kf/H7708a4c6a1074cf4ac3c9aff34ca45cfa.jpg_200x200.jpg">
+ <a class="product-title" href="https://portuguese.alibaba.com/product-detail/AZ-7141-Waterproof-Plastic-Microswitch-15A_1601396470169.html?s=p"><h2>Microinterruptor Plástico à Prova d'Água AZ-7141 15A 380VAC SPDT com Reset Automático IP65 para Uso Industrial, Vida Útil de 500.000 Ciclos, Interruptor Liga-Desliga</h2></a>
+ <div class="il-text-lg il-font-bold">1,58-1,67 €</div>
+</div>
+<div class="traffic-card-gallery">
+ <img class="il-aspect-square" alt="" src="//s.alicdn.com/@sc04/kf/Ha0b35091b31749ce82a5edf78b31a3fd7.png_200x200.png">
+ <a class="product-title" href="https://portuguese.alibaba.com/product-detail/1mm-2mm-3mm-4mm-5mm-6mm_1601269697449.html?s=p"><h2>1mm 2mm 3mm 4mm 5mm 6mm 7mm 8mm 9mm 10mm Alta Precisão Zro2 Zircônia Cerâmica Rod Shaft</h2></a>
+ <div class="il-text-lg il-font-bold">14,31-100,13 €</div>
+</div>
+</section>
+</body></html>
