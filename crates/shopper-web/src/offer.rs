@@ -140,7 +140,16 @@ fn buy(shell: &Shell, offer: &OfferPage<'_>, here: &str) -> Html {
                     input type="hidden" name="_csrf" value=(shell.csrf);
                     input type="hidden" name="kind" value="listing";
                     input type="hidden" name="listing_id" value=(card.listing_id);
-                    label { span { "Avisar abaixo de" } input type="text" name="target" inputmode="decimal" placeholder="R$ 250,00" required; }
+                    label { span { "Avisar quando" } select name="rule" {
+                        option value="price_below" selected { "O preço ficar abaixo de um valor" }
+                        option value="price_dropped" { "O preço cair" }
+                        option value="lowest_price" { "For o menor preço já visto" }
+                        option value="back_in_stock" { "Voltar ao estoque" }
+                    } }
+                    label data-for="price_below" { span { "Valor" } input type="text" name="target" inputmode="decimal" placeholder="R$ 250,00"; }
+                    label data-for="price_dropped" { span { "Quanto" } select name="percent" {
+                        @for percent in [5, 10, 15, 20, 30, 50] { option value=(percent) selected[percent == 10] { (percent) "% ou mais" } }
+                    } }
                     label { span { "Conferir a cada" } (interval_select()) }
                     button.quiet-button type="submit" { "Criar monitor" }
                 }

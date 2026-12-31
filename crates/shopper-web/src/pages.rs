@@ -11,7 +11,7 @@ use shopper_domain::ports::{AlertView, AuditEntry, Collection, FavoriteView};
 use shopper_domain::search::SourceRunState;
 use shopper_domain::source::OperationName;
 use shopper_domain::watch::{Watch, WatchKind, WatchRule, WatchState};
-use shopper_domain::{AccountId, ListingId, SourceId};
+use shopper_domain::{AccountId, ListingId, Money, SourceId};
 use shopper_engine::official::Connection;
 use shopper_engine::sources::{catalog, catalog_entry, catalog_groups, SourceView};
 
@@ -197,6 +197,8 @@ pub fn favorites(shell: &Shell, favorites: &[FavoriteView], collections: &[Colle
 fn rule_text(rule: &WatchRule) -> String {
     match rule {
         WatchRule::PriceBelow { target, .. } => format!("Preço abaixo de {}", money(target)),
+        WatchRule::PriceDropped { percent } => format!("Preço cair {percent}% ou mais"),
+        WatchRule::LowestPrice => "Menor preço já visto".to_owned(),
         WatchRule::BackInStock => "Voltar ao estoque".to_owned(),
         WatchRule::AvailabilityChanged => "Mudança de disponibilidade".to_owned(),
         WatchRule::NewResults { .. } => "Anúncios novos na busca".to_owned(),
@@ -206,11 +208,18 @@ fn rule_text(rule: &WatchRule) -> String {
 pub fn alert_reason(event_kind: &str) -> &'static str {
     match event_kind {
         "price_below" => "Preço abaixo do alvo",
+        "price_dropped" => "Preço caiu",
+        "lowest_price" => "Menor preço já visto",
         "back_in_stock" => "Voltou ao estoque",
         "availability_changed" => "Mudou de disponibilidade",
         "new_result" => "Anúncio novo",
         _ => "Novidade",
     }
+}
+
+/// The price a fall was measured from, when the alert is about one.
+fn price_before(payload: &serde_json::Value) -> Option<Money> {
+    serde_json::from_value(payload.get("before")?.clone()).ok()
 }
 
 fn every(seconds: u32) -> String {
@@ -326,7 +335,9 @@ pub fn alerts(shell: &Shell, alerts: &[AlertView], unread_only: bool) -> Html {
                 ul.offers {
                     @for alert in alerts {
                         li.reasoned.unread[alert.occurrence.read_at.is_none()] {
-                            p.reason { (icon("bell")) (alert_reason(&alert.occurrence.event_kind)) " · " (ago(shell.now, alert.occurrence.created_at)) }
+                            p.reason { (icon("bell")) (alert_reason(&alert.occurrence.event_kind)) " · " (ago(shell.now, alert.occurrence.created_at))
+                                @if let Some(before) = price_before(&alert.occurrence.payload) { " · era " (money(&before)) }
+                            }
                             @match &alert.card {
                                 Some(card) => (offer(card, shell, "/alerts", false)),
                                 None => article.offer { div.offer-body { p { "Anúncio indisponível" } } },

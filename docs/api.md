@@ -254,7 +254,7 @@ A paused saved search answers `409 conflict` when run.
 }
 ```
 
-`kind` is `listing` (rules `price_below`, `back_in_stock`,
+`kind` is `listing` (rules `price_below`, `price_dropped`, `lowest_price`, `back_in_stock`,
 `availability_changed`) or `query` (requires `query` as a `SearchRequest`
 and rule `{"type":"new_results","notify_existing":false}`). Allowed
 intervals: 900, 1800, 3600, 21600, 86400 seconds; default 3600.

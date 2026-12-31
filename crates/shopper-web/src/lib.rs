@@ -1044,19 +1044,36 @@ async fn ui_create_watch(
         let Ok(listing_id) = ListingId::parse(form.get("listing_id").unwrap_or("")) else {
             return not_found_page("Anúncio não encontrado.");
         };
-        let target = match parse_brl(form.get("target").unwrap_or("")) {
-            Ok(Some(target)) => target,
-            _ => return redirect("/monitors"),
+        let rule = match form.get("rule").unwrap_or("price_below") {
+            "price_dropped" => WatchRule::PriceDropped {
+                percent: form
+                    .get("percent")
+                    .and_then(|p| p.parse().ok())
+                    .unwrap_or(0),
+            },
+            "lowest_price" => WatchRule::LowestPrice,
+            "back_in_stock" => WatchRule::BackInStock,
+            _ => match parse_brl(form.get("target").unwrap_or("")) {
+                Ok(Some(target)) => WatchRule::PriceBelow {
+                    target,
+                    notify_first_below: true,
+                    rearm_hysteresis_bps: 0,
+                },
+                _ => {
+                    let shell = shell_for(&engine, &caller, &principal, &token).await;
+                    let message = "O monitor não foi criado: diga o valor, como 250,00.";
+                    return html_response(
+                        StatusCode::BAD_REQUEST,
+                        pages::message_page(&shell, message),
+                    );
+                }
+            },
         };
         NewWatch {
             kind: WatchKind::Listing,
             listing_id: Some(listing_id),
             query: None,
-            rule: WatchRule::PriceBelow {
-                target,
-                notify_first_below: true,
-                rearm_hysteresis_bps: 0,
-            },
+            rule,
             interval_seconds: Some(interval),
         }
     };
