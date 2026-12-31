@@ -8,6 +8,8 @@ use std::sync::OnceLock;
 use regex::Regex;
 use serde_json::Value;
 
+use crate::normalize::is_unseen;
+
 /// What stands in the place of a contact.
 pub const COVERED: &str = "[contato oculto]";
 
@@ -67,9 +69,10 @@ fn patterns() -> &'static [Pattern] {
     })
 }
 
-/// The text of a store or of a seller with contacts and documents covered.
+/// The text of a store or of a seller with contacts and documents covered, and
+/// without what a person would not see in it.
 pub fn cover_contacts(text: &str) -> String {
-    let mut out = text.to_owned();
+    let mut out: String = text.chars().filter(|c| !is_unseen(*c)).collect();
     for pattern in patterns().iter().filter(|pattern| pattern.in_listings) {
         if pattern.regex.is_match(&out) {
             out = pattern.regex.replace_all(&out, COVERED).into_owned();
@@ -89,25 +92,21 @@ pub fn personal_data(text: &str) -> Option<&'static str> {
 /// Letters nobody sees and marks that turn the order of the writing: with
 /// them, what is read is not what is sent.
 pub fn has_hidden_characters(text: &str) -> bool {
-    text.chars().any(|c| {
-        (c.is_control() && c != '\n')
-            || matches!(c,
-                '\u{00ad}' | '\u{034f}' | '\u{061c}' | '\u{180e}' | '\u{feff}'
-                | '\u{200b}'..='\u{200f}'
-                | '\u{202a}'..='\u{202e}'
-                | '\u{2060}'..='\u{206f}'
-                | '\u{e0000}'..='\u{e007f}')
-    })
+    text.chars()
+        .any(|c| (c.is_control() && c != '\n') || is_unseen(c))
 }
 
 /// The fields of an answer that hold words of a store or of a seller.
-const FREE_TEXT: [&str; 6] = [
+const FREE_TEXT: [&str; 9] = [
     "title",
     "description",
     "name",
     "raw",
     "condition_raw",
     "label",
+    "category",
+    "city",
+    "variant_key",
 ];
 /// The ones whose every value is such a text.
 const FREE_TEXT_MAPS: [&str; 2] = ["attributes", "stated"];
@@ -156,6 +155,8 @@ mod tests {
             ("zap: 9999 0000", "[contato oculto]"),
             ("escreva a vendas@example.org", "escreva a [contato oculto]"),
             ("CPF 111.222.333-44", "CPF [contato oculto]"),
+            // Cut by a letter nobody sees, it is still a telephone.
+            ("zap 21 99\u{200b}999-00\u{2060}00", "zap [contato oculto]"),
         ] {
             assert_eq!(cover_contacts(text), covered, "{text}");
         }
@@ -202,6 +203,8 @@ mod tests {
             "url": "https://store.example.org/21999990000",
             "title": "Console, zap 21 99999-0000",
             "card": { "seller": { "name": "Ana 21999990000", "public_id": "21999990000" } },
+            "variant_key": "Preto, ana@example.org",
+            "location": { "city": "Niterói \u{e0061}21 99999-0000" },
             "attributes": { "Contato": "ana@example.org", "Voltagem": "110V" },
             "provenance": [{ "field": "title", "raw": "zap 21 99999-0000" }],
         });
@@ -210,6 +213,8 @@ mod tests {
         assert_eq!(answer["url"], "https://store.example.org/21999990000");
         assert!(!answer["title"].as_str().unwrap().contains("99999"));
         assert_eq!(answer["card"]["seller"]["name"], "Ana [contato oculto]");
+        assert_eq!(answer["variant_key"], "Preto, [contato oculto]");
+        assert_eq!(answer["location"]["city"], "Niterói [contato oculto]");
         assert_eq!(answer["attributes"]["Contato"], COVERED);
         assert_eq!(answer["attributes"]["Voltagem"], "110V");
         assert_eq!(answer["provenance"][0]["raw"], "zap [contato oculto]");

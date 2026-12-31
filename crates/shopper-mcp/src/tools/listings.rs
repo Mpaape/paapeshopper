@@ -127,9 +127,9 @@ pub(super) async fn get_price_history(
     let filtered: Vec<Value> = points
         .into_iter()
         .filter(|offer| {
-            args.variant
-                .as_ref()
-                .is_none_or(|v| offer.variant_key.as_deref() == Some(v.as_str()))
+            args.variant.as_deref().is_none_or(|v| {
+                offer.variant_key.as_deref().map(cover_contacts) == Some(cover_contacts(v))
+            })
         })
         .filter(|offer| from.is_none_or(|f| offer.observed_at >= f))
         .filter(|offer| to.is_none_or(|t| offer.observed_at <= t))

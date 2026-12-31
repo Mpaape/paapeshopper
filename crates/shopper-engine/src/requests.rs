@@ -7,7 +7,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
 use shopper_domain::auth::{Principal, Scope, TokenRecord};
-use shopper_domain::contacts::{has_hidden_characters, personal_data};
+use shopper_domain::contacts::{cover_contacts, has_hidden_characters, personal_data};
 use shopper_domain::ports::Ran;
 use shopper_domain::requests::{
     ActionRequest, Limit, Limits, ReadBefore, RequestBody, RequestContent, RequestKind,
@@ -211,7 +211,9 @@ impl Engine {
                 "the store says that this offer is no longer available",
             ));
         }
-        if ask.variant.is_some() && ask.variant != content.variant {
+        // An agent was given it with the contacts covered.
+        let named = ask.variant.as_deref().map(cover_contacts);
+        if named.is_some() && named != content.variant.as_deref().map(cover_contacts) {
             return Err(invalid(
                 "variant is not the one of this listing; leave it out or use the one get_listing gives",
             ));
