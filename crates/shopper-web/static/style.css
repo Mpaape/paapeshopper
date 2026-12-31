@@ -613,6 +613,13 @@ main.bare .panel { width: min(440px, 100%); margin: 24px 0; }
   .page-head .segmented { margin-left: 0; }
   .watch { grid-template-columns: 8px minmax(0, 1fr); padding: 16px; }
   .watch-acts { grid-column: 2; }
+  .scroll { overflow-x: visible; }
+  table.data, table.data tbody, table.data tr, table.data td { display: block; width: 100%; }
+  table.data thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table.data tr { padding: 10px 0; box-shadow: inset 0 -1px 0 var(--edge-lo); }
+  table.data td { display: grid; grid-template-columns: minmax(84px, 36%) minmax(0, 1fr); gap: 8px; padding: 4px 0; box-shadow: none; overflow-wrap: anywhere; }
+  table.data td::before { content: attr(data-label); color: var(--ink-3); font-weight: 560; }
+  table.data td:not([data-label])::before { content: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

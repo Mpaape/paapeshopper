@@ -396,14 +396,15 @@ impl PaapeosApp {
             .await
             .unwrap_or_default();
         let available = favorites.iter().filter(|view| view.card.is_some()).count();
+        let headline = match available {
+            1 => "1 anúncio favorito.".to_owned(),
+            n => format!("{n} anúncios favoritos."),
+        };
         let mut blocks = vec![Block::Hero {
             eyebrow: "PaapeShopper".to_owned(),
-            headline: format!("{available} anúncio(s) favorito(s)."),
+            headline,
             health: Health::Up,
-            facts: vec![Fact {
-                value: available.to_string(),
-                label: "favoritos disponíveis".to_owned(),
-            }],
+            facts: Vec::new(),
         }];
         if favorites.is_empty() {
             blocks.push(Block::Notice {
@@ -469,29 +470,41 @@ impl PaapeosApp {
             .iter()
             .filter(|w| w.state == WatchState::Active)
             .count();
+        let monitors = match watches.len() {
+            1 => "1 monitor".to_owned(),
+            n => format!("{n} monitores"),
+        };
+        let actives = match active {
+            1 => "1 ativo".to_owned(),
+            n => format!("{n} ativos"),
+        };
+        let headline = format!("{monitors}, {actives}.");
         let mut blocks = vec![Block::Hero {
             eyebrow: "PaapeShopper".to_owned(),
-            headline: format!("{} monitor(es), {} ativo(s).", watches.len(), active),
+            headline,
             health: Health::Up,
-            facts: vec![
-                Fact {
-                    value: watches.len().to_string(),
-                    label: "monitores".to_owned(),
-                },
-                Fact {
-                    value: active.to_string(),
-                    label: "ativos".to_owned(),
-                },
-            ],
+            facts: Vec::new(),
         }];
         if watches.is_empty() {
             blocks.push(Block::Notice {
                 title: "Monitores".to_owned(),
                 tone: Tone::Empty,
                 text: "Nenhum monitor criado.".to_owned(),
-                detail: Some("Crie um monitor de preço na interface do PaapeShopper.".to_owned()),
+                detail: Some("Crie um monitor de preço na loja do PaapeShopper.".to_owned()),
                 code: None,
             });
+            if let Some(url) = self.web_url("/monitors#novo") {
+                blocks.push(Block::Cards {
+                    title: "Criar monitor".to_owned(),
+                    style: CardStyle::Row,
+                    cards: vec![Card {
+                        title: "Criar um monitor de preço".to_owned(),
+                        subtitle: Some("Abrir o formulário de monitores".to_owned()),
+                        url: Some(url),
+                        ..Card::default()
+                    }],
+                });
+            }
         } else {
             let mut rows = Vec::with_capacity(watches.len());
             for watch in &watches {
@@ -545,11 +558,13 @@ impl PaapeosApp {
     }
 
     async fn sources(&self, principal: Option<&Principal>) -> ScreenAnswer {
-        let sources = match principal {
+        let mut sources = match principal {
             Some(person) => self.engine.sources_for(person).await,
             None => self.engine.list_sources().await,
         }
         .unwrap_or_default();
+        // Test origins are for development and never shown to people.
+        sources.retain(|view| !view.fixture);
         let enabled = sources
             .iter()
             .filter(|s| s.enabled)
@@ -587,7 +602,6 @@ impl PaapeosApp {
                 })
             })
             .collect();
-        let fixtures = sources.iter().any(|view| view.fixture);
         let mut blocks = vec![
             Block::Hero {
                 eyebrow: "PaapeShopper".to_owned(),
@@ -606,7 +620,7 @@ impl PaapeosApp {
             },
             Block::Table {
                 title: "Lojas por grupo".to_owned(),
-                note: fixtures.then(|| "O grupo Outras tem lojas de teste (fixture).".to_owned()),
+                note: None,
                 columns: vec![
                     Column::text("Grupo"),
                     Column::text("Estado"),
@@ -915,19 +929,19 @@ impl App for PaapeosApp {
         }
         // A notice shows on a locked screen: it says that something waits and
         // not what, for how much or who asked. It has no button to confirm.
-        for id in self
+        for (key, id) in self
             .engine
-            .waiting_ids(&principal.person_id)
+            .waiting_notices(&principal.person_id)
             .await
             .unwrap_or_default()
         {
             let mut event = AppEvent::new(
                 "request_waiting",
-                id.as_str(),
+                key.as_str(),
                 "1 pedido espera você no PaapeShopper.".to_owned(),
             );
             event.url = self.web_url(&format!("/requests/{id}"));
-            found.push((id.to_string(), event));
+            found.push((key.to_string(), event));
         }
         let limits = ActivityQuery {
             kind: Some("limits".to_owned()),

@@ -6,6 +6,19 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `request_ask_question`: an agent asks the person to put a question to the seller; the person copies the text and opens the offer in the store, and nothing is sent to a store. A fourth equal question, a sixth request by the same agent in a day and a question with personal data are refused.
+
+### Changed
+
+- An agent may make at most five requests a day; the limit stands beside the others on Limites, and asking the same thing again does not notify again.
+- The history and price history show times in the reader's time zone and fit a phone without dragging sideways.
+
+### Fixed
+
+- Portuguese texts in PaapeShopper and the app screens no longer show `(s)`, `(es)` or test terms; empty Monitores says what to do and links to creating a monitor.
+
 ## [0.7.0] - 2026-12-31
 
 ### Added

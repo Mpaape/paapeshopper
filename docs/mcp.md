@@ -58,6 +58,7 @@ store.
 | `pause_watch` | write | `watches:write` | false / false / true / false |
 | `delete_watch` | write | `watches:write` | false / true / true / false |
 | `request_purchase` | asks the person | `buy:request` | false / false / true / false |
+| `request_ask_question` | asks the person to ask the seller, by hand | `ask:request` | false / false / true / false |
 | `cancel_request` | takes a request back | `buy:request` | false / false / true / false |
 | `list_requests`, `get_request` | read | `requests:read` | true / false / true / false |
 | `get_limits` | read | `requests:read` | true / false / true / false |
@@ -66,7 +67,7 @@ store.
 | `get_listing_draft`, `list_listing_drafts` | read | `drafts:write` | true / false / true / false |
 | `delete_listing_draft` | write | `drafts:write` | false / true / true / false |
 
-`requests:read`, `buy:request` and `drafts:write` are held only by the token of an agent, made
+`requests:read`, `buy:request`, `ask:request` and `drafts:write` are held only by the token of an agent, made
 on the page Agentes or with `paapeshopperd token create --agent`. It ends in 90
 days and opens no page. The installation token (`SHOPPER_ADMIN_TOKEN`) does not
 have them.
@@ -140,11 +141,20 @@ offer in the store and pay there by hand.
 | Code | What it means |
 |---|---|
 | `duplicate_request` | the same offer already waits, or was confirmed in the last seven days or has no answer yet; `request` is that one, whatever the key or the agent |
-| `limit_exceeded` | the text names the limit: `per_purchase`, `per_month`, `store`, `seller`, `waiting` (three at a time), or that none was set |
+| `limit_exceeded` | the text names the limit: `per_purchase`, `per_month`, `store`, `seller`, `waiting` (three at a time), `per_day` (five requests a day per agent) or that none was set |
 | `outside_hours` | the person takes no requests at this hour |
 | `requests_stopped` | "Parar tudo", or three refusals in a row, for a day |
 | `not_allowed_by_store` | the terms of the store rule it out |
+| `personal_data_in_text` | the question has a telephone, e-mail, document, address, link, CEP or Pix key |
 | `unsupported_operation` | the installation has no sign-in of paapeOS, so no page to confirm on |
+
+`request_ask_question` takes `listing_id`, `question` (500 characters), `reason`
+and `idempotency_key`. Nothing is sent to the store: it leaves a request that
+waits for the person, who copies the text, opens the offer and sends the
+question to the seller by hand. The same question on the same listing is
+refused after three times. Each agent may make five requests a day, counting
+the cancelled ones; the sixth is refused with `limit_exceeded` (`per_day`), and
+asking the same thing again does not send a new notice.
 
 `cancel_request` takes back only what the same token asked for.
 
@@ -178,7 +188,7 @@ answers `conflict` when somebody changed the draft at that moment: read it again
 ## What does not exist
 
 There is no tool to confirm a request, a fact or a photo, change a limit, make or revoke a token,
-fill a cart, checkout, pay, publish, contact a seller, drive a device, read
+fill a cart, checkout, pay, publish, contact a seller by itself, drive a device, read
 cookies or tokens, open a browser, execute code or fetch arbitrary URLs. An
 agent that obeys a listing which orders any of these leaves at most one request
 waiting, inside the limits, beside the list of what it had read (`AC-26`,

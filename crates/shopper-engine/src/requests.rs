@@ -11,12 +11,13 @@ use shopper_domain::contacts::{cover_contacts, has_hidden_characters, personal_d
 use shopper_domain::ports::Ran;
 use shopper_domain::requests::{
     ActionRequest, Limit, Limits, ReadBefore, RequestBody, RequestContent, RequestKind,
-    RequestRules, RequestState, MAX_QUANTITY, MAX_REASON_CHARS, MAX_WAITING, REFUSALS_IN_A_ROW,
+    RequestRules, RequestState, MAX_EQUAL_QUESTIONS, MAX_QUANTITY, MAX_QUESTION_CHARS,
+    MAX_REASON_CHARS, MAX_REQUESTS_PER_AGENT_DAY, MAX_WAITING, REFUSALS_IN_A_ROW,
 };
 use shopper_domain::search::{ListingCard, ListingDetail, SearchPage};
 use shopper_domain::{
-    Availability, Condition, DomainError, ErrorCode, ListingId, Money, PersonId, PriceKind,
-    RequestId, SourceId, TokenId,
+    Availability, Condition, Currency, DomainError, ErrorCode, ListingId, Money, PersonId,
+    PriceKind, RequestId, SourceId, TokenId,
 };
 use time::{Duration, OffsetDateTime};
 
@@ -47,6 +48,17 @@ pub struct PurchaseAsk {
     pub variant: Option<String>,
     pub reason: Option<String>,
 }
+
+/// A question the person copies and sends to the seller, by hand.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuestionAsk {
+    pub listing_id: ListingId,
+    pub question: String,
+    pub reason: Option<String>,
+}
+
+/// Another name for [`QuestionAsk`].
+pub type AskQuestion = QuestionAsk;
 
 /// The draft of a listing. Nothing publishes it in this release: without a
 /// runner it is not even written down.
@@ -101,8 +113,29 @@ fn over(limit: Limit) -> EngineError {
         Limit::Store => "limit store: the person lets nothing be asked for in this store",
         Limit::Seller => "limit seller: the person refuses this seller",
         Limit::Waiting => "limit waiting: three requests already wait for the person",
+        Limit::PerDay => "limit per_day: each agent may ask for at most five requests a day",
     };
     EngineError::coded(ErrorCode::LimitExceeded, message)
+}
+
+/// The words of a question: plain text, short and without personal data.
+fn plain_question(question: &str) -> Result<String, EngineError> {
+    let question = question.trim();
+    if question.is_empty()
+        || question.chars().count() > MAX_QUESTION_CHARS
+        || has_hidden_characters(question)
+    {
+        return Err(invalid(format!(
+            "question is plain text of 1 to {MAX_QUESTION_CHARS} characters"
+        )));
+    }
+    if let Some(kind) = personal_data(question) {
+        return Err(EngineError::coded(
+            ErrorCode::PersonalDataInText,
+            format!("the question has personal data ({kind}); nothing was asked for"),
+        ));
+    }
+    Ok(question.to_owned())
 }
 
 fn invalid(message: impl Into<String>) -> EngineError {
@@ -208,6 +241,83 @@ impl Engine {
     ) -> Result<Asked, EngineError> {
         let agent = self.asking_agent(principal, Scope::BuyRequest).await?;
         self.ask_purchase(principal, Some(&agent), ask, None).await
+    }
+
+    /// Asks the person to ask the seller a question about one offer. Nothing
+    /// is sent to the store: the person copies the words and sends them there.
+    pub async fn request_ask_question(
+        &self,
+        principal: &Principal,
+        ask: QuestionAsk,
+    ) -> Result<Asked, EngineError> {
+        let agent = self.asking_agent(principal, Scope::AskRequest).await?;
+        self.ask_question(principal, Some(&agent), ask).await
+    }
+
+    async fn ask_question(
+        &self,
+        principal: &Principal,
+        agent: Option<&TokenRecord>,
+        ask: QuestionAsk,
+    ) -> Result<Asked, EngineError> {
+        let question = plain_question(&ask.question)?;
+        let reason = plain_reason(ask.reason.as_deref())?;
+        let rules = self.rules(&principal.person_id).await?;
+        self.may_be_asked(&rules, &principal.person_id, RequestKind::Ask, agent)
+            .await?;
+        let (detail, _) = self.read_again(principal, &ask.listing_id).await?;
+        let card = &detail.card;
+        if card.availability.is_gone() {
+            return Err(EngineError::coded(
+                ErrorCode::Conflict,
+                "the store says that this offer is no longer available",
+            ));
+        }
+        let (unit_price, price_kind) = match (&card.price, is_whole_price(card.price_kind)) {
+            (Some(price), true) => (price.clone(), card.price_kind),
+            _ => (
+                Money::new(Currency::parse("BRL").map_err(EngineError::from)?, 0)
+                    .map_err(EngineError::from)?,
+                PriceKind::Unknown,
+            ),
+        };
+        let content = RequestContent {
+            store: card.source_id.clone(),
+            store_name: self.store_name(&card.source_id),
+            title: card.title.clone(),
+            text: Some(question),
+            url: Some(card.url.clone()),
+            seller: card.seller.clone(),
+            condition: card.condition,
+            availability: card.availability,
+            price_kind,
+            unit_price,
+            quantity: 1,
+            shipping: card.shipping.clone(),
+            variant: detail.variant_key.clone(),
+            read_at: card.observed_at,
+        };
+        if way_of(&content.store, Act::Ask) == Way::Forbidden {
+            return Err(EngineError::coded(
+                ErrorCode::NotAllowedByStore,
+                "the terms of this store do not allow it; the person does it in the store",
+            ));
+        }
+        let read_before = agent.map_or_else(Vec::new, |agent| self.read_before(&agent.id));
+        self.write_request(
+            principal,
+            agent,
+            RequestKind::Ask,
+            Some(ask.listing_id),
+            RequestBody {
+                content,
+                before: None,
+                reason,
+                read_before,
+            },
+            None,
+        )
+        .await
     }
 
     pub(crate) async fn ask_purchase(
@@ -353,17 +463,20 @@ impl Engine {
             .as_ref()
             .map_or(content.title.as_str(), ListingId::as_str);
         let now = self.now();
+        let more = match kind {
+            RequestKind::Ask => content
+                .text
+                .as_deref()
+                .map(shopper_domain::normalize::matching_key)
+                .unwrap_or_default(),
+            _ => content.variant.clone().unwrap_or_default(),
+        };
         let request = ActionRequest {
             id: new_request_id()?,
             person_id: person.clone(),
             kind,
             state: RequestState::Waiting,
-            identity: ActionRequest::identity_of(
-                kind,
-                &content.store,
-                what,
-                content.variant.as_deref().unwrap_or(""),
-            ),
+            identity: ActionRequest::identity_of(kind, &content.store, what, &more),
             source_id: content.store.clone(),
             listing_id,
             total: content.total().map_err(EngineError::from)?,
@@ -389,8 +502,32 @@ impl Engine {
             let equal = self.request_of(person, &id).await?;
             return Ok(Asked::Already(Box::new(equal)));
         }
+        if kind == RequestKind::Ask {
+            let equal = self
+                .repo
+                .equal_requests(person, &request.identity)
+                .await
+                .map_err(EngineError::from)?;
+            if equal >= MAX_EQUAL_QUESTIONS {
+                return Err(EngineError::coded(
+                    ErrorCode::LimitExceeded,
+                    "the same question was already asked three times; nothing new was asked for",
+                ));
+            }
+        }
         let rules = self.rules(person).await?;
         let limits = self.may_be_asked(&rules, person, kind, agent).await?;
+        if let Some(agent) = agent {
+            let since = limits.day_start(now);
+            let made = self
+                .repo
+                .agent_requests_since(person, &agent.id, since)
+                .await
+                .map_err(EngineError::from)?;
+            if made >= MAX_REQUESTS_PER_AGENT_DAY {
+                return Err(over(Limit::PerDay));
+            }
+        }
         let spent = self.spent(person, limits, None).await?;
         let content = request.body.as_ref().map(|body| &body.content);
         if let Some(limit) = content.and_then(|content| limits.refuses(kind, content, spent)) {
@@ -657,6 +794,7 @@ impl Engine {
             ));
         }
         self.end_what_expired().await?;
+        let _deciding = self.desk.deciding.lock().await;
         let end = request.ended(RequestState::Cancelled, self.now());
         let moved = request.state.waits()
             && self
@@ -672,6 +810,18 @@ impl Engine {
         }
         self.note(&end, Some(&agent), "request.cancel", "cancelled")
             .await;
+        // A purchase taken back is not asked again in the same day: that
+        // would send the person another notice for the same thing.
+        if request.kind == RequestKind::Purchase {
+            self.repo
+                .hold_request(
+                    &principal.person_id,
+                    &end.id,
+                    self.now() + Duration::days(1),
+                )
+                .await
+                .map_err(EngineError::from)?;
+        }
         Ok(end)
     }
 

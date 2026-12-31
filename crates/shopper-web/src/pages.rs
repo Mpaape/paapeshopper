@@ -20,7 +20,7 @@ use crate::connect;
 use crate::offer::interval_select;
 use crate::results::store_state;
 use crate::shell::{
-    ago, bare, condition_name, count, icon, layout, moment as short_time, money, offer, offer_card,
+    ago, bare, condition_name, count, icon, layout, local_time, money, offer, offer_card, stamp,
     until, Frame, Shell,
 };
 
@@ -247,7 +247,7 @@ pub fn monitors(shell: &Shell, watches: &[Watch], titles: &BTreeMap<ListingId, S
                     @for watch in watches { (watch_row(shell, watch, titles)) }
                 }
             }
-            section.panel.glass {
+            section.panel.glass #novo {
                 h2 { "Avisar de anúncios novos" }
                 form.fields.in-line method="post" action="/ui/watches" {
                     input type="hidden" name="_csrf" value=(shell.csrf);
@@ -298,7 +298,7 @@ fn watch_row(shell: &Shell, watch: &Watch, titles: &BTreeMap<ListingId, String>)
                 }
                 p { (rule_text(&watch.rule)) " · a cada " (every(watch.interval_seconds)) }
                 p.muted {
-                    @if on { span title=(short_time(Some(watch.next_run_at))) { "Próxima conferência " (until(shell.now, watch.next_run_at)) } } @else { "Pausado" }
+                    @if on { span title=(stamp(Some(watch.next_run_at))) { "Próxima conferência " (until(shell.now, watch.next_run_at)) } } @else { "Pausado" }
                     @match watch.last_success_at {
                         Some(at) => { " · última resposta " (ago(shell.now, at)) }
                         None => { " · ainda sem resposta" }
@@ -620,7 +620,7 @@ pub fn accounts(
                                     td { (account.source_id) }
                                     td { (account.identity_hint.as_deref().unwrap_or("oculta")) }
                                     td { (plain(&word(account.state))) }
-                                    td { (short_time(account.last_validated_at)) }
+                                    td { (local_time(account.last_validated_at)) }
                                     td {
                                         @if account.state != shopper_domain::accounts::AccountState::Revoked && shell.principal.has(shopper_domain::auth::Scope::AccountsManage) {
                                             @if official.contains(&account.id) {
@@ -720,7 +720,7 @@ pub fn account_data(shell: &Shell, data: &shopper_engine::browser::AccountData) 
                 @if data.needs_login {
                     p.notice { "A sessão expirou ou o site pediu login novamente. Volte às contas e entre de novo." }
                 } @else {
-                    p.muted { "Consultado em " (short_time(Some(data.checked_at))) " · " (data.url) }
+                    p.muted { "Consultado em " (local_time(Some(data.checked_at))) " · " (data.url) }
                     h2 { (data.title) }
                     pre { (data.text) }
                 }
@@ -758,7 +758,7 @@ pub fn admin(shell: &Shell, audit: &[AuditEntry], sources: &[SourceView], erases
                                         td { (plain(h.operation.as_str())) }
                                         td { (plain(&word(h.state))) }
                                         td { (h.consecutive_failures) }
-                                        td { (short_time(h.circuit_open_until)) }
+                                        td { (local_time(h.circuit_open_until)) }
                                         td { (h.last_error_code.map(|c| c.as_str()).unwrap_or("—")) }
                                     }
                                 }
@@ -782,7 +782,7 @@ pub fn admin(shell: &Shell, audit: &[AuditEntry], sources: &[SourceView], erases
                         tbody {
                             @for entry in audit {
                                 tr {
-                                    td { (short_time(Some(entry.created_at))) }
+                                    td { (local_time(Some(entry.created_at))) }
                                     td { (entry.actor) }
                                     td { (entry.operation) }
                                     td { (entry.target.as_deref().unwrap_or("—")) }

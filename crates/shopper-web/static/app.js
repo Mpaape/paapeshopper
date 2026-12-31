@@ -74,6 +74,7 @@
       old.replaceWith(fresh);
       restore(fresh, was);
       photos(fresh);
+      times(fresh);
       if (then) { then(fresh); }
       watch();
     });
@@ -140,6 +141,19 @@
       function broken() { img.closest(".plate").classList.add("broken"); }
       if (img.complete && img.naturalWidth === 0 && img.loading !== "lazy") { broken(); }
       img.addEventListener("error", broken, { once: true });
+    });
+  }
+
+  // The server sends UTC; the person reads the date and hour of their device.
+  function times(root) {
+    if (!window.Intl || !root.querySelectorAll) { return; }
+    root.querySelectorAll("time[datetime]").forEach(function (node) {
+      var at = new Date(node.getAttribute("datetime"));
+      if (isNaN(at.getTime())) { return; }
+      node.textContent = at.toLocaleString("pt-BR", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit", hour12: false
+      });
     });
   }
 
@@ -276,6 +290,7 @@
           var now = fresh.querySelector("details");
           if (was && now) { now.open = was.open; }
           root.replaceWith(fresh);
+          times(fresh);
         })
         .catch(function () {})
         .finally(live);
@@ -285,6 +300,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     live();
     photos(document);
+    times(document);
     gallery();
     if (window.location.hash === "#filters" || window.location.hash === "#sort") {
       document.getElementById(window.location.hash.slice(1)).classList.add("open");

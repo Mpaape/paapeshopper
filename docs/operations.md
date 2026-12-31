@@ -198,12 +198,16 @@ again.
 
 ## Requests of agents
 
-Agents ask for a purchase through MCP and only the person confirms, on a page
-opened with the sign-in of paapeOS (ADR 0013). Without
+Agents ask for a purchase or a question through MCP and only the person confirms,
+on a page opened with the sign-in of paapeOS (ADR 0013). A question is copied
+and sent to the seller by hand; nothing is sent to a store. Without
 `SHOPPER_TRUSTED_PROXIES` nothing can be asked for. Each person, once:
 
 1. Limites: choose a confirmation code, then the amounts, the stores and the
-   hours. The first limits hold after one hour.
+   hours. The first limits hold after one hour. Each agent may make five
+   requests in a local day, counting cancelled ones, and the same question on
+   a listing is refused after three times; asking the same thing again does not
+   send a new notice.
 2. Agentes: make one token for each agent. It is shown once.
 3. In paapeOS, turn on the notice "Um pedido de um agente espera você". It says
    that something waits, not what.

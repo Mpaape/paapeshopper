@@ -9,12 +9,14 @@ use async_trait::async_trait;
 use common::{build_registry, principal, repo_fixtures};
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::ports::{ActionRunner, ActivityQuery, Ran, Repository, RequestRepository};
-use shopper_domain::requests::{ActionRequest, Change, Limit, Limits, ReadBefore, RequestState};
+use shopper_domain::requests::{
+    ActionRequest, Change, Limit, Limits, ReadBefore, RequestKind, RequestState,
+};
 use shopper_domain::{
     Condition, Currency, ErrorCode, ListingDraft, ListingId, Money, RequestId, SourceId,
 };
 use shopper_engine::requests::person::{CodeProblem, Decision, LimitsSet, PersonAtPage, Yes};
-use shopper_engine::requests::{Asked, PublishAsk, PurchaseAsk};
+use shopper_engine::requests::{Asked, PublishAsk, PurchaseAsk, QuestionAsk};
 use shopper_engine::{Engine, EngineConfig, FixedClock};
 use shopper_store::SqliteStore;
 use time::macros::datetime;
@@ -60,6 +62,7 @@ async fn an_agent(engine: &Engine, person: &Principal, name: &str) -> Principal 
                 Scope::ListingsRead,
                 Scope::RequestsRead,
                 Scope::BuyRequest,
+                Scope::AskRequest,
                 Scope::SellRequest,
             ],
         )
@@ -206,6 +209,14 @@ fn purchase(listing: &ListingId) -> PurchaseAsk {
         quantity: 1,
         variant: None,
         reason: Some("Foi o mais barato que achei.".into()),
+    }
+}
+
+fn question(listing: &ListingId, text: &str) -> QuestionAsk {
+    QuestionAsk {
+        listing_id: listing.clone(),
+        question: text.into(),
+        reason: Some("Dúvida sobre o anúncio.".into()),
     }
 }
 
@@ -635,6 +646,96 @@ async fn a_request_shows_what_the_agent_read_and_not_what_it_may_order() {
     }));
     let rui = d.engine.list_activity(&principal("rui"), &query).await;
     assert!(rui.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_question_is_by_hand_with_its_own_limits_and_a_daily_cap_per_agent() {
+    let d = desk(None).await;
+    let offer = d.offer().await;
+    for text in ["Ligue (21) 99999-0000", "Escreva para vendedor@example.org"] {
+        let refused = d
+            .engine
+            .request_ask_question(&d.agent, question(&offer, text))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code(), ErrorCode::PersonalDataInText, "{text}");
+    }
+    let same = || question(&offer, "Acompanha a fonte original?");
+    for attempt in 0..3 {
+        let asked = d
+            .engine
+            .request_ask_question(&d.agent, same())
+            .await
+            .unwrap();
+        assert!(matches!(asked, Asked::Made(_)), "attempt {attempt}");
+        assert_eq!(asked.request().kind, RequestKind::Ask);
+        assert_eq!(
+            asked
+                .request()
+                .body
+                .as_ref()
+                .and_then(|body| body.content.text.as_deref()),
+            Some("Acompanha a fonte original?")
+        );
+        d.engine
+            .cancel_request(&d.agent, &asked.request().id)
+            .await
+            .unwrap();
+    }
+    let fourth = d
+        .engine
+        .request_ask_question(&d.agent, same())
+        .await
+        .unwrap_err();
+    assert_eq!(fourth.code(), ErrorCode::LimitExceeded);
+
+    // Three of this agent's five requests of the day are gone already.
+    for n in 0..2 {
+        let asked = d
+            .engine
+            .request_ask_question(
+                &d.agent,
+                question(&offer, &format!("Pergunta diferente {n}?")),
+            )
+            .await
+            .unwrap();
+        assert!(matches!(asked, Asked::Made(_)));
+    }
+    let sixth = d
+        .engine
+        .request_ask_question(&d.agent, question(&offer, "Mais uma pergunta?"))
+        .await
+        .unwrap_err();
+    assert_eq!(sixth.code(), ErrorCode::LimitExceeded);
+    assert!(sixth.message().contains("per_day"), "{}", sixth.message());
+
+    // Each agent has its own daily count.
+    let other = an_agent(&d.engine, &principal("ana"), "outro").await;
+    let asked = d
+        .engine
+        .request_ask_question(&other, question(&offer, "Pergunta do outro?"))
+        .await
+        .unwrap();
+    assert!(matches!(asked, Asked::Made(_)));
+}
+
+#[tokio::test]
+async fn asking_the_same_thing_again_does_not_notify_twice() {
+    let d = desk(None).await;
+    let offer = d.offer().await;
+    let first = d.ask(&d.agent, &offer).await.request().id.clone();
+    let person = principal("ana").person_id;
+    assert_eq!(
+        d.engine.waiting_notices(&person).await.unwrap(),
+        vec![(first.clone(), first.clone())]
+    );
+    d.engine.cancel_request(&d.agent, &first).await.unwrap();
+    let again = d.ask(&d.agent, &offer).await;
+    match again {
+        Asked::Already(request) => assert_eq!(request.id, first),
+        made => panic!("{made:?}"),
+    }
+    assert!(d.engine.waiting_notices(&person).await.unwrap().is_empty());
 }
 
 // ---------------------------------------------------------------------------

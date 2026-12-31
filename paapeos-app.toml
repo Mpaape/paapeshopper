@@ -58,7 +58,7 @@ placement = "screen"
 title = "Monitors"
 titles = { pt = "Monitores", es = "Monitores" }
 screen = "monitors"
-blocks = ["hero", "table", "notice"]
+blocks = ["hero", "table", "cards", "notice"]
 refresh_seconds = 30
 
 [[widgets]]

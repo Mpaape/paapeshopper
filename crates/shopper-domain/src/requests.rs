@@ -19,7 +19,12 @@ use crate::validated_url::ValidatedUrl;
 pub const MAX_WAITING: usize = 3;
 /// Refusals in a row after which no agent asks for that kind for a day.
 pub const REFUSALS_IN_A_ROW: usize = 3;
+/// Requests one agent may make to the same person in one local day.
+pub const MAX_REQUESTS_PER_AGENT_DAY: usize = 5;
+/// Times the same question may be asked about one listing.
+pub const MAX_EQUAL_QUESTIONS: usize = 3;
 pub const MAX_REASON_CHARS: usize = 280;
+pub const MAX_QUESTION_CHARS: usize = 500;
 pub const MAX_QUANTITY: u32 = 99;
 /// How long the same purchase cannot be asked for again after the yes.
 pub const HOLD_DAYS: i64 = 7;
@@ -31,14 +36,23 @@ pub const TAKE_BACK_SECONDS: i64 = 60;
 pub enum RequestKind {
     /// Ends in the link to the offer. The person pays in the store, by hand.
     Purchase,
+    /// A question the person copies and sends to the seller by hand.
+    Ask,
     /// Has rules and no way to run in this release.
     Publish,
 }
 
 impl RequestKind {
+    /// Other names the same kind may be known by.
+    #[allow(non_upper_case_globals)]
+    pub const Question: Self = Self::Ask;
+    #[allow(non_upper_case_globals)]
+    pub const AskQuestion: Self = Self::Ask;
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Purchase => "purchase",
+            Self::Ask => "ask",
             Self::Publish => "publish",
         }
     }
@@ -47,6 +61,7 @@ impl RequestKind {
     pub fn scope(self) -> Scope {
         match self {
             Self::Purchase => Scope::BuyRequest,
+            Self::Ask => Scope::AskRequest,
             Self::Publish => Scope::SellRequest,
         }
     }
@@ -61,6 +76,7 @@ impl RequestKind {
     pub fn lives_for(self) -> Duration {
         match self {
             Self::Purchase => Duration::minutes(30),
+            Self::Ask => Duration::hours(24),
             Self::Publish => Duration::hours(24),
         }
     }
@@ -299,7 +315,7 @@ impl ActionRequest {
                     let yes = self.decided_at.unwrap_or(self.created_at);
                     Hold::Until(yes + Duration::days(HOLD_DAYS))
                 }
-                RequestKind::Publish => Hold::Free,
+                RequestKind::Ask | RequestKind::Publish => Hold::Free,
             },
             Failed | Refused | Expired | Cancelled | Undone => Hold::Free,
         }
@@ -352,6 +368,8 @@ pub enum Limit {
     Store,
     Seller,
     Waiting,
+    /// The agent already made its daily number of requests.
+    PerDay,
 }
 
 impl Limit {
@@ -363,6 +381,7 @@ impl Limit {
             Self::Store => "store",
             Self::Seller => "seller",
             Self::Waiting => "waiting",
+            Self::PerDay => "per_day",
         }
     }
 }
@@ -435,6 +454,16 @@ impl Limits {
         let local = self.local(now);
         let first = local.date().replace_day(1).unwrap_or(local.date());
         first
+            .midnight()
+            .assume_offset(local.offset())
+            .to_offset(UtcOffset::UTC)
+    }
+
+    /// The first moment of the day of the person.
+    pub fn day_start(&self, now: OffsetDateTime) -> OffsetDateTime {
+        let local = self.local(now);
+        local
+            .date()
             .midnight()
             .assume_offset(local.offset())
             .to_offset(UtcOffset::UTC)

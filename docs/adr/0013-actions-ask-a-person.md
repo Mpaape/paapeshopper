@@ -55,8 +55,11 @@ Two findings came first:
    person sets how much per purchase and per month, in which stores, at which
    hours, and which sellers are refused. A stricter limit holds at once; a wider
    one asks for the confirmation code and holds after one hour. At most three
-   requests wait at a time, and an agent takes back only its own. After three
-   refusals in a row no agent may ask for that kind for 24 hours.
+   requests wait at a time, each agent makes at most five requests in a local
+   day (cancelled ones count), the same question on a listing is refused after
+   three times, and an agent takes back only its own. After three refusals in a
+   row no agent may ask for that kind for 24 hours. Asking the same thing again
+   does not send a new notice.
 8. **"Parar tudo"** cancels what waits and refuses what is new. It asks for
    nothing. Going on again asks for the code.
 9. **A code of its own proves the person**, until paapeOS tells applications
