@@ -8,6 +8,7 @@ use shopper_domain::auth::{Principal, Scope, TokenKind, TokenRecord};
 use shopper_domain::{ErrorCode, PersonId, TokenId};
 use time::OffsetDateTime;
 
+use crate::activity::Fact;
 use crate::error::EngineError;
 use crate::Engine;
 
@@ -136,8 +137,19 @@ impl Engine {
         label: String,
         scopes: Vec<Scope>,
     ) -> Result<(TokenRecord, String), EngineError> {
-        self.issue_token(person, label, scopes, TokenKind::Agent)
-            .await
+        let (record, plaintext) = self
+            .issue_token(person, label, scopes, TokenKind::Agent)
+            .await?;
+        self.record(Fact {
+            person: &record.person_id,
+            agent: Some(&record.label),
+            operation: "agent.create",
+            target: Some(record.id.as_str()),
+            source: None,
+            result: "ok",
+        })
+        .await;
+        Ok((record, plaintext))
     }
 
     /// The agent a principal is, or `None` for a person.
@@ -223,9 +235,27 @@ impl Engine {
 
     pub async fn revoke_token(&self, person: &PersonId, id: &TokenId) -> Result<bool, EngineError> {
         let now: OffsetDateTime = self.now();
-        self.repo
+        let revoked = self
+            .repo
             .revoke_token(person, id, now)
             .await
-            .map_err(EngineError::from)
+            .map_err(EngineError::from)?;
+        let agent = self
+            .list_tokens(person)
+            .await?
+            .into_iter()
+            .find(|token| token.id == *id && token.kind == TokenKind::Agent);
+        if let (true, Some(agent)) = (revoked, agent) {
+            self.record(Fact {
+                person,
+                agent: Some(&agent.label),
+                operation: "agent.revoke",
+                target: Some(id.as_str()),
+                source: None,
+                result: "ok",
+            })
+            .await;
+        }
+        Ok(revoked)
     }
 }

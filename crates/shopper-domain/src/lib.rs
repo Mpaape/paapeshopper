@@ -19,6 +19,7 @@ pub mod normalize;
 pub mod official;
 pub mod ordering;
 pub mod ports;
+pub mod requests;
 pub mod search;
 pub mod source;
 pub mod validated_url;

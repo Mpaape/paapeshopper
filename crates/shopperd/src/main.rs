@@ -45,6 +45,11 @@ enum Command {
         #[command(subcommand)]
         command: TokenCommand,
     },
+    /// Take away the confirmation code of a person who forgot it
+    Code {
+        #[command(subcommand)]
+        command: CodeCommand,
+    },
     /// Write a consistent online backup of the whole store
     Backup {
         /// Destination file (must not exist)
@@ -170,6 +175,15 @@ enum TokenCommand {
         person: String,
         #[arg(long)]
         id: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum CodeCommand {
+    /// The person chooses another one on the page of the limits
+    Remove {
+        #[arg(long)]
+        person: String,
     },
 }
 
@@ -435,6 +449,21 @@ async fn main() -> Result<()> {
                 }
             }
         },
+        Command::Code {
+            command: CodeCommand::Remove { person },
+        } => {
+            let engine = store_engine(&cli.db).await?;
+            let person = PersonId::parse(person.trim()).map_err(|e| anyhow!(e.to_string()))?;
+            if engine
+                .remove_code(&person)
+                .await
+                .map_err(|e| anyhow!(e.message()))?
+            {
+                println!("code of {person} removed");
+            } else {
+                bail!("{person} has no code");
+            }
+        }
         Command::Search(args) => {
             let web_base_url = "http://127.0.0.1:8787".to_owned();
             let running = shopperd::build(&ServeConfig {

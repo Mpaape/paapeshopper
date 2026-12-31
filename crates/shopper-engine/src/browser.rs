@@ -336,14 +336,13 @@ impl Engine {
                 "account.reauth_required",
                 id.as_str(),
                 "auth_required",
-                now,
             )
             .await;
         } else {
             account.state = AccountState::Active;
             account.mark_validated(now);
             let _ = self.repo.update_account(&account).await;
-            self.audit_account(principal, "account.use", id.as_str(), "ok", now)
+            self.audit_account(principal, "account.use", id.as_str(), "ok")
                 .await;
         }
         Ok(AccountData {

@@ -303,7 +303,7 @@ impl Engine {
             .await
             .map_err(EngineError::from)?;
         self.devices.allow(consent);
-        self.audit_account(principal, "device.allow", app.as_str(), "ok", self.now())
+        self.audit_account(principal, "device.allow", app.as_str(), "ok")
             .await;
         Ok(())
     }
@@ -325,7 +325,7 @@ impl Engine {
             .await
             .map_err(EngineError::from)?;
         if held {
-            self.audit_account(principal, "device.withdraw", app.as_str(), "ok", self.now())
+            self.audit_account(principal, "device.withdraw", app.as_str(), "ok")
                 .await;
         }
         Ok(held)
@@ -356,7 +356,7 @@ impl Engine {
         if !stands || !self.devices.resume(&principal.person_id, app) {
             return Ok(false);
         }
-        self.audit_account(principal, "device.resume", app.as_str(), "ok", self.now())
+        self.audit_account(principal, "device.resume", app.as_str(), "ok")
             .await;
         Ok(true)
     }

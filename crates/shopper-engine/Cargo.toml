@@ -15,6 +15,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 time.workspace = true
 sha2.workspace = true
+# The code that proves the person is kept as Argon2id.
+argon2 = { version = "0.5", default-features = false, features = ["alloc", "password-hash"] }
 hmac = "0.12"
 base64 = "0.22"
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }

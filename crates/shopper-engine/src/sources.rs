@@ -3,12 +3,12 @@
 use serde::{Deserialize, Serialize};
 use shopper_domain::accounts::AccountState;
 use shopper_domain::auth::{Principal, Scope};
-use shopper_domain::ports::{AuditEntry, SourceOutcome};
+use shopper_domain::ports::SourceOutcome;
 use shopper_domain::search::SortOrder;
 use shopper_domain::source::{
     OperationName, ReadContext, SourceDescriptor, SourceHealth, SourceQuery,
 };
-use shopper_domain::{AuditId, ErrorCode, SourceId};
+use shopper_domain::{ErrorCode, SourceId};
 
 use crate::devices::Asker;
 use crate::error::EngineError;
@@ -30,13 +30,6 @@ pub struct SourceView {
     #[serde(default)]
     pub tags: Vec<String>,
     pub health: Vec<SourceHealth>,
-}
-
-fn new_ulid(prefix: &str) -> String {
-    format!(
-        "{prefix}{}",
-        ulid::Ulid::new().to_string().to_ascii_lowercase()
-    )
 }
 
 /// What the catalogue says of a store, loaded or not.
@@ -362,29 +355,17 @@ impl Engine {
                 "this source's access basis does not authorize collection; enabling is refused",
             ));
         }
-        let now = self.now();
         self.repo
-            .set_source_enabled(id, enabled, &principal.person_id, now)
+            .set_source_enabled(id, enabled, &principal.person_id, self.now())
             .await
             .map_err(EngineError::from)?;
-        let entry = AuditEntry {
-            id: AuditId::parse(new_ulid(AuditId::PREFIX)).map_err(EngineError::from)?,
-            actor: principal.person_id.as_str().to_owned(),
-            operation: if enabled {
-                "source.enable"
-            } else {
-                "source.disable"
-            }
-            .to_owned(),
-            target: Some(id.as_str().to_owned()),
-            result: "ok".to_owned(),
-            correlation_id: None,
-            created_at: now,
+        let operation = if enabled {
+            "source.enable"
+        } else {
+            "source.disable"
         };
-        self.repo
-            .append_audit(&entry)
-            .await
-            .map_err(EngineError::from)?;
+        self.audit_account(principal, operation, id.as_str(), "ok")
+            .await;
         self.get_source(id).await
     }
 

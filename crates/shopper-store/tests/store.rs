@@ -439,6 +439,21 @@ async fn idempotency_keys_are_scoped_and_first_write_wins() {
         .unwrap()
         .unwrap();
     assert_eq!(stored.request_hash, "body-a");
+    assert!(!stored.is_pending());
+    // An answered key is neither claimed again nor freed.
+    assert!(!store
+        .claim_idempotency(&ana, "add_favorite", "k1", "body-a", now())
+        .await
+        .unwrap());
+    store
+        .release_idempotency(&ana, "add_favorite", "k1")
+        .await
+        .unwrap();
+    assert!(store
+        .get_idempotency(&ana, "add_favorite", "k1")
+        .await
+        .unwrap()
+        .is_some());
     assert!(store
         .get_idempotency(&person("rui"), "add_favorite", "k1")
         .await
