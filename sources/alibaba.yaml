@@ -1,0 +1,45 @@
+schema_version: 1
+id: alibaba
+name: "Alibaba"
+version: 0.1.0
+type: b2b
+domains: ["portuguese.alibaba.com", "alibaba.com"]
+image_domains: ["alicdn.com"]
+ask: "ssd"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 5000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 15000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: http_html
+    # The search addresses are closed by robots.txt; the pages of a word are
+    # open and list what is sold under it.
+    supports: { filters: [text], orders: [relevance], currencies: [EUR] }
+    request:
+      path: /g/{query}.html
+    # It answers any word with something else and does not say so.
+    require_words: true
+    items: { css: "div.traffic-card-gallery" }
+    max_items: 24
+    # Wholesale: a price is the least of a range, for a least quantity.
+    price_kind: from
+    fields:
+      native_id:
+        css: "a.product-title"
+        attr: href
+        required: true
+        transform: { type: regex_extract, pattern: '_(\d+)\.html' }
+      title: { css: "a.product-title h2", required: true, transform: [collapse_whitespace, trim] }
+      url: { css: "a.product-title", attr: href, transform: absolute_url }
+      # The page is written in euros, "55,31-57,22 €": the first amount.
+      price:
+        css: "div.il-text-lg.il-font-bold"
+        transform:
+          - { type: regex_extract, pattern: '^\s*(\d[\d\s]*,\d{2})' }
+          - { type: money, locale: pt-BR, currency: EUR }
+      image: { css: "img.il-aspect-square", attr: "src", transform: absolute_url }

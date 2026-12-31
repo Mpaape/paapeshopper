@@ -1,0 +1,37 @@
+schema_version: 1
+id: repassa
+name: "Repassa"
+version: 0.1.0
+type: specialized
+domains: ["api.repassa.com.br", "www.repassa.com.br", "repassa.com.br"]
+base_url: https://api.repassa.com.br
+condition: used
+image_domains: ["alvaro-br-prod.s3.amazonaws.com", "alvaro-br-prod.s3.us-west-2.amazonaws.com"]
+ask: "vestido"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 10000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 3000000
+operations:
+  search:
+    transport: http_json
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      # What the shop's own pages ask; robots.txt of this host opens it.
+      path: /api/storefront/products/search
+      query:
+        text: { from: query.text }
+    items: { json: "data" }
+    max_items: 24
+    # A word it has nothing for is answered with other clothes.
+    require_words: true
+    item_url: "https://www.repassa.com.br/store/product/{native_id}/produto"
+    fields:
+      native_id: { json: "id", required: true }
+      title: { json: "name", required: true, transform: [decode_html, collapse_whitespace, trim] }
+      price: { json: "price", transform: { type: money, locale: en-US, currency: BRL } }
+      image: { json: "images.0", transform: absolute_url }

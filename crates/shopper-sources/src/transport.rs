@@ -26,6 +26,9 @@ pub struct FetchRequest {
     pub max_body_bytes: u64,
     /// The caller knows what a 404 means here and takes it as an answer.
     pub missing_is_answer: bool,
+    /// A redirect to this path of the same origin means there is nothing: it
+    /// comes back as a 404 and the path is never asked for.
+    pub empty_redirect: Option<String>,
     /// Per-request headers. Values may be credentials: Debug prints only the
     /// header names so logs never contain a secret.
     pub headers: Vec<(String, String)>,
@@ -364,6 +367,10 @@ impl HttpFetcher {
     }
 }
 
+fn says_nothing(next: &ValidatedUrl, path: Option<&str>) -> bool {
+    path.is_some_and(|path| url::Url::parse(next.as_str()).is_ok_and(|next| next.path() == path))
+}
+
 /// The text of a page in the encoding its header names; UTF-8 otherwise.
 fn decode_body(bytes: &[u8], content_type: Option<&str>) -> String {
     let named = content_type
@@ -386,7 +393,8 @@ const CHALLENGE_MARKERS: [&str; 6] = [
 ];
 
 /// A page this long that was served as any other is a page, even when its
-/// forms use reCAPTCHA; a page that only asks for a challenge is short.
+/// forms use reCAPTCHA or its scripts name the elements of a challenge it may
+/// show later; a page that only asks for a challenge is short.
 const CHALLENGE_PAGE_BYTES: usize = 64 * 1024;
 
 fn looks_like_challenge(body: &str) -> bool {
@@ -396,7 +404,7 @@ fn looks_like_challenge(body: &str) -> bool {
         .collect::<String>()
         .to_ascii_lowercase();
     if body.len() > CHALLENGE_PAGE_BYTES {
-        sample = sample.replace("recaptcha", "");
+        sample = sample.replace("recaptcha", "").replace("div.captcha-", "");
     }
     CHALLENGE_MARKERS
         .iter()
@@ -582,6 +590,14 @@ impl Fetcher for HttpFetcher {
                     }
                     _ => false,
                 };
+                if same_origin && says_nothing(&next, request.empty_redirect.as_deref()) {
+                    return Ok(FetchResponse {
+                        status: 404,
+                        body: String::new(),
+                        content_type: None,
+                        final_url: current,
+                    });
+                }
                 if !same_origin {
                     custom_headers.clear();
                 }
@@ -811,6 +827,27 @@ mod tests {
     }
 
     #[test]
+    fn a_long_page_that_only_names_a_challenge_in_a_selector_is_a_page() {
+        let named = "<script>['div.captcha-tips>center']</script>";
+        let long = format!("{named}{}", "x".repeat(CHALLENGE_PAGE_BYTES));
+        assert!(!looks_like_challenge(&long));
+        assert!(looks_like_challenge(named), "a short one still stops");
+        let asked = format!(
+            "<div class=\"captcha-tips\"></div>{}",
+            "x".repeat(CHALLENGE_PAGE_BYTES)
+        );
+        assert!(looks_like_challenge(&asked));
+    }
+
+    #[test]
+    fn only_the_declared_path_means_there_is_nothing() {
+        let next = ValidatedUrl::parse("https://example.org/Nada.aspx?a=1").unwrap();
+        assert!(says_nothing(&next, Some("/Nada.aspx")));
+        assert!(!says_nothing(&next, Some("/Nada")));
+        assert!(!says_nothing(&next, None));
+    }
+
+    #[test]
     fn content_types_are_restricted() {
         assert!(allowed_content_type(Some("text/html; charset=utf-8")));
         assert!(allowed_content_type(Some("application/json")));
@@ -829,6 +866,7 @@ mod tests {
                 timeout_ms: 500,
                 max_body_bytes: 10_000,
                 missing_is_answer: false,
+                empty_redirect: None,
                 headers: Vec::new(),
             })
             .await

@@ -1,0 +1,42 @@
+schema_version: 1
+id: sebo-do-messias
+name: "Sebo do Messias"
+version: 0.1.0
+type: specialized
+domains: ["sebodomessias.com.br", "www.sebodomessias.com.br"]
+tags: [Livros]
+image_domains: ["sebomessiasstorage.blob.core.windows.net"]
+ask: "tolkien"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 5000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 3000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /vitrine.aspx
+      query:
+        idTpProd: { value: "1" }
+        tpBusca: { value: "1" }
+        palavrachave: { from: query.text }
+    items: { css: "div.card-news" }
+    max_items: 24
+    # A word it has no book for is sent to this page, which robots.txt closes.
+    empty_redirect: /NenhumProduto.aspx
+    fields:
+      native_id:
+        css: "a[id$='hypFotoLink']"
+        attr: href
+        required: true
+        transform: { type: regex_extract, pattern: '/([^/]+)$' }
+      title: { css: "p.product-title", required: true, transform: [collapse_whitespace, trim] }
+      url: { css: "a[id$='hypFotoLink']", attr: href, transform: absolute_url }
+      price: { css: "span.price-new", transform: { type: money, locale: pt-BR, currency: BRL } }
+      previous_price: { css: "span.price-old", transform: { type: money, locale: pt-BR, currency: BRL } }
+      image: { css: "img", attr: src, transform: absolute_url }

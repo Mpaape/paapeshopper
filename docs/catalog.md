@@ -7,10 +7,13 @@ or current operation; `status` says what is known:
 
 | Status | Origins | Meaning |
 |---|---|---|
-| `certified` | 70 | searched, with the evidence of the [certification matrix](certification-matrix.md) |
-| `blocked` | 79 | the store refuses programs, closes the search in robots.txt or asks for a sign-in |
+| `certified` | 85 | searched, with the evidence of the [certification matrix](certification-matrix.md) |
+| `blocked` | 103 | not searched: the store refuses programs, closes the search in robots.txt, asks for a sign-in or a key, or is gone |
 | `awaiting_authorization` | 1 | Mercado Livre: read by its official API only under a written permission (ADR 0011) |
-| `candidate` | 39 | no readable answer was found, or nobody looked |
+
+Every origin was checked: none is left as `candidate`. A blocked one has
+`needs_device: true` when the store's application, on a telephone signed in to
+it, would show what the program cannot read (47 of them).
 
 Machine-readable source: [`candidates.json`](../catalog/candidates.json).
 `group` is how the page of the stores shows them, `tags` are the shopping
@@ -24,23 +27,23 @@ by group. The MCP tools `list_sources` and `search_listings` accept the tags in
 eligible stores returns an error. Tags describe stores, independent of product
 condition and adapter availability.
 
-| Group | Searched | Not searched | Not known |
-|---|---|---|---|
-| Marketplaces e classificados | Amazon Brasil, AliExpress | Mercado Livre, Facebook Marketplace, OLX, SHEIN, eBay | Shopee, Temu, TikTok Shop, Enjoei, Elo7 |
-| Varejo generalista | Americanas, Nagem, Kalunga, Quero-Quero, Lojas MM, Angeloni Eletro, Zema | Magazine Luiza, Casas Bahia, Ponto, Extra, Carrefour, Havan, Colombo, Polishop, Gazin, Berlanda, Schumann | Casa & Vídeo, Fast Shop, Bemol, Submarino, Shoptime, Girafa, Novo Mundo, Le Biscuit |
-| Informática e eletrônicos | KaBuM!, Waz, Hardstore, Patoloco, BringIT, Trocafone, iPlace, Acer, Motorola, Intelbras, Multi, Positivo, Ibyte | Pichau, TerabyteShop, Guerra Digital, Oficina dos Bits, Samsung, LG, Dell, Lenovo, ASUS, Philips, JBL, Sony, Canon, Xiaomi, Gigantec | GK InfoStore, Brused, Miranda |
-| Eletrônica maker e componentes | MakerHero | Eletrogate, UsinaInfo, Baú da Eletrônica, Curto Circuito, Soldafria, Mult Comercial, DigiKey | RoboCore, Mouser, LCSC |
-| Ferramentas e construção | Dutra Máquinas, Ferramentas Kennedy, Telhanorte | Leroy Merlin, Loja do Mecânico, Palácio das Ferramentas, Obramax, Ferreira Costa, Cassol, Balaroti | Ferramentas Gerais, C&C |
-| Climatização e eletrodomésticos | Frigelar, Leveros, PoloAr, Clima Rio, Friopeças, Webcontinental, Electrolux, Brastemp, Consul, Compra Certa, Oster, Cadence, Midea, Arno | CentralAr | Dufrio, Britânia, Philco |
-| Leilões | Kwara | Superbid, Sodré Santoro, Milan Leilões | Sold, Freitas Leiloeiro, Sato Leilões, VIP Leilões |
-| Casa e livros | MadeiraMadeira, Mobly, Tok&Stok, Livraria da Vila | Camicado, Westwing, Estante Virtual, Livraria da Travessa, Tramontina | Livrarias Leitura, Sebo do Messias |
-| Moda, esporte e pets | Dafiti, C&A, Cobasi, Hering, Olympikus, Reserva, Track&Field, Mizuno, Under Armour, Vivara, Le Postiche, Asics | Netshoes, Centauro, Decathlon, Zattini, Renner, Riachuelo, Petlove, Petz, Adidas Brasil, Marisa, Nike, Farm, Osklen, Carter's, Bagaggio | Fila, Repassa, Troc |
-| Internacional e B2B | — | DHgate, Global Sources | Alibaba, Made-in-China, Banggood |
-| Comparadores | Buscapé, Zoom | — | — |
-| Farmácias e beleza | Drogaria São Paulo, Drogarias Pacheco, Época Cosméticos | Droga Raia, Drogasil, Pague Menos, Panvel | — |
-| Brinquedos e jogos | Ri Happy, Steam, LEGO | Nuuvem, PBKids, Brinquedos Estrela | PlayStation Store |
-| Supermercados | Mambo, Covabra, Sam's Club, Atacadão | Pão de Açúcar | Zona Sul, Wine |
-| Carros e pneus | DPaschoal | PneuStore | — |
+| Group | Searched | Not searched |
+|---|---|---|
+| Marketplaces e classificados | Amazon Brasil, AliExpress | Mercado Livre, Facebook Marketplace, OLX, Shopee, SHEIN, Temu, TikTok Shop, eBay, Enjoei, Elo7 |
+| Varejo generalista | Americanas, Casa & Vídeo, Fast Shop, Nagem, Bemol, Kalunga, Quero-Quero, Lojas MM, Angeloni Eletro, Zema, Novo Mundo, Le Biscuit | Magazine Luiza, Casas Bahia, Ponto, Extra, Carrefour, Havan, Colombo, Submarino, Shoptime, Girafa, Polishop, Gazin, Berlanda, Schumann |
+| Informática e eletrônicos | KaBuM!, Waz, Hardstore, Patoloco, BringIT, Trocafone, iPlace, Acer, Motorola, Intelbras, Multi, Positivo, Ibyte | Pichau, TerabyteShop, GK InfoStore, Guerra Digital, Oficina dos Bits, Brused, Samsung, LG, Dell, Lenovo, ASUS, Philips, JBL, Sony, Canon, Xiaomi, Miranda, Gigantec |
+| Eletrônica maker e componentes | MakerHero, RoboCore | Eletrogate, UsinaInfo, Baú da Eletrônica, Curto Circuito, Soldafria, Mult Comercial, Mouser, DigiKey, LCSC |
+| Ferramentas e construção | Dutra Máquinas, Ferramentas Kennedy, Telhanorte | Leroy Merlin, Loja do Mecânico, Palácio das Ferramentas, Ferramentas Gerais, Obramax, C&C, Ferreira Costa, Cassol, Balaroti |
+| Climatização e eletrodomésticos | Frigelar, Leveros, PoloAr, Clima Rio, Friopeças, Webcontinental, Electrolux, Brastemp, Consul, Compra Certa, Oster, Cadence, Midea, Britânia, Philco, Arno | Dufrio, CentralAr |
+| Leilões | Kwara, Sold, Freitas Leiloeiro | Superbid, Sodré Santoro, Sato Leilões, Milan Leilões, VIP Leilões |
+| Casa e livros | MadeiraMadeira, Mobly, Tok&Stok, Sebo do Messias, Livraria da Vila | Camicado, Westwing, Estante Virtual, Livraria da Travessa, Livrarias Leitura, Tramontina |
+| Moda, esporte e pets | Dafiti, C&A, Cobasi, Hering, Olympikus, Reserva, Track&Field, Mizuno, Under Armour, Vivara, Le Postiche, Asics, Fila, Repassa | Netshoes, Centauro, Decathlon, Zattini, Renner, Riachuelo, Petlove, Petz, Adidas Brasil, Marisa, Nike, Farm, Osklen, Carter's, Bagaggio, Troc |
+| Internacional e B2B | Alibaba | Made-in-China, DHgate, Banggood, Global Sources |
+| Comparadores | Buscapé, Zoom | — |
+| Farmácias e beleza | Drogaria São Paulo, Drogarias Pacheco, Época Cosméticos | Droga Raia, Drogasil, Pague Menos, Panvel |
+| Brinquedos e jogos | Ri Happy, Steam, LEGO | Nuuvem, PlayStation Store, PBKids, Brinquedos Estrela |
+| Supermercados | Mambo, Covabra, Sam's Club, Atacadão, Wine | Pão de Açúcar, Zona Sul |
+| Carros e pneus | DPaschoal | PneuStore |
 
 The two synthetic origins used by the engine (`loja-exemplo` and
 `classificados-exemplo`, on `example.invalid`) are fixtures and are not part of

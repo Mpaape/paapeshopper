@@ -1,0 +1,43 @@
+schema_version: 1
+id: robocore
+name: "RoboCore"
+version: 0.1.0
+type: specialized
+domains: ["www.robocore.net", "robocore.net"]
+image_domains: ["d229kd5ey79jzj.cloudfront.net"]
+ask: "arduino"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 1500
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 3000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /busca/{query}
+    items: { css: "ul.grid > li" }
+    max_items: 24
+    # A word it sells nothing by is answered with a 404.
+    missing_is_empty: true
+    fields:
+      native_id:
+        css: "div.lista_imagem img"
+        attr: data-src
+        required: true
+        transform: { type: regex_extract, pattern: '/(\d+)/images/' }
+      title: { css: "div.lista_titulo", required: true, transform: [collapse_whitespace, trim] }
+      url: { css: "a", attr: href, transform: absolute_url }
+      # The last block is the price; the one before it, when there is one, is
+      # what it cost until now.
+      price:
+        css: "div.lista_preco > div:last-of-type"
+        transform: { type: money, locale: pt-BR, currency: BRL }
+      previous_price:
+        css: "div.lista_preco > div span[style*='line-through']"
+        transform: { type: money, locale: pt-BR, currency: BRL }
+      image: { css: "div.lista_imagem img", attr: data-src, transform: absolute_url }

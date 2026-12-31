@@ -1,0 +1,45 @@
+schema_version: 1
+id: freitas-leiloeiro
+name: "Freitas Leiloeiro"
+version: 0.1.0
+type: auction
+domains: ["www.freitasleiloeiro.com.br", "freitasleiloeiro.com.br"]
+image_domains: ["cdn3.freitasleiloeiro.com.br"]
+ask: "notebook"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 3000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      # What the page of the search itself asks to fill its list.
+      path: /Leiloes/PesquisarLotes
+      query:
+        Nome: { from: query.text }
+        Categoria: { value: "0" }
+        TipoLoteId: { value: "0" }
+        FaixaValor: { value: "0" }
+        PageNumber: { value: "1" }
+        TopRows: { value: "24" }
+        ClienteSclId: { value: "0" }
+    items: { css: "div.cardlote" }
+    empty_marker: { css: "div.alert", pattern: "^Nenhum lote localizado" }
+    max_items: 24
+    price_kind: bid
+    fields:
+      native_id:
+        css: 'a[href*="LoteDetalhes"]'
+        attr: href
+        required: true
+        transform: { type: regex_replace, pattern: '^.*leilaoId=(\d+)&loteNumero=(\d+).*$', replacement: '$1-$2' }
+      title: { css: "div.cardLote-descVeic span, div.cardLote-descBens span", required: true, transform: [collapse_whitespace, trim] }
+      url: { css: 'a[href*="LoteDetalhes"]', attr: href, transform: absolute_url }
+      price: { css: "div.cardLote-vlr", transform: { type: money, locale: pt-BR, currency: BRL } }
+      image: { css: "img.cardLote-img", attr: src, transform: absolute_url }

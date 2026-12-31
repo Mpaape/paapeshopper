@@ -1,0 +1,35 @@
+schema_version: 1
+id: wine
+name: "Wine"
+version: 0.1.0
+type: specialized
+domains: ["www.wine.com.br", "wine.com.br"]
+ask: "malbec"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 1500
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 3000000
+operations:
+  search:
+    transport: http_html
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /search.ep
+      query:
+        keyWords: { from: query.text }
+    items: { css: "article.ProductDisplay" }
+    max_items: 24
+    # With nothing found it still shows other bottles.
+    no_results: { css: "div.ProductList-content--no-results-search" }
+    fields:
+      native_id: { css: "img.CartItem-image", attr: data-sku, required: true }
+      title: { css: "div.ProductDisplay-name h2", required: true, transform: [collapse_whitespace, trim] }
+      url: { css: "div.ProductDisplay-name a", attr: href, transform: absolute_url }
+      # What anybody pays; members of the club pay less.
+      price: { css: "img.CartItem-image", attr: data-saleprice, transform: { type: money, locale: en-US, currency: BRL } }
+      previous_price: { css: "img.CartItem-image", attr: data-fullprice, transform: { type: money, locale: en-US, currency: BRL } }
+      image: { css: "img.CartItem-image", attr: data-src, transform: absolute_url }

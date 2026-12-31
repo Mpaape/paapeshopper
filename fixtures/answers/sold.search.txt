@@ -1,0 +1,33 @@
+{
+ "total": 2,
+ "offers": [
+  {
+   "id": 5150835,
+   "priceFormatted": "R$ 150,00",
+   "product": {
+    "shortDesc": "MOUSES, TECLADOS E VENTOINHAS PARA NOTEBOOK (97 PC)",
+    "thumbnailUrl": "https://ms.sbwebservices.net/photos/2bfe85e1-a5d4-48ab-b922-459130fd485b.jpg"
+   },
+   "auction": {
+    "address": {
+     "city": "São Paulo",
+     "stateCode": "SP"
+    }
+   }
+  },
+  {
+   "id": 5150820,
+   "priceFormatted": "R$ 150,00",
+   "product": {
+    "shortDesc": "CAPINHAS DE CELULAR E TABLETS, CASES DE DVD E PASTAS PARA NOTEBOOK (150 KG)",
+    "thumbnailUrl": "https://ms.sbwebservices.net/photos/e1d50366-6884-427a-864d-5b3d601376ca.jpg"
+   },
+   "auction": {
+    "address": {
+     "city": "São Paulo",
+     "stateCode": "SP"
+    }
+   }
+  }
+ ]
+}

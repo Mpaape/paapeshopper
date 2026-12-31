@@ -88,8 +88,8 @@ $BIN --db ./data/shopper.db search --fixtures ./fixtures \
 ```
 
 The fixture origins are synthetic (`example.invalid`), always labelled as
-fixtures and only loaded with `--fixtures`. Seventy real stores ship in
-`sources/`, 57 of them on from the start: run them with `--sources ./sources`
+fixtures and only loaded with `--fixtures`. 85 real stores are searched by what ships in
+`sources/`, 65 of them on from the start: run them with `--sources ./sources`
 (or `--real-sources ./sources` in the one-shot search command). Only public
 pages are read, with GET, slowly, where the robots.txt of the store allows it,
 and under this program's own name. Which stores answer, with what evidence, and

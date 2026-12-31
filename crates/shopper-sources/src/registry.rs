@@ -344,6 +344,29 @@ mod tests {
         assert!(certified.is_empty(), "without a manifest: {certified:?}");
     }
 
+    /// Nothing stays half checked, a store that is not searched says why, and
+    /// only one of those asks for a telephone.
+    #[test]
+    fn every_store_of_the_catalogue_was_checked() {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog/candidates.json");
+        let catalog: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
+        for entry in catalog["candidates"].as_array().unwrap() {
+            let id = entry["id"].as_str().unwrap();
+            let status = entry["status"].as_str().unwrap();
+            assert!(
+                ["certified", "blocked", "awaiting_authorization"].contains(&status),
+                "{id}: {status}"
+            );
+            if status != "certified" {
+                assert!(!entry["reason"].as_str().unwrap().is_empty(), "{id}");
+            }
+            if entry["needs_device"] == true {
+                assert_eq!(status, "blocked", "{id}");
+            }
+        }
+    }
+
     fn ask(text: &str) -> shopper_domain::source::SourceQuery {
         shopper_domain::source::SourceQuery {
             text: text.to_owned(),

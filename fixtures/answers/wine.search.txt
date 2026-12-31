@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="pt-br"><body>
+<article class="ProductDisplay">
+ <img class="CartItem-image" data-sku="32368" data-fullprice="44.90" data-saleprice="32.82" data-src="https://www.wine.com.br/cdn-cgi/image/f=png,h=176,q=99/assets-images/produtos/32368-01.png" alt="">
+ <div class="ProductDisplay-name"><a href="/vinhos/condor-peak-red-blend-2026/prod32368.html"><h2>Condor Peak Red Blend 2026</h2></a></div>
+</article>
+<article class="ProductDisplay">
+ <img class="CartItem-image" data-sku="32369" data-fullprice="44.90" data-saleprice="32.82" data-src="https://www.wine.com.br/cdn-cgi/image/f=png,h=176,q=99/assets-images/produtos/32369-01.png" alt="">
+ <div class="ProductDisplay-name"><a href="/vinhos/condor-peak-merlot-2026/prod32369.html"><h2>Condor Peak Merlot 2026</h2></a></div>
+</article>
+</body></html>

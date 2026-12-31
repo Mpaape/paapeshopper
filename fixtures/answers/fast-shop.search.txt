@@ -1,0 +1,145 @@
+{
+ "products": [
+  {
+   "productId": "187410",
+   "productName": "Geladeira Electrolux Frost Free Inverter 481L AutoSense e Água e Gelo na Porta Side by Side Inox Look (ES4WS)",
+   "brand": "ELECTROLUX",
+   "linkText": "geladeira-electrolux-frost-free-inverter-481l-autosense-e-agua-e-gelo-na-porta-side-by-side-inox-look--es4ws--exes4ws_prd",
+   "categories": [
+    "/Eletrodomésticos/Geladeira e Freezer/",
+    "/Eletrodomésticos/"
+   ],
+   "items": [
+    {
+     "itemId": "197782",
+     "ean": "7909569486849",
+     "images": [
+      {
+       "imageUrl": "https://fastshopbr.vtexassets.com/arquivos/ids/5810092/0_e6382851-8ce6-443f-aa4a-3da9cb648076.jpeg.jpg?v=639317270992770000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 7850,
+        "ListPrice": 11069,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 7850,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "197783",
+     "ean": "7909569486832",
+     "images": [
+      {
+       "imageUrl": "https://fastshopbr.vtexassets.com/arquivos/ids/5810105/0_04fbbe9f-4260-42a6-881d-c7d29e590323.jpeg.jpg?v=639317271241630000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 7850,
+        "ListPrice": 11069,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 7850,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "147556",
+   "productName": "Refrigerador Bottom Freezer Inverter Panasonic de 02 Portas Frost Free com 511 Litros Aço Escovado - NR-BB71PV7X",
+   "brand": "Panasonic",
+   "linkText": "refrigerador-bottom-freezer-inverter-panasonic-de-02-portas-frost-free-com-511-litros-aco-escovado---nr-bb71pv7x-panrbb71pv7xa_prd",
+   "categories": [
+    "/Eletrodomésticos/Geladeira e Freezer/",
+    "/Eletrodomésticos/"
+   ],
+   "items": [
+    {
+     "itemId": "157210",
+     "ean": "7896067228999",
+     "images": [
+      {
+       "imageUrl": "https://fastshopbr.vtexassets.com/arquivos/ids/5714077/0_dcd817d0-fd90-4bd1-8b35-02d03caf6103.jpeg.jpg?v=639283624442430000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 5381.91,
+        "ListPrice": 6569,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 5381.91,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "157214",
+     "ean": "7896067229002",
+     "images": [
+      {
+       "imageUrl": "https://fastshopbr.vtexassets.com/arquivos/ids/5715146/0_c28978b9-494d-4f8d-bc7a-d30ba7c8dae5.jpeg.jpg?v=639283781375300000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 5381.91,
+        "ListPrice": 6219,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 5381.91,
+          "InterestRate": 0,
+          "NumberOfInstallments": 1,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "recordsFiltered": 2
+}

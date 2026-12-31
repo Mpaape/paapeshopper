@@ -1,0 +1,89 @@
+{
+ "products": [
+  {
+   "productId": "176761",
+   "productName": "Notebook Samsung Galaxy Book Go Tela 14\" Full HD LED Snapdragon 7c 4GB RAM 128GB UFS",
+   "brand": "SAMSUNG",
+   "linkText": "notebook-samsung-galaxy-book-go-tela-14--full-hd-led-snapdragon-7c-4gb-ram-128gb-ufs",
+   "categories": [
+    "/Informática/Computadores/Notebook/",
+    "/Informática/Computadores/",
+    "/Informática/"
+   ],
+   "items": [
+    {
+     "itemId": "176760",
+     "ean": "7892509150514",
+     "images": [
+      {
+       "imageUrl": "https://bemol.vtexassets.com/arquivos/ids/657777/413393.jpg?v=639248082622500000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 2399,
+        "ListPrice": 2399,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 239.9,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "161295",
+   "productName": "Notebook Asus Vivobook Go 15 Intel Celeron Dual Core 128GB Tela 15.6\" Windows 11 Home Star Black - E510KA-BR808WS",
+   "brand": "ASUS",
+   "linkText": "notebook-asus-vivobook-go-15-intel-celeron-dual-core-128gb-tela-15-6-windows-11-home-star-black-e510ka-br808ws",
+   "categories": [
+    "/Informática/Computadores/Notebook/",
+    "/Informática/Computadores/",
+    "/Informática/"
+   ],
+   "items": [
+    {
+     "itemId": "161288",
+     "ean": "7908737300086",
+     "images": [
+      {
+       "imageUrl": "https://bemol.vtexassets.com/arquivos/ids/600289/398257.jpg?v=639198086437370000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 3029,
+        "ListPrice": 3029,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 302.9,
+          "InterestRate": 0,
+          "NumberOfInstallments": 10,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "recordsFiltered": 2
+}

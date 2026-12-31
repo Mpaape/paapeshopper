@@ -6,6 +6,24 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Every store still waiting in the catalogue was checked. The catalogue says, with `needs_device`, when only the store's application on
+  a signed-in telephone would show what it sells.
+- Alibaba is searched. Its prices come in euros, wholesale, from the least
+  quantity.
+- RoboCore is searched; Bemol, Casa & Vídeo and Fast Shop too, and come turned
+  off.
+- Sold, Freitas Leiloeiro and Sebo do Messias are searched. A manifest may name
+  with `empty_redirect` where a store sends a word it has nothing for.
+- Le Biscuit, Britânia, Philco and Fila are searched and come turned off; Novo
+  Mundo, Wine and Repassa are searched. 85 stores are searched in all.
+
+### Fixed
+
+- A long page whose scripts only name the elements of a challenge was taken for
+  a challenge.
+
 ## [0.5.0] - 2026-12-31
 
 ### Security

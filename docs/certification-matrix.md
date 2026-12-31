@@ -6,8 +6,8 @@ recent authorized real execution with verifiable result (including a
 recognized empty case) + correct critical fields**. Authentication and
 monitoring have their own gates.
 
-70 origins are certified for search and 57 for one listing, on the evidence below. 57 of
-them are on from the start; the others say on the page of the stores why they
+85 origins are certified for search and 57 for one listing, on the evidence below.
+65 of them are on from the start; the others say on the page of the stores why they
 come turned off. Nothing here is a promise that a store will answer tomorrow:
 `paapeshopperd source ask` puts the same questions again and says what changed.
 
@@ -167,9 +167,36 @@ both close them (`Disallow: /busca/`, `Disallow: /catalogsearch/`), so neither
 is searched any more. KaBuM! closes `/busca/*?`; its search is read without a
 query string, which is open.
 
-39 more origins are `candidate`: their answer had no products, their address
-was not found, or nobody has looked yet. The reason of each is in
-`catalog/candidates.json`.
+**Added on 2026-12-31.** These were asked with a few plain requests under the
+program's name, not with `source ask`: one search, one word nobody sells and,
+where marked, the link. The reduced answers are read by the same test as the
+others. One listing was not asked. Alibaba's prices are in euros, wholesale;
+Sold and Freitas Leiloeiro show the current bid; Sebo do Messias searches books
+and sends a word it has nothing for to a page its robots.txt closes, which is
+taken as "nothing found" without being asked. Off from the start: Bemol, Casa &
+Vídeo, Fast Shop, Le Biscuit, Britânia, Philco and Fila, whose robots.txt
+closes the search pages or `/api/` and says nothing of the address that is read.
+
+| Origin | ID | Reader | Asked | Listings | Price | Picture | Product code | One listing | Link | From the start |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Alibaba | `alibaba` | own manifest | "ssd" | 24 | 24/24 | 20/24 | 0/24 | not asked | opens | on |
+| Bemol | `bemol` | VTEX search API | "notebook" | 12 | 12/12 | 12/12 | 11/12 | not asked | not asked | off |
+| Casa & Vídeo | `casa-e-video` | VTEX search API | "panela" | 12 | 12/12 | 12/12 | 12/12 | not asked | not asked | off |
+| Fast Shop | `fast-shop` | VTEX search API | "geladeira" | 12 | 12/12 | 12/12 | 12/12 | not asked | not asked | off |
+| Le Biscuit | `le-biscuit` | VTEX search API | "panela" | 12 | 12/12 | 12/12 | 12/12 | not asked | not asked | off |
+| Britânia | `britania` | VTEX search API | "liquidificador" | 12 | 12/12 | 12/12 | 12/12 | not asked | not asked | off |
+| Philco | `philco` | VTEX search API | "liquidificador" | 12 | 12/12 | 12/12 | 12/12 | not asked | not asked | off |
+| Fila | `fila` | VTEX search API | "tenis" | 12 | 12/12 | 12/12 | 12/12 | not asked | not asked | off |
+| Novo Mundo | `novo-mundo` | own manifest | "geladeira" | 14 | 14/14 | 14/14 | 0/14 | not asked | opens | on |
+| Wine | `wine` | own manifest | "malbec" | 12 | 12/12 | 12/12 | 0/12 | not asked | opens | on |
+| Repassa | `repassa` | own manifest | "vestido" | 24 | 24/24 | 24/24 | 0/24 | not asked | not asked | on |
+| RoboCore | `robocore` | own manifest | "arduino" | 24 | 24/24 | 24/24 | 0/24 | not asked | opens | on |
+| Sebo do Messias | `sebo-do-messias` | own manifest | "tolkien" | 16 | 16/16 | 16/16 | 0/16 | not asked | opens | on |
+| Sold | `sold` | own manifest | "notebook" | 12 | 12/12 | 12/12 | 0/12 | not asked | not asked | on |
+| Freitas Leiloeiro | `freitas-leiloeiro` | own manifest | "notebook" | 12 | 12/12 | 12/12 | 0/12 | not asked | opens | on |
+
+No origin is left as `candidate`: the ones not searched are `blocked`, each with
+its reason in `catalog/candidates.json`.
 
 ## Synthetic origins (not part of the catalogue)
 

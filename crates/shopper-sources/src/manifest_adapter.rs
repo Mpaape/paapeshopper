@@ -166,6 +166,7 @@ impl ManifestAdapter {
             timeout_ms,
             max_body_bytes: policy.max_body_bytes,
             missing_is_answer: op.missing_is_empty,
+            empty_redirect: op.empty_redirect.clone(),
             headers: self.credential_headers(ctx, op).await?,
         };
         let _permit = self.gate.acquire().await;

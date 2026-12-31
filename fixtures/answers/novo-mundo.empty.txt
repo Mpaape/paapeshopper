@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="pt-br"><body>
+<div class="page__catalog-empty">Desculpe, não conseguimos encontrar o que você procura.</div>
+<div class="spot" data-id="1"><div class="spot__info"><a href="/produto/outro-1"><h3>Outro produto</h3></a></div></div>
+</body></html>

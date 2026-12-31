@@ -1,0 +1,145 @@
+{
+ "products": [
+  {
+   "productId": "4565",
+   "productName": "Liquidificador Rosa Britânia 1400W 3L 12 Velocidades BLQ1300RS",
+   "brand": "Britânia",
+   "linkText": "liquidificador-britania-rosa-1400w-3l-12-velocidades-blq1300rs",
+   "categories": [
+    "/Cozinha/Liquidificadores/",
+    "/Cozinha/"
+   ],
+   "items": [
+    {
+     "itemId": "8923",
+     "ean": "7899963908347",
+     "images": [
+      {
+       "imageUrl": "https://britania.vtexassets.com/arquivos/ids/291582/BLQ1300RS-Turbo_02.jpg?v=639298462045470000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 139.9,
+        "ListPrice": 199.9,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 23.31,
+          "InterestRate": 0,
+          "NumberOfInstallments": 6,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "8924",
+     "ean": "7899963908354",
+     "images": [
+      {
+       "imageUrl": "https://britania.vtexassets.com/arquivos/ids/291592/BLQ1300RS-Turbo_02.jpg?v=639298462046330000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 139.9,
+        "ListPrice": 199.9,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 23.31,
+          "InterestRate": 0,
+          "NumberOfInstallments": 6,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "4322",
+   "productName": "Liquidificador Britânia 1400W 3L 12 Velocidades BLQ1300P",
+   "brand": "Britânia",
+   "linkText": "liquidificador-britania-1400w-3l-12-velocidades-preto-blq1300p",
+   "categories": [
+    "/Cozinha/Liquidificadores/",
+    "/Cozinha/"
+   ],
+   "items": [
+    {
+     "itemId": "8546",
+     "ean": "7899963905568",
+     "images": [
+      {
+       "imageUrl": "https://britania.vtexassets.com/arquivos/ids/275511/Liq-BLQ1300P-Turbo_1.jpg?v=639016734142800000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 159.9,
+        "ListPrice": 199.9,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 22.84,
+          "InterestRate": 0,
+          "NumberOfInstallments": 7,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "itemId": "8547",
+     "ean": "7899963905575",
+     "images": [
+      {
+       "imageUrl": "https://britania.vtexassets.com/arquivos/ids/285873/Liq-BLQ1300P-Turbo_1.jpg?v=639221496276070000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 159.9,
+        "ListPrice": 199.9,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 22.84,
+          "InterestRate": 0,
+          "NumberOfInstallments": 7,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "recordsFiltered": 2
+}

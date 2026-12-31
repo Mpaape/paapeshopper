@@ -1,0 +1,45 @@
+schema_version: 1
+id: sold
+name: "Sold"
+version: 0.1.0
+type: auction
+domains: ["offer-query.superbid.net", "www.sold.com.br", "sold.com.br"]
+base_url: https://offer-query.superbid.net
+image_domains: ["ms.sbwebservices.net"]
+ask: "notebook"
+policy:
+  access_basis: public_html
+  enabled: true
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 3000000
+operations:
+  search:
+    transport: http_json
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      # What the search page of the store asks the auction house it belongs to.
+      path: /offers/
+      query:
+        keyword: { from: query.text }
+        portalId: { value: "[2,15]" }
+        locale: { value: "pt_BR" }
+        timeZoneId: { value: "America/Sao_Paulo" }
+        requestOrigin: { value: "marketplace" }
+        searchType: { value: "opened" }
+        orderBy: { value: "score:desc" }
+        pageNumber: { value: "1" }
+        pageSize: { value: "24" }
+    items: { json: "offers" }
+    max_items: 24
+    price_kind: bid
+    item_url: "https://www.sold.com.br/oferta/lote-{native_id}"
+    fields:
+      native_id: { json: "id", required: true }
+      title: { json: "product.shortDesc", required: true, transform: [decode_html, collapse_whitespace, trim] }
+      price: { json: "priceFormatted", transform: { type: money, locale: pt-BR, currency: BRL } }
+      image: { json: "product.thumbnailUrl", transform: absolute_url }
+      city: { json: "auction.address.city" }
+      state: { json: "auction.address.stateCode" }

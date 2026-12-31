@@ -12,6 +12,19 @@
   "availability": "available",
   "price_kind": "fixed"
  },
+ "alibaba": {
+  "listings": 2,
+  "native_id": "1601858201220",
+  "title": "SSD SanDisk NVME Plus Série Leitura 3200MB/s Gravação 2500MB/s SDSSDA3N-1T00-G26 Alta Velocidade",
+  "url": "https://portuguese.alibaba.com/product-detail/SanDisk-SSD-NVME-Plus-Series-Read_1601858201220.html",
+  "price": 13255,
+  "previous_price": null,
+  "installments": null,
+  "picture": "https://s.alicdn.com/@sc04/kf/H4ec21e9ec8ff4252979181aa748370d8P.jpg_200x200.jpg",
+  "code": null,
+  "availability": "unknown",
+  "price_kind": "from"
+ },
  "aliexpress": {
   "listings": 2,
   "native_id": "1005007614526322",
@@ -103,6 +116,19 @@
   "availability": "available",
   "price_kind": "fixed"
  },
+ "bemol": {
+  "listings": 2,
+  "native_id": "notebook-samsung-galaxy-book-go-tela-14--full-hd-led-snapdragon-7c-4gb-ram-128gb-ufs",
+  "title": "Notebook Samsung Galaxy Book Go Tela 14\" Full HD LED Snapdragon 7c 4GB RAM 128GB UFS",
+  "url": "https://www.bemol.com.br/notebook-samsung-galaxy-book-go-tela-14--full-hd-led-snapdragon-7c-4gb-ram-128gb-ufs/p",
+  "price": 239900,
+  "previous_price": null,
+  "installments": "10x23990",
+  "picture": "https://bemol.vtexassets.com/arquivos/ids/657777/413393.jpg?v=639248082622500000",
+  "code": "07892509150514",
+  "availability": "available",
+  "price_kind": "fixed"
+ },
  "brastemp": {
   "listings": 2,
   "native_id": "geladeira-inteligente-b--smart-brastemp-frost-free-inverse-500-litros-cor-inox-bre66ak",
@@ -128,6 +154,19 @@
   "code": null,
   "availability": "unknown",
   "price_kind": "pix"
+ },
+ "britania": {
+  "listings": 2,
+  "native_id": "liquidificador-britania-rosa-1400w-3l-12-velocidades-blq1300rs",
+  "title": "Liquidificador Rosa Britânia 1400W 3L 12 Velocidades BLQ1300RS",
+  "url": "https://www.britania.com.br/liquidificador-britania-rosa-1400w-3l-12-velocidades-blq1300rs/p",
+  "price": 13990,
+  "previous_price": 19990,
+  "installments": "6x2331",
+  "picture": "https://britania.vtexassets.com/arquivos/ids/291582/BLQ1300RS-Turbo_02.jpg?v=639298462045470000",
+  "code": "07899963908347",
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "buscape": {
   "listings": 2,
@@ -165,6 +204,19 @@
   "installments": "5x3398",
   "picture": "https://jcsbrasil.vteximg.com.br/arquivos/ids/169816/CAF810-02.jpg?v=638894102971130000",
   "code": "07898615985651",
+  "availability": "available",
+  "price_kind": "fixed"
+ },
+ "casa-e-video": {
+  "listings": 2,
+  "native_id": "panela-de-pressao-eletrica-5l-mondial-pe38-preto-com-prata-127v",
+  "title": "Panela de Pressão Elétrica 5 Litros Mondial Master Cooker PE38 Preta com Prata 127V",
+  "url": "https://www.casaevideo.com.br/panela-de-pressao-eletrica-5l-mondial-pe38-preto-com-prata-127v/p",
+  "price": 37951,
+  "previous_price": 49990,
+  "installments": "9x4216",
+  "picture": "https://casaevideonewio.vtexassets.com/arquivos/ids/8596283/Panela-de-Pressao-Eletrica-5-Litros-Mondial-Master-Cooker-PE38-Preta-com-Prata-127V-1757580a.jpg?v=638873308485400000",
+  "code": "07899882306590",
   "availability": "available",
   "price_kind": "fixed"
  },
@@ -324,6 +376,19 @@
   "availability": "available",
   "price_kind": "fixed"
  },
+ "fast-shop": {
+  "listings": 2,
+  "native_id": "geladeira-electrolux-frost-free-inverter-481l-autosense-e-agua-e-gelo-na-porta-side-by-side-inox-look--es4ws--exes4ws_prd",
+  "title": "Geladeira Electrolux Frost Free Inverter 481L AutoSense e Água e Gelo na Porta Side by Side Inox Look (ES4WS)",
+  "url": "https://site.fastshop.com.br/geladeira-electrolux-frost-free-inverter-481l-autosense-e-agua-e-gelo-na-porta-side-by-side-inox-look--es4ws--exes4ws_prd/p",
+  "price": 785000,
+  "previous_price": 1106900,
+  "installments": null,
+  "picture": "https://fastshopbr.vtexassets.com/arquivos/ids/5810092/0_e6382851-8ce6-443f-aa4a-3da9cb648076.jpeg.jpg?v=639317270992770000",
+  "code": "07909569486849",
+  "availability": "available",
+  "price_kind": "fixed"
+ },
  "ferramentas-kennedy": {
   "listings": 2,
   "native_id": "parafusadeira-furad-gsr714e-220v21bits362254",
@@ -336,6 +401,32 @@
   "code": null,
   "availability": "unknown",
   "price_kind": "pix"
+ },
+ "fila": {
+  "listings": 2,
+  "native_id": "regata-fila-f-box-racer-masculina-1357187",
+  "title": "Regata Fila F-Box Racer Masculina",
+  "url": "https://www.fila.com.br/regata-fila-f-box-racer-masculina-1357187/p",
+  "price": 13999,
+  "previous_price": 21999,
+  "installments": "12x1166",
+  "picture": "https://fila.vtexassets.com/arquivos/ids/1021085/F11R00337_1587.jpg?v=639111631044400000",
+  "code": "07909946456168",
+  "availability": "available",
+  "price_kind": "fixed"
+ },
+ "freitas-leiloeiro": {
+  "listings": 2,
+  "native_id": "8245-5",
+  "title": "(B150716) LOTE COM 01 KIT WIRELESS (TECLADO/MOUSE) SEM FIO KMW150 APP-TECH, 01 T...",
+  "url": "https://www.freitasleiloeiro.com.br/Leiloes/LoteDetalhes?leilaoId=8245&loteNumero=5",
+  "price": 12000,
+  "previous_price": null,
+  "installments": null,
+  "picture": "https://cdn3.freitasleiloeiro.com.br/LEILOES/8245/FOTOS/005/LT005_01.JPG",
+  "code": null,
+  "availability": "unknown",
+  "price_kind": "bid"
  },
  "frigelar": {
   "listings": 2,
@@ -466,6 +557,19 @@
   "code": null,
   "availability": "unknown",
   "price_kind": "bid"
+ },
+ "le-biscuit": {
+  "listings": 2,
+  "native_id": "cj-4pcs-aa-copacabana-estamp-eirilar-gf-5155386",
+  "title": "Conjunto de Panelas Antiaderente Eirilar Copacabana Grafite 4 Peças",
+  "url": "https://www.lebiscuit.com.br/cj-4pcs-aa-copacabana-estamp-eirilar-gf-5155386/p",
+  "price": 10989,
+  "previous_price": 12999,
+  "installments": "2x5494",
+  "picture": "https://lebiscuit.vtexassets.com/arquivos/ids/83420938/5155386_00000_01.jpg?v=639282948287600000",
+  "code": "07896747018308",
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "le-postiche": {
   "listings": 2,
@@ -649,6 +753,19 @@
   "availability": "unknown",
   "price_kind": "pix"
  },
+ "novo-mundo": {
+  "listings": 2,
+  "native_id": "356861",
+  "title": "Geladeira Electrolux Frost Free 492L IB7S Inox-Bivolt",
+  "url": "https://www.novomundo.com.br/produto/geladeira-electrolux-frost-free-492l-ib7s-inox-bivolt-164708",
+  "price": 429900,
+  "previous_price": 609900,
+  "installments": "10x42990",
+  "picture": "https://novomundo.fbitsstatic.net/img/p/geladeira-electrolux-frost-free-492l-ib7s-inox-bivolt-164708/356861-1.jpg?w=262&h=262&v=202610311515",
+  "code": null,
+  "availability": "unknown",
+  "price_kind": "fixed"
+ },
  "olympikus": {
   "listings": 2,
   "native_id": "tenis-olympikus-delta-43321122-1-062",
@@ -687,6 +804,19 @@
   "code": null,
   "availability": "unknown",
   "price_kind": "pix"
+ },
+ "philco": {
+  "listings": 2,
+  "native_id": "liquidificador-ph900-preto-1200w",
+  "title": "Liquidificador Philco 1200W 3L 12 Velocidades Preto PH900",
+  "url": "https://www.philco.com.br/liquidificador-ph900-preto-1200w/p",
+  "price": 11990,
+  "previous_price": 16990,
+  "installments": "5x2398",
+  "picture": "https://philco.vtexassets.com/arquivos/ids/292757/Liq.-PH900-PR.jpg?v=639310383455600000",
+  "code": "07899466417056",
+  "availability": "available",
+  "price_kind": "fixed"
  },
  "poloar": {
   "listings": 2,
@@ -727,6 +857,19 @@
   "availability": "available",
   "price_kind": "fixed"
  },
+ "repassa": {
+  "listings": 2,
+  "native_id": "198095015",
+  "title": "Vestido Dress to",
+  "url": "https://www.repassa.com.br/store/product/198095015/produto",
+  "price": 18390,
+  "previous_price": null,
+  "installments": null,
+  "picture": "https://alvaro-br-prod.s3.amazonaws.com/products/2026/08/26/198095015/ai-photo-6ebdea4e-605f-44b0-830e-3a971b4a47dd.png",
+  "code": null,
+  "availability": "unknown",
+  "price_kind": "fixed"
+ },
  "reserva": {
   "listings": 2,
   "native_id": "polo-piquet-classica-0067587-312",
@@ -753,6 +896,19 @@
   "availability": "available",
   "price_kind": "fixed"
  },
+ "robocore": {
+  "listings": 2,
+  "native_id": "1011",
+  "title": "Kit Iniciante V8 para Arduino com Placa UNO R3",
+  "url": "https://www.robocore.net/kit-arduino/arduino-kit-iniciante/placa-uno-r3",
+  "price": 26990,
+  "previous_price": null,
+  "installments": null,
+  "picture": "https://d229kd5ey79jzj.cloudfront.net/1011/images/1011_2_S.png?20261210151029",
+  "code": null,
+  "availability": "unknown",
+  "price_kind": "fixed"
+ },
  "sams-club": {
   "listings": 2,
   "native_id": "cafe-torrado-e-moido-utam-gourmet-500g-7896656803774",
@@ -765,6 +921,32 @@
   "code": "07896656803774",
   "availability": "available",
   "price_kind": "fixed"
+ },
+ "sebo-do-messias": {
+  "listings": 2,
+  "native_id": "o-senhor-dos-aneis-3-volumes-box-9",
+  "title": "O Senhor Dos Anéis - 3 Volumes - Box",
+  "url": "https://sebodomessias.com.br/livro/literatura-estrangeira/o-senhor-dos-aneis-3-volumes-box-9",
+  "price": 16000,
+  "previous_price": 20000,
+  "installments": null,
+  "picture": "https://sebomessiasstorage.blob.core.windows.net/produtos/268/thumb_2685301_2685301.jpg",
+  "code": null,
+  "availability": "unknown",
+  "price_kind": "fixed"
+ },
+ "sold": {
+  "listings": 2,
+  "native_id": "5150835",
+  "title": "MOUSES, TECLADOS E VENTOINHAS PARA NOTEBOOK (97 PC)",
+  "url": "https://www.sold.com.br/oferta/lote-5150835",
+  "price": 15000,
+  "previous_price": null,
+  "installments": null,
+  "picture": "https://ms.sbwebservices.net/photos/2bfe85e1-a5d4-48ab-b922-459130fd485b.jpg",
+  "code": null,
+  "availability": "unknown",
+  "price_kind": "bid"
  },
  "steam": {
   "listings": 2,
@@ -881,6 +1063,19 @@
   "picture": "https://lojawebcontinental.vteximg.com.br/arquivos/ids/69606225/MKP002648006145-1.jpg?v=638943348303700000",
   "code": "07899963915888",
   "availability": "available",
+  "price_kind": "fixed"
+ },
+ "wine": {
+  "listings": 2,
+  "native_id": "32368",
+  "title": "Condor Peak Red Blend 2026",
+  "url": "https://www.wine.com.br/vinhos/condor-peak-red-blend-2026/prod32368.html",
+  "price": 3282,
+  "previous_price": 4490,
+  "installments": null,
+  "picture": "https://www.wine.com.br/cdn-cgi/image/f=png,h=176,q=99/assets-images/produtos/32368-01.png",
+  "code": null,
+  "availability": "unknown",
   "price_kind": "fixed"
  },
  "zema": {

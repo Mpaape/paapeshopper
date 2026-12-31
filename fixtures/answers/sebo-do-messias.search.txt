@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pt-br"><body>
+<div class="card-news">
+  <a id="p_hypFotoLink" href="https://sebodomessias.com.br/livro/literatura-estrangeira/o-senhor-dos-aneis-3-volumes-box-9"></a>
+  <img src="https://sebomessiasstorage.blob.core.windows.net/produtos/268/thumb_2685301_2685301.jpg" alt="">
+  <p class="product-title">O Senhor Dos Anéis - 3 Volumes - Box</p>
+  <span class="price-old"><label>de</label>R$ 200,00<label>por</label></span>
+  <span class="price-new"><span>R$ 160,00</span></span>
+</div>
+<div class="card-news">
+  <a id="p_hypFotoLink" href="https://sebodomessias.com.br/livro/literatura-estrangeira/o-senhor-dos-aneis-o-retorno-do-rei-42"></a>
+  <img src="https://sebomessiasstorage.blob.core.windows.net/produtos/265/thumb_2657915_2657915.jpg" alt="">
+  <p class="product-title">O Senhor dos Anéis - O Retorno do Rei</p>
+  <span class="price-old"><label>de</label>R$ 40,00<label>por</label></span>
+  <span class="price-new"><span>R$ 32,00</span></span>
+</div>
+</body></html>

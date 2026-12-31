@@ -218,6 +218,10 @@ pub struct RawOperation {
     /// The store answers 404 when it has nothing for a word.
     #[serde(default)]
     pub missing_is_empty: bool,
+    /// The store sends a word it has nothing for to this path of its own. The
+    /// path is not asked for: being sent there is the answer.
+    #[serde(default)]
+    pub empty_redirect: Option<String>,
     /// The store answers any word with something. Listings that share no word
     /// with the question are left out.
     #[serde(default)]
@@ -499,6 +503,7 @@ pub struct CompiledOperation {
     pub not_shown: Option<Locator>,
     pub require_words: bool,
     pub missing_is_empty: bool,
+    pub empty_redirect: Option<String>,
     pub fields: Vec<CompiledField>,
     pub item_url: Option<String>,
     pub price_kind: PriceKind,
@@ -1020,11 +1025,12 @@ fn compile_operation(
         && (no_results.is_some()
             || not_shown.is_some()
             || raw.require_words
-            || raw.missing_is_empty)
+            || raw.missing_is_empty
+            || raw.empty_redirect.is_some())
     {
         return Err(ManifestError::new(
             path.named("no_results"),
-            "no_results, not_shown, require_words and missing_is_empty are only valid for search",
+            "no_results, not_shown, require_words, missing_is_empty and empty_redirect are only valid for search",
         ));
     }
     if matches!(items, Some(Locator::Says(..) | Locator::JsonSays(..))) {
@@ -1199,6 +1205,7 @@ fn compile_operation(
         not_shown,
         require_words: raw.require_words,
         missing_is_empty: raw.missing_is_empty,
+        empty_redirect: raw.empty_redirect.clone(),
         fields,
         item_url,
         price_kind,

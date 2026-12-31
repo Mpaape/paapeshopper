@@ -108,6 +108,7 @@ search:
   require_words: false            # true for a store that answers any word with something:
                                   # listings that share no word with the question are left out
   missing_is_empty: false         # true for a store that answers 404 when it has nothing
+  empty_redirect: /nada.aspx      # where a store sends a word it has nothing for; not asked for
   max_items: 24                   # 1..200 listings read from one page
   item_url: "/item/{native_id}"   # alternative to a url field
   price_kind: fixed               # price kind of parsed prices; default fixed
