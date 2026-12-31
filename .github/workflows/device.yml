@@ -52,7 +52,10 @@ jobs:
         run: |
           install -Dm755 baixar/paapeshopper-aparelho ~/.local/bin/paapeshopper-aparelho
           systemd-analyze --user verify baixar/paapeshopper-aparelho.service
-          ! ~/.local/bin/paapeshopper-aparelho rodar
+          # Only for want of a device, and not for a fault of its own.
+          said=$(~/.local/bin/paapeshopper-aparelho rodar 2>&1) && { echo "it goes on with nothing paired"; exit 1; }
+          echo "$said"
+          grep -q "nenhum aparelho pareado" <<<"$said"
 
   # A clean Android, an invented shop, no account.
   emulator:

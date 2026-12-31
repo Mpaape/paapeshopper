@@ -17,6 +17,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
   taken for a screen not known, and the store would stop until a person came.
 - A price cut to a few pixels by the edge of the screen no longer leaves out the
   offers of the row below it.
+- `paapeshopper-aparelho --registro` writes in its file why it ended. Started by
+  Windows, without a window, it said so nowhere and left the file empty.
 
 ## [0.4.0] - 2026-12-30
 

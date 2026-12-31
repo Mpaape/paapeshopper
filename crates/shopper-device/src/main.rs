@@ -98,6 +98,16 @@ async fn main() -> Result<()> {
         }
         None => log.with_writer(std::io::stderr).init(),
     }
+    let in_file = cli.registro.is_some();
+    let outcome = run(cli).await;
+    if let (true, Err(error)) = (in_file, &outcome) {
+        // Started by the system, it has no terminal to say why it ended.
+        tracing::error!("{error:#}");
+    }
+    outcome
+}
+
+async fn run(cli: Cli) -> Result<()> {
     let adb = cli.adb.clone().unwrap_or_else(find_adb);
     let path = match &cli.configuracao {
         Some(path) => path.clone(),
