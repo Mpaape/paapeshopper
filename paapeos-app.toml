@@ -152,6 +152,22 @@ titles = { pt = "Um alerta correspondeu a um monitor", es = "Una alerta coincidi
 severity = "info"
 notify = "opt_in"
 
+# An agent asked for something and it waits for this person. The notice says no
+# more than that.
+[[events]]
+id = "request_waiting"
+title = "A request of an agent waits for you"
+titles = { pt = "Um pedido de um agente espera você", es = "Una solicitud de un agente le espera" }
+severity = "info"
+notify = "opt_in"
+
+[[events]]
+id = "limits_widened"
+title = "The limits for agents were widened"
+titles = { pt = "Os limites dos agentes foram ampliados", es = "Se ampliaron los límites de los agentes" }
+severity = "info"
+notify = "opt_in"
+
 [search]
 kinds = ["listing"]
 min_query = 2

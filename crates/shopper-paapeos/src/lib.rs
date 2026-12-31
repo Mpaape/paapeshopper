@@ -18,6 +18,7 @@ use paapeos_app_sdk::{
     ScreenAnswer, SearchAnswer, Secret,
 };
 use shopper_domain::auth::{Principal, Scope};
+use shopper_domain::ports::ActivityQuery;
 use shopper_domain::watch::{Watch, WatchRule, WatchState};
 use shopper_domain::{ListingId, PersonId, WatchId};
 use shopper_engine::sources::{catalog_groups, SourceView};
@@ -143,6 +144,26 @@ impl PaapeosApp {
                 ..Card::default()
             }],
         }];
+        let waiting = self
+            .engine
+            .waiting_ids(&principal.person_id)
+            .await
+            .map_or(0, |ids| ids.len());
+        if waiting > 0 {
+            blocks.push(Block::Cards {
+                title: "Pedidos".to_owned(),
+                style: CardStyle::Panel,
+                cards: vec![Card {
+                    title: match waiting {
+                        1 => "1 pedido espera você".to_owned(),
+                        n => format!("{n} pedidos esperam você"),
+                    },
+                    subtitle: Some("Um agente pediu, e só você confirma".to_owned()),
+                    url: self.web_url("/requests"),
+                    ..Card::default()
+                }],
+            });
+        }
         let past = self
             .engine
             .past_searches(principal, 6)
@@ -869,15 +890,8 @@ impl App for PaapeosApp {
             .list_alerts(&principal, false, 500)
             .await
             .unwrap_or_default();
-        let mut rows: Vec<_> = alerts
-            .into_iter()
-            .filter(|alert| after.is_empty() || alert.occurrence.id.as_str() > after)
-            .collect();
-        rows.sort_by(|a, b| a.occurrence.id.as_str().cmp(b.occurrence.id.as_str()));
-        rows.truncate(100);
-        let mut events = Vec::new();
-        let mut next = after.to_owned();
-        for alert in rows {
+        let mut found: Vec<(String, AppEvent)> = Vec::new();
+        for alert in alerts {
             let occurrence = &alert.occurrence;
             let (title, price) = match &alert.card {
                 Some(card) => (
@@ -897,9 +911,53 @@ impl App for PaapeosApp {
             event.url = self
                 .web_url(&format!("/listings/{}", occurrence.listing_id))
                 .or_else(|| alert.card.as_ref().map(|card| card.url.as_str().to_owned()));
-            next = occurrence.id.as_str().to_owned();
-            events.push(event);
+            found.push((occurrence.id.to_string(), event));
         }
+        // A notice shows on a locked screen: it says that something waits and
+        // not what, for how much or who asked. It has no button to confirm.
+        for id in self
+            .engine
+            .waiting_ids(&principal.person_id)
+            .await
+            .unwrap_or_default()
+        {
+            let mut event = AppEvent::new(
+                "request_waiting",
+                id.as_str(),
+                "1 pedido espera você no PaapeShopper.".to_owned(),
+            );
+            event.url = self.web_url(&format!("/requests/{id}"));
+            found.push((id.to_string(), event));
+        }
+        let limits = ActivityQuery {
+            kind: Some("limits".to_owned()),
+            limit: 100,
+            ..ActivityQuery::default()
+        };
+        for fact in self
+            .engine
+            .list_activity(&principal, &limits)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|fact| fact.operation == "limits.widen")
+        {
+            let mut event = AppEvent::new(
+                "limits_widened",
+                fact.id.as_str(),
+                "Seus limites no PaapeShopper foram ampliados e valem em 1 hora. Se não foi você, abra Limites."
+                    .to_owned(),
+            );
+            event.url = self.web_url("/limits");
+            found.push((fact.id.to_string(), event));
+        }
+        found.retain(|(id, _)| after.is_empty() || moment_of(id) > moment_of(after));
+        found.sort_by(|a, b| moment_of(&a.0).cmp(moment_of(&b.0)));
+        found.truncate(100);
+        let next = found
+            .last()
+            .map_or_else(|| after.to_owned(), |(id, _)| id.clone());
+        let events = found.into_iter().map(|(_, event)| event).collect();
         Ok(EventsAnswer { events, next })
     }
 
@@ -951,6 +1009,12 @@ impl App for PaapeosApp {
         }
         Ok(SearchAnswer { results })
     }
+}
+
+/// Every id ends in the moment it was made, whatever it is of, so alerts and
+/// requests share one place in the reading of the events.
+fn moment_of(id: &str) -> &str {
+    id.rsplit_once('_').map_or(id, |(_, moment)| moment)
 }
 
 fn shopper_search_result(title: &str, subtitle: String) -> paapeos_app_sdk::SearchResult {
