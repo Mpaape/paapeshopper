@@ -190,6 +190,8 @@ async fn handshake_lists_scoped_tools_with_truthful_annotations() {
         "search_listings",
         "get_search_results",
         "get_listing",
+        "get_seller",
+        "get_delivery",
         "get_price_history",
         "list_favorites",
         "list_watches",

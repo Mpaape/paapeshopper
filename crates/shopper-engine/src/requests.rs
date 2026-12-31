@@ -535,7 +535,7 @@ impl Engine {
         Ok(())
     }
 
-    fn store_name(&self, id: &SourceId) -> String {
+    pub(crate) fn store_name(&self, id: &SourceId) -> String {
         self.registry
             .descriptor(id)
             .map(|descriptor| descriptor.name)

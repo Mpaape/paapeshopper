@@ -825,6 +825,7 @@ async fn listing_page(
             &offer::OfferPage {
                 detail: &detail,
                 prices: &prices,
+    let seller = engine.seller_of(&principal, &listing_id).await.ok();
                 collections: &collections,
                 elsewhere: &elsewhere,
                 back: back.as_deref(),
@@ -837,6 +838,7 @@ async fn listing_page(
 }
 
 async fn ui_refresh_listing(
+                seller: seller.as_ref(),
     State(engine): State<EngineState>,
     caller: Caller,
     Path(id): Path<String>,

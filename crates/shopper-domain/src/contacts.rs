@@ -97,7 +97,7 @@ pub fn has_hidden_characters(text: &str) -> bool {
 }
 
 /// The fields of an answer that hold words of a store or of a seller.
-const FREE_TEXT: [&str; 9] = [
+const FREE_TEXT: [&str; 10] = [
     "title",
     "description",
     "name",
@@ -107,6 +107,7 @@ const FREE_TEXT: [&str; 9] = [
     "category",
     "city",
     "variant_key",
+    "official_store",
 ];
 /// The ones whose every value is such a text.
 const FREE_TEXT_MAPS: [&str; 2] = ["attributes", "stated"];

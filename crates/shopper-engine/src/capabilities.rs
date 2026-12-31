@@ -7,10 +7,15 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 use shopper_domain::auth::Principal;
 use shopper_domain::SourceId;
+use time::macros::format_description;
+use time::Date;
 
 use crate::error::EngineError;
 use crate::sources::catalog_entry;
 use crate::{source_not_found, Engine};
+
+/// How long a reading of the terms of a store is good for.
+const TERMS_HOLD_DAYS: i64 = 180;
 
 /// Something a person does in a store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -93,8 +98,31 @@ impl ActionCard {
 struct StoreFile {
     schema_version: u32,
     id: SourceId,
-    checked_on: String,
+    #[serde(deserialize_with = "day")]
+    checked_on: Date,
     actions: BTreeMap<Act, ActionCard>,
+}
+
+fn day<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Date, D::Error> {
+    let text = String::deserialize(from)?;
+    Date::parse(&text, format_description!("[year]-[month]-[day]"))
+        .map_err(serde::de::Error::custom)
+}
+
+impl StoreFile {
+    /// Terms change: what was read long ago is not known any more. Paying by
+    /// hand never asked anything of a program.
+    fn actions_on(&self, today: Date) -> BTreeMap<Act, ActionCard> {
+        let mut actions = self.actions.clone();
+        if (today - self.checked_on).whole_days() > TERMS_HOLD_DAYS {
+            for (act, card) in &mut actions {
+                if *act != Act::Buy {
+                    *card = ActionCard::of(Way::Unverified, "");
+                }
+            }
+        }
+        actions
+    }
 }
 
 /// What a store allows, for who asks.
@@ -151,9 +179,9 @@ impl Engine {
             return Ok(StoreCapabilities {
                 source: source.clone(),
                 name,
-                checked_on: Some(file.checked_on.clone()),
+                checked_on: Some(file.checked_on.to_string()),
                 answers_tools,
-                actions: file.actions.clone(),
+                actions: file.actions_on(self.now().date()),
             });
         }
         let actions = Act::ALL
@@ -195,7 +223,6 @@ mod tests {
         assert_eq!(files().len(), 3);
         for file in files() {
             assert_eq!(file.schema_version, 1, "{}", file.id);
-            assert_eq!(file.checked_on.len(), 10, "{}", file.id);
             assert!(catalog_entry(file.id.as_str()).is_some(), "{}", file.id);
             for act in Act::ALL {
                 let card = file
@@ -212,6 +239,22 @@ mod tests {
                 if let Some(address) = &card.address {
                     assert!(address.starts_with("https://") && !card.terms.is_empty());
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn terms_read_more_than_180_days_ago_say_nothing_any_more() {
+        for file in files() {
+            let last = file.checked_on + time::Duration::days(TERMS_HOLD_DAYS);
+            assert_eq!(file.actions_on(last), file.actions, "{}", file.id);
+            for (act, card) in file.actions_on(last.next_day().unwrap()) {
+                let way = if act == Act::Buy {
+                    Way::ByHand
+                } else {
+                    Way::Unverified
+                };
+                assert_eq!(card.way, way, "{} {act:?}", file.id);
             }
         }
     }

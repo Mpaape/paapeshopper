@@ -23,6 +23,7 @@ pub mod secrets;
 pub mod sources;
 pub mod storefront;
 pub mod watches;
+pub mod sellers;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

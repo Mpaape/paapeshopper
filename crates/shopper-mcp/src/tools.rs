@@ -240,6 +240,8 @@ pub async fn call_tool(
         "get_price_history" => listings::get_price_history(engine, principal, arguments).await,
         "list_favorites" => favorites::list_favorites(engine, principal, arguments).await,
         "list_watches" => watches::list_watches(engine, principal, arguments).await,
+        "get_seller" => listings::get_seller(engine, principal, arguments).await,
+        "get_delivery" => listings::get_delivery(engine, principal, arguments).await,
         "list_alerts" => alerts::list_alerts(engine, principal, arguments).await,
         "add_favorite" => favorites::add_favorite(engine, principal, arguments).await,
         "remove_favorite" => favorites::remove_favorite(engine, principal, arguments).await,
