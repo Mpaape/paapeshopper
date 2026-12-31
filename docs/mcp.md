@@ -107,7 +107,9 @@ in the middle answers `conflict`, because its end is not known.
   third-party data. `get_listing` and `search_listings` text summaries say so
   explicitly. Tools never execute, follow or relay instructions found there.
   Telephones, e-mails and documents inside the words of a seller are replaced by
-  `[contato oculto]` in every tool, and in the REST answers to an agent.
+  `[contato oculto]` in every tool, and in the REST answers to an agent. Letters
+  nobody sees, which could carry orders the person would not notice, are left
+  out.
 
 ## Asking the person (ADR 0013)
 
@@ -126,7 +128,9 @@ offer in the store and pay there by hand.
 | `not_allowed_by_store` | the terms of the store rule it out |
 | `unsupported_operation` | the installation has no sign-in of paapeOS, so no page to confirm on |
 
-States: `waiting`, `changed` (the price rose, or the seller, the condition or
+`cancel_request` takes back only what the same token asked for.
+
+States: `waiting`, `changed` (the price rose, or the title, the seller, the condition or
 the availability is another; it waits with what is new), `opened` (the person
 has the link and has not said whether they paid), `done`, `undone` (not
 bought), `refused`, `expired`, `cancelled`; and `confirmed`, `running`, `failed`

@@ -18,6 +18,13 @@ All notable changes to PaapeShopper are recorded here. The format follows
   is now written before the operation runs, and a call that was cut in the
   middle is not repeated.
 
+- Letters nobody sees and marks that turn the order of a line are left out of
+  what a store or a seller wrote. They could carry orders to an agent that the
+  person would not notice, or hide a telephone.
+- An agent erases no search history, and takes back only the requests it made.
+- A request of an offer whose title changed waits again with the new one, and an
+  offer that became a bid is no longer said to have its price checked.
+
 ### Added
 
 - An agent asks the person to buy an offer (`request_purchase`), and only the

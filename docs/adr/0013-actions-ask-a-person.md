@@ -43,9 +43,10 @@ Two findings came first:
 5. **What is confirmed is what was seen.** A request keeps its content and the
    digest of it, and the form carries the digest. The price is read when the
    request is made, when its page opens and when the person confirms. A higher
-   total, another seller, condition or kind of price, or an offer that is gone,
-   makes it `changed`: the earlier yes does not hold. When the store cannot be
-   read again the page says from when the price is.
+   total, another title, seller, condition or kind of price, or an offer that is
+   gone, makes it `changed`: the earlier yes does not hold. When the store cannot
+   be read again, or shows a bid or a price from which it starts where the price
+   was, the page says from when the price is.
 6. **The same request is made once.** Its identity is the person, the kind, the
    store, the listing and the variant. A unique key in the database refuses a
    second one while the first is open, and for seven days after the yes, with
@@ -54,8 +55,8 @@ Two findings came first:
    person sets how much per purchase and per month, in which stores, at which
    hours, and which sellers are refused. A stricter limit holds at once; a wider
    one asks for the confirmation code and holds after one hour. At most three
-   requests wait at a time. After three refusals in a row no agent may ask for
-   that kind for 24 hours.
+   requests wait at a time, and an agent takes back only its own. After three
+   refusals in a row no agent may ask for that kind for 24 hours.
 8. **"Parar tudo"** cancels what waits and refuses what is new. It asks for
    nothing. Going on again asks for the code.
 9. **A code of its own proves the person**, until paapeOS tells applications
@@ -84,7 +85,8 @@ Two findings came first:
     identifiers this shop gave. The page of a request is drawn from its fields;
     a title is quoted and cut, and what the agent says stands apart under its
     own label. Contacts inside the text of a listing are covered before an agent
-    reads them.
+    reads them, and letters nobody sees are left out: a program would read orders
+    where the person sees nothing.
 15. **What is kept has an end**, by date, in `shopper-engine/src/retention.rs`
     and in `docs/operations.md`. A listing read with an account of the person
     is kept for 24 hours, who sells a public one for 30 days, a request that led
