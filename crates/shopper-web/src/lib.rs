@@ -9,6 +9,7 @@ mod devices;
 mod home;
 mod offer;
 mod pages;
+mod requests;
 mod results;
 mod shell;
 
@@ -33,6 +34,7 @@ use shopper_domain::watch::{NewWatch, WatchKind, WatchPatch, WatchRule, WatchSta
 use shopper_domain::{
     parse_localized, CollectionId, Currency, ListingId, OccurrenceId, SourceId, WatchId,
 };
+use shopper_engine::devices::Asker;
 use shopper_engine::sources::SourceView;
 use shopper_engine::Engine;
 
@@ -111,6 +113,17 @@ pub fn routes_with(web: WebConfig) -> Router<EngineState> {
         )
         .route("/ui/connect/{source}/app", post(ui_connect_app))
         .route("/ui/connect/{source}/start", post(ui_connect_start))
+        .route("/requests", get(requests::list))
+        .route("/requests/{id}", get(requests::one))
+        .route("/ui/requests", post(requests::act_on_all))
+        .route("/ui/requests/{id}", post(requests::act_on_one))
+        .route("/limits", get(requests::limits))
+        .route("/ui/limits", post(requests::change_limits))
+        .route("/agents", get(requests::agents))
+        .route("/ui/agents", post(requests::change_agents))
+        .route("/history", get(requests::history))
+        .route("/history/export", get(requests::export_history))
+        .route("/ui/sellers/erase", post(requests::erase_seller))
         .route("/admin", get(admin_page))
         .layer(axum::middleware::from_fn_with_state(Arc::new(web), vouch))
         .layer(axum::middleware::map_response(security_headers))
@@ -179,6 +192,14 @@ async fn accounts_session(engine: &Arc<Engine>, caller: &Caller) -> Option<(Prin
     let token = caller.cookie(PORTAL_COOKIE)?;
     let principal = engine.portal_principal(&token).await?;
     Some((principal, token))
+}
+
+/// Whether whoever asks may sign in to a store. Where paapeOS says who a
+/// person is, a session opened with a token may be of a program: it does not.
+/// The one-time ticket of paapeOS is of a person.
+async fn signs_in_to_stores(engine: &Arc<Engine>, caller: &Caller, principal: &Principal) -> bool {
+    principal.has(Scope::AccountsManage)
+        && (caller.asker() == Asker::Person || session(engine, caller).await.is_none())
 }
 
 fn csrf_for(token: &str) -> String {
@@ -405,6 +426,11 @@ async fn shell_for(
     } else {
         None
     };
+    // Only a person paapeOS vouched for answers requests, so only they are told.
+    let waiting = match &caller.vouched {
+        Some(_) => engine.waiting_count(&principal.person_id).await.ok(),
+        None => None,
+    };
     Shell {
         principal: principal.clone(),
         csrf: csrf_for(token),
@@ -414,6 +440,7 @@ async fn shell_for(
             .unwrap_or(shell::THEMES[0].0),
         now: engine.now(),
         unread,
+        waiting,
         departments: departments(&sources)
             .into_iter()
             .map(|(tag, _)| tag)
@@ -1340,7 +1367,7 @@ async fn ui_account_connect(
     if !verify_csrf(&token, &form) {
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
-    if !principal_can(&principal, Scope::AccountsManage) {
+    if !signs_in_to_stores(&engine, &caller, &principal).await {
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let source_id = form.get("source_id").unwrap_or("").trim();
@@ -1462,7 +1489,7 @@ async fn ui_account_login_start(
     if !verify_csrf(&token, &form) {
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
-    if !principal_can(&principal, Scope::AccountsManage) {
+    if !signs_in_to_stores(&engine, &caller, &principal).await {
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let source = match SourceId::parse(form.get("source_id").unwrap_or("")) {
@@ -1500,6 +1527,9 @@ async fn account_login_page(
     let Some((principal, token)) = accounts_session(&engine, &caller).await else {
         return to_login(&caller);
     };
+    if !signs_in_to_stores(&engine, &caller, &principal).await {
+        return forbidden_page(&engine, &caller, &principal, &token).await;
+    }
     if engine.browser_screenshot(&principal, &id).await.is_err() {
         return render_accounts(
             &engine,
@@ -1522,6 +1552,9 @@ async fn account_login_screen(
     let Some((principal, _)) = accounts_session(&engine, &caller).await else {
         return to_login(&caller);
     };
+    if !signs_in_to_stores(&engine, &caller, &principal).await {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     match engine.browser_screenshot(&principal, &id).await {
         Ok(bytes) => {
             let mut response = (StatusCode::OK, bytes).into_response();
@@ -1550,7 +1583,7 @@ async fn account_login_action(
     if !verify_csrf(&token, &form) {
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
-    if !principal_can(&principal, Scope::AccountsManage) {
+    if !signs_in_to_stores(&engine, &caller, &principal).await {
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let action = form.get("action").unwrap_or("");
@@ -1825,7 +1858,7 @@ async fn ui_connect_start(
         Ok(sent) => sent,
         Err(response) => return response,
     };
-    if !principal_can(&principal, Scope::AccountsManage) {
+    if !signs_in_to_stores(&engine, &caller, &principal).await {
         return forbidden_page(&engine, &caller, &principal, &token).await;
     }
     let address = match engine.start_connection(&principal, &source).await {
@@ -1896,7 +1929,11 @@ async fn admin_page(State(engine): State<EngineState>, caller: Caller) -> Respon
     };
     let sources = engine.list_sources().await.unwrap_or_default();
     let shell = shell_for(&engine, &caller, &principal, &token).await;
-    html_response(StatusCode::OK, pages::admin(&shell, &audit, &sources))
+    let erases = principal_can(&principal, Scope::AdminSources) && caller.asker() == Asker::Person;
+    html_response(
+        StatusCode::OK,
+        pages::admin(&shell, &audit, &sources, erases),
+    )
 }
 
 // ---------------------------------------------------------------------------

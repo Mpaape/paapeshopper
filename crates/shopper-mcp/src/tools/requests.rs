@@ -2,7 +2,7 @@ use super::*;
 use shopper_domain::ports::{ActivityQuery, AuditEntry};
 use shopper_domain::requests::{ActionRequest, RequestState, MAX_QUANTITY, MAX_REASON_CHARS};
 use shopper_domain::{ErrorCode, ListingId, RequestId, SourceId};
-use shopper_engine::activity::ACTIVITY_KINDS;
+use shopper_engine::activity::{doer, Doer, ACTIVITY_KINDS};
 use shopper_engine::requests::{Asked, PurchaseAsk};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
@@ -323,10 +323,15 @@ pub(super) async fn get_limits(
 }
 
 fn fact(entry: &AuditEntry) -> Value {
+    let by = match doer(entry) {
+        Doer::Person => "person",
+        Doer::Agent(name) => name,
+        Doer::Itself => "paapeshopper",
+    };
     json!({
         "at": at(entry.created_at),
         "operation": entry.operation,
-        "by": entry.agent.as_deref().unwrap_or("person"),
+        "by": by,
         "target": entry.target,
         "source_id": entry.source_id,
         "result": entry.result,

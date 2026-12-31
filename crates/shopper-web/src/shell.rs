@@ -76,6 +76,8 @@ pub struct Shell {
     pub theme: &'static str,
     pub now: OffsetDateTime,
     pub unread: Option<u64>,
+    /// Requests of agents that wait for this person; only for who may answer.
+    pub waiting: Option<usize>,
     pub departments: Vec<String>,
     pub recent: Vec<String>,
     pub saved: Vec<(String, String)>,
@@ -186,7 +188,12 @@ fn header(frame: &Frame<'_>, shell: &Shell) -> Html {
                         }
                     }
                     details.menu.end name="top" {
-                        summary aria-label="Conta" { (icon("person")) span { "Conta" } }
+                        summary aria-label="Conta" {
+                            (icon("person")) span { "Conta" }
+                            @if let Some(waiting) = shell.waiting.filter(|n| *n > 0) {
+                                b.badge { (waiting) i.sr { " pedidos esperam você" } }
+                            }
+                        }
                         div.pop.glass { (account_menu(shell, &current)) }
                     }
                 }
@@ -204,7 +211,15 @@ fn account_menu(shell: &Shell, current: &dyn Fn(&str) -> Option<&'static str>) -
             }
         }
         div.pop-list {
+            @if let Some(waiting) = shell.waiting {
+                a href="/requests" aria-current=[current("requests")] {
+                    (icon("check")) "Pedidos" @if waiting > 0 { " (" (waiting) ")" }
+                }
+                a href="/limits" aria-current=[current("limits")] { (icon("sliders")) "Limites" }
+                a href="/agents" aria-current=[current("agents")] { (icon("person")) "Agentes" }
+            }
             @for (href, label, key, sign) in [
+                ("/history", "Histórico", "history", "clock"),
                 ("/monitors", "Monitores", "monitors", "pulse"),
                 ("/sources", "Lojas", "sources", "store"),
                 ("/sources#aparelhos", "Aparelhos", "devices", "phone"),

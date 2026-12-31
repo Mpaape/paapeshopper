@@ -444,6 +444,19 @@ section.unconnected { margin-bottom: 28px; }
 .terms label.check { grid-template-columns: auto 1fr; align-items: start; gap: 10px; }
 .terms label.check input { width: 20px; height: 20px; margin: 0; }
 .terms label.check > span { font-size: 15px; color: var(--ink); }
+/* ---------- requests of agents ---------- */
+.request .in-name { font-size: 18px; }
+.request .in-name b { font-size: 24px; }
+.request .said { display: grid; gap: 4px; padding: 12px 16px; border-radius: var(--radius-s); background: var(--field); }
+.request .notice ul { padding-top: 6px; }
+/* A touch meant for what was there before does not say yes. The server
+   refuses it as well. */
+@keyframes not-yet { from { opacity: .45; pointer-events: none; } to { opacity: .45; pointer-events: none; } }
+.after-a-second { animation: not-yet 1s linear; }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 4px 16px; margin: 0; padding: 0; border: 0; }
+.choices legend { padding: 0 0 6px; color: var(--ink-2); font-size: 13px; }
+.panel textarea { width: 100%; padding: 12px 14px; border: 0; border-radius: var(--radius-s); background: var(--field); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge-lo); font: inherit; resize: vertical; }
+.quiet-button[aria-current="page"] { color: var(--line); box-shadow: inset 0 0 0 1px var(--line); }
 .scroll { overflow-x: auto; }
 table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.data th { color: var(--ink-3); font-weight: 560; white-space: nowrap; }

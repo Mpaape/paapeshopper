@@ -258,7 +258,7 @@ impl Engine {
             let request = self.request_of(me.id(), &request.id).await?;
             return Ok((request, Some(now)));
         }
-        self.note(&changed, "request.change", "changed").await;
+        self.note(&changed, None, "request.change", "changed").await;
         Ok((changed, Some(now)))
     }
 
@@ -326,7 +326,7 @@ impl Engine {
         if !moved {
             return Ok(Decision::NotWaiting);
         }
-        self.note(&decided, "request.confirm", decided.state.as_str())
+        self.note(&decided, None, "request.confirm", decided.state.as_str())
             .await;
         Ok(if by_itself {
             Decision::Started
@@ -358,7 +358,7 @@ impl Engine {
             .await
             .map_err(EngineError::from)?;
         if moved {
-            self.note(&end, operation, to.as_str()).await;
+            self.note(&end, None, operation, to.as_str()).await;
         }
         Ok(moved)
     }
@@ -459,7 +459,7 @@ impl Engine {
                 .await
                 .map_err(EngineError::from)?;
             if moved {
-                self.note(&end, "request.cancel", "cancelled").await;
+                self.note(&end, None, "request.cancel", "cancelled").await;
                 stopped += 1;
             }
         }

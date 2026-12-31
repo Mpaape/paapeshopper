@@ -14,6 +14,23 @@ pub const ACTIVITY_KINDS: [&str; 7] = [
     "request", "limits", "agent", "account", "device", "source", "seller",
 ];
 
+/// Who did what a line tells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Doer<'a> {
+    Person,
+    Agent(&'a str),
+    /// The program: a time that ran out, an offer that changed.
+    Itself,
+}
+
+pub fn doer(entry: &AuditEntry) -> Doer<'_> {
+    match (&entry.agent, entry.operation.as_str()) {
+        (Some(agent), _) => Doer::Agent(agent),
+        (None, "request.expire" | "request.change" | "request.run" | "request.end") => Doer::Itself,
+        (None, _) => Doer::Person,
+    }
+}
+
 /// One fact to be written.
 pub(crate) struct Fact<'a> {
     pub person: &'a PersonId,

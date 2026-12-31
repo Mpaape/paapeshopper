@@ -377,7 +377,8 @@ impl Engine {
             let equal = self.request_of(person, &id).await?;
             return Ok(Asked::Already(Box::new(equal)));
         }
-        self.note(&request, "request.create", "waiting").await;
+        self.note(&request, agent, "request.create", "waiting")
+            .await;
         Ok(Asked::Made(Box::new(request)))
     }
 
@@ -470,11 +471,18 @@ impl Engine {
             .ok_or_else(|| EngineError::coded(ErrorCode::NotFound, "request not found"))
     }
 
-    /// One line in the history of the person of a request.
-    pub(crate) async fn note(&self, request: &ActionRequest, operation: &str, result: &str) {
+    /// One line in the history of the person of a request. `agent` is who did
+    /// it, not who asked for the request.
+    pub(crate) async fn note(
+        &self,
+        request: &ActionRequest,
+        agent: Option<&TokenRecord>,
+        operation: &str,
+        result: &str,
+    ) {
         self.record(Fact {
             person: &request.person_id,
-            agent: request.agent_name.as_deref(),
+            agent: agent.map(|agent| agent.label.as_str()),
             operation,
             target: Some(request.id.as_str()),
             source: Some(&request.source_id),
@@ -491,7 +499,7 @@ impl Engine {
             .await
             .map_err(EngineError::from)?;
         for request in &expired {
-            self.note(request, "request.expire", "expired").await;
+            self.note(request, None, "request.expire", "expired").await;
         }
         Ok(())
     }
@@ -607,7 +615,7 @@ impl Engine {
         id: &RequestId,
     ) -> Result<ActionRequest, EngineError> {
         let request = self.request_of(&principal.person_id, id).await?;
-        self.asking_agent(principal, request.kind.scope()).await?;
+        let agent = self.asking_agent(principal, request.kind.scope()).await?;
         self.end_what_expired().await?;
         let end = request.ended(RequestState::Cancelled, self.now());
         let moved = request.state.waits()
@@ -622,7 +630,8 @@ impl Engine {
                 "this request no longer waits for the person; read it to see how it stands",
             ));
         }
-        self.note(&end, "request.cancel", "cancelled").await;
+        self.note(&end, Some(&agent), "request.cancel", "cancelled")
+            .await;
         Ok(end)
     }
 
@@ -673,7 +682,7 @@ impl Engine {
             if !mine {
                 continue;
             }
-            self.note(&running, "request.run", "running").await;
+            self.note(&running, None, "request.run", "running").await;
             let state = match runner.run(&running).await {
                 Ran::Done => RequestState::Done,
                 Ran::Failed => RequestState::Failed,
@@ -709,7 +718,7 @@ impl Engine {
             .move_request(&end, &[RequestState::Running], &running.digest)
             .await
             .map_err(EngineError::from)?;
-        self.note(&end, "request.end", state.as_str()).await;
+        self.note(&end, None, "request.end", state.as_str()).await;
         Ok(())
     }
 }

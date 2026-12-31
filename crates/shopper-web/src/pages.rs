@@ -719,7 +719,7 @@ pub fn account_data(shell: &Shell, data: &shopper_engine::browser::AccountData) 
     )
 }
 
-pub fn admin(shell: &Shell, audit: &[AuditEntry], sources: &[SourceView]) -> Html {
+pub fn admin(shell: &Shell, audit: &[AuditEntry], sources: &[SourceView], erases: bool) -> Html {
     let can_admin = shell
         .principal
         .has(shopper_domain::auth::Scope::AdminSources);
@@ -761,6 +761,7 @@ pub fn admin(shell: &Shell, audit: &[AuditEntry], sources: &[SourceView]) -> Htm
                     ". Restauração: pare o serviço, copie o arquivo de backup para o caminho do banco e inicie de novo. "
                     "Sessões de origem não entram no backup comum."
                 }
+                @if erases { (crate::requests::erase_form(shell)) }
                 h2 { "Auditoria" }
                 @if audit.is_empty() {
                     p.muted { "Nenhuma entrada de auditoria visível." }
