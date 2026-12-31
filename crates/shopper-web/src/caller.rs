@@ -229,7 +229,7 @@ pub(crate) async fn session(engine: &Arc<Engine>, caller: &Caller) -> Option<(Pr
         ));
     }
     let token = caller.cookie(SESSION_COOKIE)?;
-    match engine.authenticate(&token).await {
+    match engine.authenticate_session(&token).await {
         Ok(Some(principal)) => Some((principal, token)),
         _ => None,
     }

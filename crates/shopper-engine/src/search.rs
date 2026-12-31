@@ -425,6 +425,7 @@ impl Engine {
         principal: &Principal,
         id: &HistoryId,
     ) -> Result<bool, EngineError> {
+        self.only_the_person(principal).await?;
         self.repo
             .delete_search_history_entry(&principal.person_id, id)
             .await
@@ -432,6 +433,7 @@ impl Engine {
     }
 
     pub async fn clear_history(&self, principal: &Principal) -> Result<u64, EngineError> {
+        self.only_the_person(principal).await?;
         self.repo
             .clear_search_history(&principal.person_id)
             .await

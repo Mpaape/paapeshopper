@@ -153,8 +153,13 @@ again.
   `SHOPPER_MASTER_KEY` and `SHOPPER_MASTER_KEY_VERSION` in a separate
   Kubernetes Secret (and your password vault). Restoring without the matching
   key leaves account credentials unreadable and use fails closed.
+- **Copies are kept 30 days.** Older ones hold what was forgotten since; delete
+  them. Beside the database is `<database>.erased`, with a digest for each seller
+  who was erased on request and no name. Keep it when restoring: with it, the
+  daemon erases them again from an old copy.
 - **Restore**: stop the daemon, keep the old database aside, copy the backup
-  file to the database path (remove stale `-wal`/`-shm` files next to it),
+  file to the database path (remove stale `-wal`/`-shm` files next to it and
+  leave the `.erased` file),
   start the daemon with the corresponding `SHOPPER_MASTER_KEY` and version
   and check `/api/v1/health/ready` and `POST /api/v1/accounts/{id}/verify`.
   `backup_and_restore_recover_personal_data` covers personal data and
@@ -185,8 +190,38 @@ again.
 | Account credential rejected or master key missing/wrong | `POST /api/v1/accounts/{id}/verify` returns `auth_required` (bad key; account becomes `action_required`) or `internal_error`/`unsupported_operation` (missing/wrong master key) | Reconnect with a valid API key; check `SHOPPER_MASTER_KEY` and `SHOPPER_MASTER_KEY_VERSION`; public sources work without them |
 | Mobile portal link | paapeOS → Fontes → "Gerenciar contas no celular": one-time ticket valid 10 min, exchanged for a 30-min HttpOnly account session; loopback base URLs suppress the link | Set `SHOPPER_WEB_BASE_URL` to the HTTPS Ingress URL (for example `https://shopper.example.org`) and keep the web UI behind TLS |
 | Source retired or disabled | `POST /sources/{id}/disable`; future searches and watch evaluations skip it; favorites and observations are kept | Re-enable when authorized again |
-| Storage growth | Search history and cache are prunable via `DELETE /api/v1/history`; data lives in one SQLite file | Retention windows from the PRD (search cache 5 min, detail 15 min, history 90 days, price points 365 days, audit 180 days) are documented policy defaults; automatic expiry jobs are not shipped in P0 |
+| Storage growth | Search history and cache are prunable via `DELETE /api/v1/history`; data lives in one SQLite file. What is over its time is deleted every quarter of an hour: see "How long things are kept" | — |
+| Somebody forgot their confirmation code | It is not shown nor changed on any page | `paapeshopperd code remove --person <key>`, with the key the page Limites shows; they choose another one |
+| A seller asks to be erased | Administração, Apagar um vendedor, with the name as the store shows it | It comes off the listings and requests of everybody, and again if a store or a copy brings it back. Titles and descriptions are not changed |
+| An agent asks for what it should not | Pedidos, Parar tudo cancels what waits and refuses what comes, from every agent | Revoke its token under Agentes; going on again asks for the code |
 | Secret rotation | Rotate `SHOPPER_ADMIN_TOKEN` and the paapeOS install secret (reinstall in paapeOS); rotate `SHOPPER_MASTER_KEY` by re-encrypting account secrets under a new key and version | Old/revoked values stop authenticating immediately; personal DB tokens are independent |
+
+## Requests of agents
+
+Agents ask for a purchase through MCP and only the person confirms, on a page
+opened with the sign-in of paapeOS (ADR 0013). Without
+`SHOPPER_TRUSTED_PROXIES` nothing can be asked for. Each person, once:
+
+1. Limites: choose a confirmation code, then the amounts, the stores and the
+   hours. The first limits hold after one hour.
+2. Agentes: make one token for each agent. It is shown once.
+3. In paapeOS, turn on the notice "Um pedido de um agente espera você". It says
+   that something waits, not what.
+
+A personal token given to an agent before still opens the pages of the shop,
+except these. Make it a token of its own and revoke the old one.
+
+## How long things are kept
+
+| What | Kept | Then |
+|---|---|---|
+| Listings read with an account of the person, by a device | 24 hours; pictures, 3 days | deleted, unless a favorite, collection or monitor has them |
+| Who sells a public listing | 30 days after it was last seen, or while somebody keeps it | the seller is taken out; price and day stay as long as the listing, 90 days |
+| Content of a request refused, expired, cancelled, failed or not bought | 30 days | the line stays without it |
+| Text that left in the name of the person | 180 days | the line stays without it |
+| Purchases confirmed here | 365 days; the seller, 90 days | deleted |
+| History | 180 days | deleted |
+| Answers kept for idempotency keys | 7 days | deleted |
 
 ## Observability
 

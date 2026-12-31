@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "aliexpress",
+  "checked_on": "2026-12-30",
+  "actions": {
+    "search": {
+      "way": "public_page",
+      "needs": "Nada: a página pública responde sem conta.",
+      "terms": "A coleta sistemática para montar uma base de dados, por robô ou à mão, é proibida sem permissão escrita (3.2(a)). Cerca de um quinto do texto não foi lido.",
+      "address": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_aliexpress/suit_bu1_aliexpress202204182115_66077.html"
+    },
+    "seller": {
+      "way": "unverified",
+      "needs": "",
+      "terms": ""
+    },
+    "delivery": {
+      "way": "unverified",
+      "needs": "",
+      "terms": ""
+    },
+    "questions": {
+      "way": "unverified",
+      "needs": "",
+      "terms": ""
+    },
+    "purchases": {
+      "way": "forbidden",
+      "needs": "A pessoa vê no aplicativo ou no site da loja.",
+      "terms": "Atividade automática com a conta, ou a suspeita dela, é descumprimento dos termos (6.3(f)).",
+      "address": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_aliexpress/suit_bu1_aliexpress202204182115_66077.html"
+    },
+    "sales": {
+      "way": "unverified",
+      "needs": "",
+      "terms": ""
+    },
+    "ask": {
+      "way": "by_hand",
+      "needs": "A pessoa escreve ao vendedor na loja.",
+      "terms": "Atividade automática com a conta, ou a suspeita dela, é descumprimento dos termos (6.3(f)).",
+      "address": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_aliexpress/suit_bu1_aliexpress202204182115_66077.html"
+    },
+    "answer": {
+      "way": "unverified",
+      "needs": "",
+      "terms": ""
+    },
+    "message": {
+      "way": "by_hand",
+      "needs": "A pessoa escreve ao vendedor na loja.",
+      "terms": "Atividade automática com a conta, ou a suspeita dela, é descumprimento dos termos (6.3(f)).",
+      "address": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_aliexpress/suit_bu1_aliexpress202204182115_66077.html"
+    },
+    "advertise": {
+      "way": "unverified",
+      "needs": "",
+      "terms": "O conteúdo publicado tem de ser próprio e verdadeiro (5.4 e 6.3(c)).",
+      "address": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_aliexpress/suit_bu1_aliexpress202204182115_66077.html"
+    },
+    "buy": {
+      "way": "by_hand",
+      "needs": "A pessoa paga no aplicativo ou no site da loja.",
+      "terms": "Atividade automática com a conta, ou a suspeita dela, é descumprimento dos termos (6.3(f)).",
+      "address": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_aliexpress/suit_bu1_aliexpress202204182115_66077.html"
+    }
+  }
+}

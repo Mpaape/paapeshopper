@@ -35,6 +35,13 @@ pub enum ErrorCode {
     UnsupportedCurrency,
     PayloadTooLarge,
     TooManyRequests,
+    // What an agent asks of a person (ADR 0013)
+    DuplicateRequest,
+    LimitExceeded,
+    OutsideHours,
+    PersonalDataInText,
+    NotAllowedByStore,
+    RequestsStopped,
 }
 
 impl ErrorCode {
@@ -67,6 +74,12 @@ impl ErrorCode {
             Self::UnsupportedCurrency => "unsupported_currency",
             Self::PayloadTooLarge => "payload_too_large",
             Self::TooManyRequests => "too_many_requests",
+            Self::DuplicateRequest => "duplicate_request",
+            Self::LimitExceeded => "limit_exceeded",
+            Self::OutsideHours => "outside_hours",
+            Self::PersonalDataInText => "personal_data_in_text",
+            Self::NotAllowedByStore => "not_allowed_by_store",
+            Self::RequestsStopped => "requests_stopped",
         }
     }
 
@@ -97,12 +110,17 @@ impl ErrorCode {
             | Self::UnsupportedCurrency
             | Self::InvalidManifest => 400,
             Self::Unauthorized | Self::AuthRequired | Self::AuthExpired => 401,
-            Self::Forbidden | Self::PolicyBlocked => 403,
+            Self::Forbidden
+            | Self::PolicyBlocked
+            | Self::LimitExceeded
+            | Self::OutsideHours
+            | Self::NotAllowedByStore
+            | Self::RequestsStopped => 403,
             Self::NotFound | Self::NotFoundConfirmed => 404,
-            Self::Conflict | Self::IdempotencyConflict => 409,
+            Self::Conflict | Self::IdempotencyConflict | Self::DuplicateRequest => 409,
             Self::RateLimited | Self::TooManyRequests => 429,
             Self::PayloadTooLarge => 413,
-            Self::UnsupportedOperation => 422,
+            Self::UnsupportedOperation | Self::PersonalDataInText => 422,
             Self::UpstreamTimeout => 504,
             Self::UpstreamUnavailable => 503,
             Self::ChallengeRequired => 409,

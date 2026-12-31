@@ -25,7 +25,7 @@
 | `shopper-store` | domain, sqlx (SQLite) | `SqliteStore` implementing `Repository`, embedded migrations, online backup (`VACUUM INTO`) |
 | `shopper-engine` | domain, tokio, hmac/base64, getrandom | use cases: federated search, cursors, history/saved searches, listing resolve/refresh/prices, favorites/collections, watches evaluation and scheduler tick, alerts/outbox, tokens/idempotency, accounts, export, source administration |
 | `shopper-api` | domain, engine, axum | `/api/v1` REST, SSE, bearer auth extractor, idempotency header, error envelope |
-| `shopper-mcp` | domain, engine, axum | `/mcp` JSON-RPC 2.0 over Streamable HTTP, 14 scoped tools |
+| `shopper-mcp` | domain, engine, axum | `/mcp` JSON-RPC 2.0 over Streamable HTTP, 22 scoped tools |
 | `shopper-web` | domain, engine, axum, maud | SSR pages in pt-BR, session cookie + CSRF, CSP headers, progressive search fragment polling |
 | `shopper-paapeos` | domain, engine, `paapeos-app-sdk` 0.18.1 | manifest and protocol adapter: screens, actions, events, search |
 | `shopperd` | all of the above, clap, tracing | `paapeshopperd` binary: CLI, composition, worker loop |
@@ -41,7 +41,9 @@ business rule.
 - A public store starts with a reviewed manifest under `sources/`. Keep its fixtures and contract evidence with the source. The engine owns search orchestration, filtering and persistence.
 - A store read in its application by an Android device is a description in `crates/shopper-device/apps/`, a manifest in `sources/` and its terms in `crates/shopper-domain/src/device_terms.rs`. `crates/shopper-device` is the program beside the Android; `crates/shopper-engine/src/devices/` has the pairing, the yes for each store, the queue and the search. What both say to each other is in `crates/shopper-domain/src/devices.rs`. See ADR 0012 and `deploy/device-host/README.md`.
 - For a store read through its official API, implement `OfficialApi` (`shopper-domain/src/official.rs`) in `shopper-sources`; `shopper-engine/src/official.rs` owns the written permission, the application, OAuth and renewal, and makes no call without the permission (ADR 0011).
-- In `crates/shopper-mcp/src/tools/`, each module owns the schemas, arguments and handlers for one capability. Use `sources` for availability, `search` for runs, `listings` for details and history, and `favorites`, `watches` or `alerts` for personal data. Register new calls in `tools.rs`, which checks scopes before dispatch. Keep the agent workflow in `skills/paapeshopper/SKILL.md` and exercise the contract in `crates/shopper-mcp/tests/mcp.rs`.
+- In `crates/shopper-mcp/src/tools/`, each module owns the schemas, arguments and handlers for one capability. Use `sources` for availability, `search` for runs, `listings` for details and history, `favorites`, `watches` or `alerts` for personal data, and `requests` for what is asked of the person. Register new calls in `tools.rs`, which checks scopes before dispatch. Keep the agent workflow in `skills/paapeshopper/SKILL.md` and exercise the contract in `crates/shopper-mcp/tests/mcp.rs`.
+
+- What an agent asks for is in `shopper-domain/src/requests.rs` (states, limits, what takes a yes back) and `shopper-engine/src/requests.rs`. What only a person does is in `shopper-engine/src/requests/person.rs`, and takes a `PersonAtPage`, which only `shopper-web` makes. A kind that acts in a store implements `ActionRunner`; none is connected (ADR 0013). What a store allows is a file in `catalog/actions/`.
 
 ## Data model
 

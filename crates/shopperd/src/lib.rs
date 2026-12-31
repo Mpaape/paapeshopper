@@ -82,6 +82,7 @@ pub async fn build(config: &ServeConfig) -> Result<Running> {
             MercadoLivre::new().map_err(|e| anyhow!(e.message))?,
         )),
         public_url: Some(config.web_base_url.clone()),
+        person_confirms: config.web.trust.is_some(),
         ..Default::default()
     };
     let engine = Engine::with_vault(
@@ -174,6 +175,14 @@ pub fn spawn_worker(
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         // The first tick fires immediately; skip it so startup is quick.
         ticker.tick().await;
+        match engine.settle_cut_requests().await {
+            Ok(0) => {}
+            Ok(cut) => tracing::warn!(
+                cut,
+                "requests were cut in the middle; their end is not known"
+            ),
+            Err(error) => tracing::warn!(error = %error, "cut requests were not settled"),
+        }
         let mut tidied: Option<std::time::Instant> = None;
         loop {
             tokio::select! {
@@ -188,12 +197,23 @@ pub fn spawn_worker(
                     if let Err(error) = engine.deliver_outbox().await {
                         tracing::warn!(error = %error, "outbox tick failed");
                     }
+                    if let Err(error) = engine.end_what_expired().await {
+                        tracing::warn!(error = %error, "request tick failed");
+                    }
+                    if let Err(error) = engine.run_confirmed_requests().await {
+                        tracing::warn!(error = %error, "confirmed requests failed");
+                    }
                     if tidied.is_none_or(|at| at.elapsed() >= TIDY_EVERY) {
                         tidied = Some(std::time::Instant::now());
                         match engine.forget_old_listings().await {
                             Ok(0) => {}
                             Ok(gone) => tracing::info!(gone, "old listings forgotten"),
                             Err(error) => tracing::warn!(error = %error, "tidying failed"),
+                        }
+                        match engine.forget_by_date().await {
+                            Ok(0) => {}
+                            Ok(gone) => tracing::info!(gone, "rows over their time forgotten"),
+                            Err(error) => tracing::warn!(error = %error, "forgetting failed"),
                         }
                     }
                 }

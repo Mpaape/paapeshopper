@@ -3,8 +3,10 @@
 //! surface invoked it or which HTTP framework sits in front.
 
 pub mod accounts;
+pub mod activity;
 pub mod auth;
 pub mod browser;
+pub mod capabilities;
 pub mod clock;
 pub mod cursor;
 pub mod devices;
@@ -14,18 +16,20 @@ pub mod idempotency;
 pub mod listings;
 pub mod official;
 pub mod portal;
+pub mod requests;
+pub mod retention;
 pub mod search;
 pub mod secrets;
 pub mod sources;
 pub mod storefront;
 pub mod watches;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use shopper_domain::device_terms::{StoreTerms, SHIPPED_TERMS};
 use shopper_domain::official::OfficialApi;
-use shopper_domain::ports::Repository;
+use shopper_domain::ports::{ActionRunner, Repository};
 use shopper_domain::source::SourceRegistry;
 use shopper_domain::{Currency, SourceId};
 use tokio::sync::{broadcast, watch, Mutex, Semaphore};
@@ -72,6 +76,11 @@ pub struct EngineConfig {
     /// The terms of each store as they were read. A device reads no store
     /// that is not here.
     pub device_terms: &'static [StoreTerms],
+    /// The pages know who a person is by the sign-in of paapeOS. Without it
+    /// nobody could confirm, so nothing can be asked for.
+    pub person_confirms: bool,
+    /// What acts in a store after a yes. No release connects one.
+    pub action_runner: Option<Arc<dyn ActionRunner>>,
 }
 
 impl Default for EngineConfig {
@@ -91,6 +100,8 @@ impl Default for EngineConfig {
             official_api: None,
             public_url: None,
             device_terms: SHIPPED_TERMS,
+            person_confirms: false,
+            action_runner: None,
         }
     }
 }
@@ -121,6 +132,9 @@ pub struct Engine {
     pub(crate) portal: Mutex<portal::PortalState>,
     pub(crate) browser_logins: Mutex<browser::BrowserState>,
     pub(crate) official: official::OfficialState,
+    pub(crate) desk: requests::Desk,
+    /// Idempotency keys of the calls running in this process.
+    pub(crate) keys_in_use: std::sync::Mutex<HashSet<String>>,
 }
 
 impl Engine {
@@ -171,6 +185,8 @@ impl Engine {
             portal: Mutex::new(portal::PortalState::default()),
             browser_logins: Mutex::new(browser::BrowserState::default()),
             official: official::OfficialState::default(),
+            desk: requests::Desk::default(),
+            keys_in_use: std::sync::Mutex::default(),
         }))
     }
 

@@ -379,6 +379,7 @@ async fn tokens_store_only_hashes_and_revoke_works() {
     let (_dir, store) = open().await;
     let ana = person("ana");
     let record = TokenRecord {
+        kind: Default::default(),
         id: TokenId::parse("tok_01j0000000000000000000000a").unwrap(),
         person_id: ana.clone(),
         label: "cli".into(),
@@ -387,6 +388,7 @@ async fn tokens_store_only_hashes_and_revoke_works() {
         created_at: now(),
         last_used_at: None,
         revoked_at: None,
+        expires_at: None,
     };
     store.create_token(&record).await.unwrap();
     let found = store.find_token_by_hash("hash-1").await.unwrap().unwrap();
@@ -437,6 +439,21 @@ async fn idempotency_keys_are_scoped_and_first_write_wins() {
         .unwrap()
         .unwrap();
     assert_eq!(stored.request_hash, "body-a");
+    assert!(!stored.is_pending());
+    // An answered key is neither claimed again nor freed.
+    assert!(!store
+        .claim_idempotency(&ana, "add_favorite", "k1", "body-a", now())
+        .await
+        .unwrap());
+    store
+        .release_idempotency(&ana, "add_favorite", "k1")
+        .await
+        .unwrap();
+    assert!(store
+        .get_idempotency(&ana, "add_favorite", "k1")
+        .await
+        .unwrap()
+        .is_some());
     assert!(store
         .get_idempotency(&person("rui"), "add_favorite", "k1")
         .await

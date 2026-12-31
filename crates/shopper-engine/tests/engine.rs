@@ -1396,3 +1396,108 @@ async fn a_store_that_comes_off_can_be_turned_on_and_one_that_only_searches_is_n
     let refused = engine.create_watch(&ana, watch(listing)).await.unwrap_err();
     assert_eq!(refused.code(), ErrorCode::UnsupportedOperation);
 }
+
+#[tokio::test]
+async fn the_token_of_an_agent_ends_by_itself_and_never_holds_what_is_the_persons() {
+    use shopper_domain::auth::Scope;
+    let h = harness().await;
+    let ana = PersonId::parse("ana").unwrap();
+    for scope in [Scope::AdminSources, Scope::AccountsManage] {
+        let refused = h
+            .engine
+            .create_agent_token(ana.clone(), "x".into(), vec![scope])
+            .await;
+        assert_eq!(refused.unwrap_err().code(), ErrorCode::InvalidRequest);
+    }
+    // Who asks for an action is always a named agent.
+    let refused = h
+        .engine
+        .create_token(ana.clone(), "x".into(), vec![Scope::BuyRequest])
+        .await;
+    assert_eq!(refused.unwrap_err().code(), ErrorCode::InvalidRequest);
+
+    let (_, token) = h
+        .engine
+        .create_agent_token(ana, "assistente".into(), vec![Scope::BuyRequest])
+        .await
+        .unwrap();
+    h.clock.advance(time::Duration::days(89));
+    assert!(h.engine.authenticate(&token).await.unwrap().is_some());
+    assert!(h
+        .engine
+        .authenticate_session(&token)
+        .await
+        .unwrap()
+        .is_none());
+    h.clock.advance(time::Duration::days(1));
+    assert!(h.engine.authenticate(&token).await.unwrap().is_none());
+}
+
+// ---------------------------------------------------------------------------
+// Idempotency under calls at the same moment and calls cut in the middle
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn equal_calls_at_the_same_moment_run_once() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let h = harness().await;
+    let ana = principal("ana");
+    let body = serde_json::json!({ "what": "same" });
+    let runs = AtomicU32::new(0);
+    let call = || {
+        h.engine
+            .idempotent::<u32, _, _>(&ana.person_id, "op", Some("k"), &body, || async {
+                tokio::time::sleep(Duration::from_millis(60)).await;
+                Ok((201, runs.fetch_add(1, Ordering::SeqCst)))
+            })
+    };
+    let answers = tokio::join!(call(), call(), call(), call());
+    for answer in [answers.0, answers.1, answers.2, answers.3] {
+        assert_eq!(answer.unwrap(), (201, serde_json::json!(0)));
+    }
+    assert_eq!(runs.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_call_cut_in_the_middle_is_not_run_again_and_one_that_failed_is() {
+    let h = harness().await;
+    let ana = principal("ana");
+    let body = serde_json::json!({ "what": "same" });
+    let slow =
+        h.engine
+            .idempotent::<u32, _, _>(&ana.person_id, "op", Some("cut"), &body, || async {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                Ok((201, 1))
+            });
+    assert!(tokio::time::timeout(Duration::from_millis(80), slow)
+        .await
+        .is_err());
+    let again = h
+        .engine
+        .idempotent::<u32, _, _>(&ana.person_id, "op", Some("cut"), &body, || async {
+            unreachable!("whether it ran is not known")
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(again.code(), ErrorCode::Conflict);
+    assert!(again.message().contains("not known"));
+
+    let failed = h
+        .engine
+        .idempotent::<u32, _, _>(&ana.person_id, "op", Some("fails"), &body, || async {
+            Err(shopper_engine::EngineError::coded(
+                ErrorCode::NotFound,
+                "nothing here",
+            ))
+        })
+        .await;
+    assert_eq!(failed.unwrap_err().code(), ErrorCode::NotFound);
+    let (status, _) = h
+        .engine
+        .idempotent::<u32, _, _>(&ana.person_id, "op", Some("fails"), &body, || async {
+            Ok((200, 7))
+        })
+        .await
+        .unwrap();
+    assert_eq!(status, 200);
+}

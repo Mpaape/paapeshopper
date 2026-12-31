@@ -17,13 +17,21 @@ receive `401 unauthorized`.
 |---|---|
 | `sources:read` | list sources and the candidate catalog |
 | `listings:read` | create searches, read status/results/events, resolve, read/refresh listings and prices |
-| `history:read` | read and clear search history; list/run saved searches |
+| `history:read` | read search history, and clear it with a token of the person; list/run saved searches |
 | `favorites:read` | list favorites and collections |
 | `favorites:write` | favorites, collections and saved-search changes |
 | `watches:read` | list watches and alerts |
 | `watches:write` | watch changes, run-now, mark alerts read |
 | `admin:sources` | enable/disable/probe sources, audit log |
 | `accounts:manage` | list accounts, connect (currently refused honestly), revoke |
+
+The token of an agent (`--agent`) works here and in MCP, opens no page, ends in
+90 days and holds neither `admin:sources` nor `accounts:manage`. Only it may hold
+`requests:read`, `buy:request` and the other scopes that will ask a person for
+something; they open nothing in this API, where there is no route to ask, to
+confirm or to change a limit. The contacts a seller wrote are covered in what it
+reads about listings, and the letters nobody sees are left out. It reads the
+search history with `history:read` and erases none of it.
 
 A token without the required scope receives `403 forbidden` with the message
 naming the missing scope, and nothing is changed.
@@ -55,7 +63,8 @@ Codes are the PRD typology (`unsupported_operation`, `unsupported_filter`,
 `invalid_payload`, `invalid_listing`, `not_found_confirmed`, `cancelled`,
 `internal_error`) plus request codes (`invalid_request`, `unauthorized`,
 `forbidden`, `not_found`, `conflict`, `idempotency_conflict`,
-`invalid_cursor`, `payload_too_large`, `too_many_requests`). Internal errors
+`invalid_cursor`, `payload_too_large`, `too_many_requests`). MCP adds the ones of
+the requests to a person (`docs/mcp.md`). Internal errors
 never carry storage details. `retry_after_seconds` is also sent as the
 `Retry-After` header.
 
@@ -259,7 +268,7 @@ baseline without alerts; a partial first run does not become the baseline.
 
 | Method | Path | Scope |
 |---|---|---|
-| GET | `/api/v1/export` | any valid token (own data only) |
+| GET | `/api/v1/export` | any personal token (own data only); not the token of an agent |
 | GET | `/api/v1/admin/audit` | `admin:sources` |
 
 `/export` returns favorites, collections, collection items, watches,

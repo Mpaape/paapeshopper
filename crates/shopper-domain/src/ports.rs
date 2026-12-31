@@ -14,10 +14,11 @@ use crate::devices::DeviceRecord;
 use crate::error::{DomainError, ErrorCode, SourceError};
 use crate::ids::{
     AccountId, AuditId, CollectionId, DeviceId, FavoriteId, HistoryId, ListingId, OccurrenceId,
-    PersonId, PictureId, SavedSearchId, SearchId, SourceId, TokenId, WatchId,
+    PersonId, PictureId, RequestId, SavedSearchId, SearchId, SourceId, TokenId, WatchId,
 };
 use crate::listing::{ListingDraft, ListingObservation, Offer};
 use crate::money::Money;
+use crate::requests::{ActionRequest, RequestKind, RequestRules, RequestState};
 use crate::search::{
     ListingCard, ListingDetail, SearchRequest, SearchRun, SearchState, SourceStatus,
 };
@@ -116,8 +117,15 @@ pub struct OutboxRow {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IdempotencyRecord {
     pub request_hash: String,
+    /// Zero while the call that wrote the key has not answered.
     pub status_code: u16,
     pub response_json: String,
+}
+
+impl IdempotencyRecord {
+    pub fn is_pending(&self) -> bool {
+        self.status_code == 0
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -129,6 +137,147 @@ pub struct AuditEntry {
     pub result: String,
     pub correlation_id: Option<String>,
     pub created_at: OffsetDateTime,
+    /// Whose fact it is: each person reads only their own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person_id: Option<PersonId>,
+    /// The name of the token of the agent that did it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_id: Option<SourceId>,
+}
+
+/// Which facts of a person are read, newest first.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ActivityQuery {
+    /// The part of the operation before its dot, as `request`.
+    pub kind: Option<String>,
+    pub source_id: Option<SourceId>,
+    pub agent: Option<String>,
+    pub from: Option<OffsetDateTime>,
+    pub limit: u16,
+}
+
+/// The moments before which each kind of row is forgotten.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Deadlines {
+    /// Listings read with an account of the person.
+    pub private_listings: OffsetDateTime,
+    /// Who sells a listing nobody kept.
+    pub sellers: OffsetDateTime,
+    /// The content of a request that led to nothing.
+    pub dropped_requests: OffsetDateTime,
+    /// The words that left in the name of the person.
+    pub sent_texts: OffsetDateTime,
+    pub purchases: OffsetDateTime,
+    pub purchase_sellers: OffsetDateTime,
+    pub idempotency: OffsetDateTime,
+    pub activity: OffsetDateTime,
+}
+
+/// Does in a store what a person confirmed. No release ships one: it is the
+/// place a later one is connected at, and what the tests connect.
+#[async_trait]
+pub trait ActionRunner: Send + Sync + std::fmt::Debug {
+    async fn run(&self, request: &ActionRequest) -> Ran;
+}
+
+/// How an action ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ran {
+    Done,
+    Failed,
+    /// The store did not say whether it did it.
+    Uncertain,
+}
+
+/// The requests made to each person and what they decided about them.
+#[async_trait]
+pub trait RequestRepository: Send + Sync {
+    /// Writes a request, unless an equal one is held: then nothing is written
+    /// and that one is named. `again_after` is the finished request the person
+    /// asks for once more, which holds nothing from here on.
+    async fn insert_request(
+        &self,
+        request: &ActionRequest,
+        again_after: Option<&RequestId>,
+        now: OffsetDateTime,
+    ) -> Result<Option<RequestId>, DomainError>;
+    /// The request that keeps an equal one from being made now.
+    async fn held_request(
+        &self,
+        person: &PersonId,
+        identity: &str,
+        again_after: Option<&RequestId>,
+        now: OffsetDateTime,
+    ) -> Result<Option<RequestId>, DomainError>;
+    async fn request(
+        &self,
+        person: &PersonId,
+        id: &RequestId,
+    ) -> Result<Option<ActionRequest>, DomainError>;
+    /// Newest first; an empty list of states means all of them.
+    async fn requests(
+        &self,
+        person: &PersonId,
+        states: &[RequestState],
+        limit: u16,
+    ) -> Result<Vec<ActionRequest>, DomainError>;
+    /// Writes a request in the place of itself, only while it still is in one
+    /// of these states with this digest. False when it is not.
+    async fn move_request(
+        &self,
+        request: &ActionRequest,
+        from: &[RequestState],
+        digest: &str,
+    ) -> Result<bool, DomainError>;
+    /// The last answers of the person to agents for one kind, newest first.
+    async fn last_answers(
+        &self,
+        person: &PersonId,
+        kind: RequestKind,
+        limit: u16,
+    ) -> Result<Vec<(RequestState, OffsetDateTime)>, DomainError>;
+    /// What was confirmed since then and not said to be not bought, in minor
+    /// units. One request may be left out of the sum.
+    async fn confirmed_total(
+        &self,
+        person: &PersonId,
+        since: OffsetDateTime,
+        without: Option<&RequestId>,
+    ) -> Result<i64, DomainError>;
+    /// Ends what waited too long and returns it.
+    async fn expire_requests(&self, now: OffsetDateTime)
+        -> Result<Vec<ActionRequest>, DomainError>;
+    /// Of everybody: what was confirmed and whose minute is over.
+    async fn due_requests(&self, now: OffsetDateTime) -> Result<Vec<ActionRequest>, DomainError>;
+    /// Of everybody: what is said to be running.
+    async fn running_requests(&self) -> Result<Vec<ActionRequest>, DomainError>;
+    async fn request_rules(&self, person: &PersonId) -> Result<RequestRules, DomainError>;
+    async fn put_request_rules(
+        &self,
+        person: &PersonId,
+        rules: &RequestRules,
+    ) -> Result<(), DomainError>;
+    async fn list_activity(
+        &self,
+        person: &PersonId,
+        query: &ActivityQuery,
+    ) -> Result<Vec<AuditEntry>, DomainError>;
+}
+
+/// Forgetting: by date, and because somebody asked.
+#[async_trait]
+pub trait RetentionRepository: Send + Sync {
+    /// Deletes what is over its time, at most `limit` listings at once.
+    /// Returns how many rows changed.
+    async fn forget_by_date(&self, deadlines: &Deadlines, limit: u32) -> Result<u64, DomainError>;
+    /// Takes a seller out of everything kept, and remembers outside of the
+    /// database that it was asked, without the name.
+    async fn erase_seller(&self, name: &str) -> Result<u64, DomainError>;
+    /// Erases again who was erased: a restored copy, or a store that was read
+    /// since, brings them back.
+    async fn erase_again(&self) -> Result<u64, DomainError>;
 }
 
 /// What is kept of the Android devices of each person, and of the listings
@@ -175,7 +324,7 @@ pub trait DeviceRepository: Send + Sync {
 /// The persistence port. Every method is scoped to what the engine needs; the
 /// store owns transactions and unique constraints.
 #[async_trait]
-pub trait Repository: DeviceRepository {
+pub trait Repository: DeviceRepository + RequestRepository + RetentionRepository {
     // ---- installation metadata -------------------------------------------
     /// Returns the named secret, creating it with `length` random bytes on
     /// first use. Used for cursor signing without a config file.
@@ -541,6 +690,24 @@ pub trait Repository: DeviceRepository {
         operation: &str,
         key: &str,
     ) -> Result<Option<IdempotencyRecord>, DomainError>;
+    /// Writes the key before the operation runs. False when it is already
+    /// there, answered or not.
+    async fn claim_idempotency(
+        &self,
+        person: &PersonId,
+        operation: &str,
+        key: &str,
+        request_hash: &str,
+        now: OffsetDateTime,
+    ) -> Result<bool, DomainError>;
+    /// Frees a key whose operation did nothing. An answered one stays.
+    async fn release_idempotency(
+        &self,
+        person: &PersonId,
+        operation: &str,
+        key: &str,
+    ) -> Result<(), DomainError>;
+    /// Keeps the answer of a key; the first answer stands.
     async fn put_idempotency(
         &self,
         person: &PersonId,

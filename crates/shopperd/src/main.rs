@@ -7,7 +7,7 @@ use std::sync::Arc;
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Parser, Subcommand};
 use paapeos_app_sdk::Secret;
-use shopper_domain::auth::{Principal, Scope};
+use shopper_domain::auth::{Principal, Scope, TokenKind};
 use shopper_domain::search::{SearchFilters, SearchRequest, SortOrder};
 use shopper_domain::{Currency, Money, PersonId, SourceId, TokenId};
 use shopper_engine::{Engine, EngineConfig, SystemClock};
@@ -44,6 +44,11 @@ enum Command {
     Token {
         #[command(subcommand)]
         command: TokenCommand,
+    },
+    /// Take away the confirmation code of a person who forgot it
+    Code {
+        #[command(subcommand)]
+        command: CodeCommand,
     },
     /// Write a consistent online backup of the whole store
     Backup {
@@ -152,6 +157,12 @@ enum TokenCommand {
         /// watches:read,watches:write,admin:sources,accounts:manage
         #[arg(long, default_value = "all")]
         scopes: String,
+        /// The token of one agent: works for REST and MCP, opens no page and
+        /// ends in 90 days. Name its scopes; it holds neither admin:sources
+        /// nor accounts:manage, and only it may hold requests:read and
+        /// buy:request
+        #[arg(long, requires = "scopes")]
+        agent: bool,
     },
     /// List tokens of a person (hashes are never shown)
     List {
@@ -164,6 +175,15 @@ enum TokenCommand {
         person: String,
         #[arg(long)]
         id: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum CodeCommand {
+    /// The person chooses another one on the page of the limits
+    Remove {
+        #[arg(long)]
+        person: String,
     },
 }
 
@@ -359,14 +379,17 @@ async fn main() -> Result<()> {
                 person,
                 label,
                 scopes,
+                agent,
             } => {
                 let engine = store_engine(&cli.db).await?;
                 let person = PersonId::parse(person.trim()).map_err(|e| anyhow!(e.to_string()))?;
                 let scopes = parse_scopes(&scopes)?;
-                let (record, plaintext) = engine
-                    .create_token(person, label, scopes)
-                    .await
-                    .map_err(|e| anyhow!(e.message()))?;
+                let made = if agent {
+                    engine.create_agent_token(person, label, scopes).await
+                } else {
+                    engine.create_token(person, label, scopes).await
+                };
+                let (record, plaintext) = made.map_err(|e| anyhow!(e.message()))?;
                 println!("token id: {}", record.id);
                 println!("person:   {}", record.person_id);
                 println!(
@@ -378,6 +401,9 @@ async fn main() -> Result<()> {
                         .collect::<Vec<_>>()
                         .join(",")
                 );
+                if let Some(end) = record.expires_at {
+                    println!("ends:     {end}");
+                }
                 println!("token:    {plaintext}");
                 eprintln!("Store this token now: it is shown once and only its hash is kept.");
             }
@@ -390,9 +416,13 @@ async fn main() -> Result<()> {
                     .map_err(|e| anyhow!(e.message()))?
                 {
                     println!(
-                        "{}  {}  scopes={}  label={}  revoked={}",
+                        "{}  {}  kind={}  scopes={}  label={}  revoked={}",
                         record.id,
                         record.created_at,
+                        match record.kind {
+                            TokenKind::Personal => "personal",
+                            TokenKind::Agent => "agent",
+                        },
                         record
                             .scopes
                             .iter()
@@ -419,6 +449,21 @@ async fn main() -> Result<()> {
                 }
             }
         },
+        Command::Code {
+            command: CodeCommand::Remove { person },
+        } => {
+            let engine = store_engine(&cli.db).await?;
+            let person = PersonId::parse(person.trim()).map_err(|e| anyhow!(e.to_string()))?;
+            if engine
+                .remove_code(&person)
+                .await
+                .map_err(|e| anyhow!(e.message()))?
+            {
+                println!("code of {person} removed");
+            } else {
+                bail!("{person} has no code");
+            }
+        }
         Command::Search(args) => {
             let web_base_url = "http://127.0.0.1:8787".to_owned();
             let running = shopperd::build(&ServeConfig {

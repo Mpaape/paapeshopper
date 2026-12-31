@@ -420,7 +420,7 @@ impl Engine {
         self.repo
             .put_source_app(&app, &principal.person_id, now)
             .await?;
-        self.audit_account(principal, operation, source.as_str(), "ok", now)
+        self.audit_account(principal, operation, source.as_str(), "ok")
             .await;
         Ok(())
     }
@@ -453,7 +453,7 @@ impl Engine {
         self.repo
             .put_source_app(&app, &principal.person_id, now)
             .await?;
-        self.audit_account(principal, "source.app_set", source.as_str(), "ok", now)
+        self.audit_account(principal, "source.app_set", source.as_str(), "ok")
             .await;
         Ok(())
     }
@@ -539,7 +539,7 @@ impl Engine {
         self.repo
             .create_account_with_secret(&account, &secret)
             .await?;
-        self.audit_account(principal, "account.connect", account.id.as_str(), "ok", now)
+        self.audit_account(principal, "account.connect", account.id.as_str(), "ok")
             .await;
         Ok(())
     }

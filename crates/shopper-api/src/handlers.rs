@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use futures_util::Stream;
 use serde_json::json;
-use shopper_domain::auth::Scope;
+use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::search::{SearchRequest, SearchState};
 use shopper_domain::watch::{NewWatch, WatchPatch};
 use shopper_domain::ErrorCode;
@@ -250,7 +250,7 @@ pub async fn get_search(
     auth.require(Scope::ListingsRead)?;
     let id = parse_search(&id)?;
     let page = engine.search_status(&auth, &id).await?;
-    Ok(Json(serde_json::to_value(page).map_err(internal)?))
+    for_reader(&engine, &auth, &page).await
 }
 
 pub async fn search_results(
@@ -264,7 +264,8 @@ pub async fn search_results(
     let page = engine
         .search_page(&auth, &id, query.cursor.as_deref(), query.limit)
         .await?;
-    Ok(Json(serde_json::to_value(page).map_err(internal)?))
+    engine.agent_read_search(&auth, &page).await;
+    for_reader(&engine, &auth, &page).await
 }
 
 pub async fn cancel_search(
@@ -276,7 +277,7 @@ pub async fn cancel_search(
     let id = parse_search(&id)?;
     engine.cancel_search(&auth, &id).await?;
     let page = engine.search_status(&auth, &id).await?;
-    Ok(Json(serde_json::to_value(page).map_err(internal)?))
+    for_reader(&engine, &auth, &page).await
 }
 
 /// SSE progress: first the current status, then one event per source change
@@ -340,6 +341,20 @@ fn parse_listing(id: &str) -> Result<ListingId, ApiError> {
     ListingId::parse(id).map_err(|e| ApiError::invalid(e.to_string()))
 }
 
+/// An answer about listings. An agent gets it with the contacts a seller
+/// wrote covered, as in the tools of the MCP server.
+async fn for_reader(
+    engine: &EngineState,
+    auth: &Principal,
+    answer: &impl serde::Serialize,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let mut value = serde_json::to_value(answer).map_err(internal)?;
+    if engine.agent_of(auth).await?.is_some() {
+        shopper_domain::contacts::cover_answer(&mut value);
+    }
+    Ok(Json(value))
+}
+
 pub async fn resolve_listing(
     Auth(auth): Auth,
     State(engine): State<EngineState>,
@@ -347,7 +362,8 @@ pub async fn resolve_listing(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     auth.require(Scope::ListingsRead)?;
     let detail = engine.resolve_url(&auth, &body.url).await?;
-    Ok(Json(serde_json::to_value(detail).map_err(internal)?))
+    engine.agent_read_listing(&auth, &detail.card);
+    for_reader(&engine, &auth, &detail).await
 }
 
 pub async fn get_listing(
@@ -358,7 +374,8 @@ pub async fn get_listing(
     auth.require(Scope::ListingsRead)?;
     let id = parse_listing(&id)?;
     let detail = engine.get_listing(&auth, &id).await?;
-    Ok(Json(serde_json::to_value(detail).map_err(internal)?))
+    engine.agent_read_listing(&auth, &detail.card);
+    for_reader(&engine, &auth, &detail).await
 }
 
 pub async fn refresh_listing(
@@ -369,7 +386,8 @@ pub async fn refresh_listing(
     auth.require(Scope::ListingsRead)?;
     let id = parse_listing(&id)?;
     let detail = engine.refresh_listing(&auth, &id).await?;
-    Ok(Json(serde_json::to_value(detail).map_err(internal)?))
+    engine.agent_read_listing(&auth, &detail.card);
+    for_reader(&engine, &auth, &detail).await
 }
 
 pub async fn listing_prices(
@@ -393,10 +411,10 @@ pub async fn listing_prices(
 pub async fn list_favorites(
     Auth(auth): Auth,
     State(engine): State<EngineState>,
-) -> Result<Json<FavoritesEnvelope>, ApiError> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     auth.require(Scope::FavoritesRead)?;
     let items = engine.list_favorites(&auth).await?;
-    Ok(Json(FavoritesEnvelope { items }))
+    for_reader(&engine, &auth, &FavoritesEnvelope { items }).await
 }
 
 pub async fn add_favorite(
@@ -488,12 +506,12 @@ pub async fn get_collection(
     Auth(auth): Auth,
     State(engine): State<EngineState>,
     Path(id): Path<String>,
-) -> Result<Json<CollectionDetail>, ApiError> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     auth.require(Scope::FavoritesRead)?;
     let id = parse_collection(&id)?;
     let collection = engine.get_collection(&auth, &id).await?;
     let items = engine.list_collection_cards(&auth, &id).await?;
-    Ok(Json(CollectionDetail { collection, items }))
+    for_reader(&engine, &auth, &CollectionDetail { collection, items }).await
 }
 
 pub async fn update_collection(
@@ -756,16 +774,17 @@ pub async fn list_alerts(
     Auth(auth): Auth,
     State(engine): State<EngineState>,
     Query(query): Query<ListQuery>,
-) -> Result<Json<AlertsEnvelope>, ApiError> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     auth.require(Scope::WatchesRead)?;
     let unread = query.unread.unwrap_or(false);
     let limit = query.limit.unwrap_or(50);
     let alerts = engine.list_alerts(&auth, unread, limit).await?;
     let unread_count = engine.unread_alert_count(&auth).await?;
-    Ok(Json(AlertsEnvelope {
+    let answer = AlertsEnvelope {
         alerts,
         unread: unread_count,
-    }))
+    };
+    for_reader(&engine, &auth, &answer).await
 }
 
 pub async fn mark_alert_read(

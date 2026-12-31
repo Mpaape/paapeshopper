@@ -82,6 +82,11 @@ pub enum Availability {
 }
 
 impl Availability {
+    /// No longer to be had in the store.
+    pub fn is_gone(self) -> bool {
+        !matches!(self, Self::Available | Self::Unknown)
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Available => "available",

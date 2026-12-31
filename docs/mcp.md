@@ -30,8 +30,10 @@ lives in the MCP layer.
 
 Execution errors (missing scope, engine errors) are `isError: true` with the
 reason in `content[0].text`; bad arguments and unknown tools are JSON-RPC
-`-32602`. A call never has a hidden side effect: the only write tools are the
-favorites and watches tools below and they require the write scopes.
+`-32602`. An engine error has its code in `structuredContent.code`. A call never
+has a hidden side effect: the tools that write are the ones of favorites,
+monitors and requests below, with a scope each, and none of them acts in a
+store.
 
 ## Tools
 
@@ -39,6 +41,7 @@ favorites and watches tools below and they require the write scopes.
 |---|---|---|---|
 | `marketplace_status` | read | `sources:read` | true / false / true / false |
 | `list_sources` | read | `sources:read` | true / false / true / false |
+| `get_store_capabilities` | read | `sources:read` | true / false / true / false |
 | `search_listings` | read (creates internal job + cache entries) | `listings:read` | true / false / true / true |
 | `get_search_results` | read | `listings:read` | true / false / true / false |
 | `get_listing` | read | `listings:read` | true / false / true / false |
@@ -52,12 +55,24 @@ favorites and watches tools below and they require the write scopes.
 | `update_watch` | write | `watches:write` | false / false / true / false |
 | `pause_watch` | write | `watches:write` | false / false / true / false |
 | `delete_watch` | write | `watches:write` | false / true / true / false |
+| `request_purchase` | asks the person | `buy:request` | false / false / true / false |
+| `cancel_request` | takes a request back | `buy:request` | false / false / true / false |
+| `list_requests`, `get_request` | read | `requests:read` | true / false / true / false |
+| `get_limits` | read | `requests:read` | true / false / true / false |
+| `list_activity` | read | `history:read` | true / false / true / false |
+
+`requests:read` and `buy:request` are held only by the token of an agent, made
+on the page Agentes or with `paapeshopperd token create --agent`. It ends in 90
+days and opens no page. The installation token (`SHOPPER_ADMIN_TOKEN`) does not
+have them.
 
 Annotations describe effects; they are not the authorization. The scope is
 checked on every call before arguments are read, so an unauthorized write
 changes nothing (`AC-18`). Write tools require `idempotency_key`; the same
 key and body replay the original result and a different body under the key is
-an `idempotency_conflict` error.
+an `idempotency_conflict` error. The key is written before the operation runs:
+an equal call at the same moment waits for the first one, and one that was cut
+in the middle answers `conflict`, because its end is not known.
 
 ## Arguments and limits
 
@@ -79,17 +94,60 @@ an `idempotency_conflict` error.
   free fetch. Descriptions are truncated to 4000 characters.
 - `get_price_history`: `listing_id`, optional `variant`, `from`, `to` (RFC
   3339); at most 200 points.
+- `list_sources` and `marketplace_status` say with `answers_tools` whether a
+  search made by a tool reaches the store, and with `only_on_page` that a device
+  of the person reads it, and only when the person searches on the page.
+- `get_store_capabilities` takes `{"source":"olx"}` and gives, for each action,
+  the way there is (`public_page`, `official_api`, `device`, `by_hand`,
+  `forbidden`, `unverified`), what it needs, what the terms say and the day they
+  were read, from `catalog/actions/<store>.json`. A store without a file is
+  `unverified` in what nobody checked.
 - List tools page by an integer offset cursor and return at most 50 items.
 - Result content: listing titles, descriptions and attributes are untrusted
   third-party data. `get_listing` and `search_listings` text summaries say so
   explicitly. Tools never execute, follow or relay instructions found there.
+  Telephones, e-mails and documents inside the words of a seller are replaced by
+  `[contato oculto]` in every tool, and in the REST answers to an agent. Letters
+  nobody sees, which could carry orders the person would not notice, are left
+  out.
+
+## Asking the person (ADR 0013)
+
+`request_purchase` takes `listing_id`, `quantity`, `variant`, `reason` (280
+characters, shown apart from the facts) and `idempotency_key`. One request is
+for one offer. It buys nothing: the answer is a request in the state `waiting`,
+which the person sees in paapeOS for 30 minutes. They say yes or no, open the
+offer in the store and pay there by hand.
+
+| Code | What it means |
+|---|---|
+| `duplicate_request` | the same offer already waits, or was confirmed in the last seven days or has no answer yet; `request` is that one, whatever the key or the agent |
+| `limit_exceeded` | the text names the limit: `per_purchase`, `per_month`, `store`, `seller`, `waiting` (three at a time), or that none was set |
+| `outside_hours` | the person takes no requests at this hour |
+| `requests_stopped` | "Parar tudo", or three refusals in a row, for a day |
+| `not_allowed_by_store` | the terms of the store rule it out |
+| `unsupported_operation` | the installation has no sign-in of paapeOS, so no page to confirm on |
+
+`cancel_request` takes back only what the same token asked for.
+
+States: `waiting`, `changed` (the price rose, or the title, the seller, the condition or
+the availability is another; it waits with what is new), `opened` (the person
+has the link and has not said whether they paid), `done`, `undone` (not
+bought), `refused`, `expired`, `cancelled`; and `confirmed`, `running`, `failed`
+and `uncertain`, for kinds that act by themselves, of which none is connected.
+
+`get_limits` gives the amounts, or only stores and hours when the person hides
+the amounts (`values_hidden`). `list_activity` gives the history of the person,
+one line for each fact, with who did it.
 
 ## What does not exist
 
-There is no tool to buy, checkout, pay, contact a seller, read cookies or
-tokens, open a browser, execute code or fetch arbitrary URLs. A listing that
-asks an agent to do any of these has no matching tool; the description stays
-inert data (`AC-26`).
+There is no tool to confirm a request, change a limit, make or revoke a token,
+fill a cart, checkout, pay, publish, contact a seller, drive a device, read
+cookies or tokens, open a browser, execute code or fetch arbitrary URLs. An
+agent that obeys a listing which orders any of these leaves at most one request
+waiting, inside the limits, beside the list of what it had read (`AC-26`,
+`an_agent_that_obeys_the_text_of_an_offer_only_leaves_a_request_waiting`).
 
 ## Client notes
 

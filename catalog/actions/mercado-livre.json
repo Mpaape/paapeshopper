@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "mercado-livre",
+  "checked_on": "2026-12-30",
+  "actions": {
+    "search": {
+      "way": "official_api",
+      "needs": "Autorização da loja por escrito para o uso de quem compra, aplicativo aprovado e conta ligada.",
+      "terms": "A interface oficial serve só para administrar contas de vendedores (2.1), e o conteúdo dela não pode ser combinado com o de terceiros (5.2). A saída é uma autorização por escrito (5.1 e 5.4). Robô, spider e raspagem são proibidos (7.6).",
+      "address": "https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes"
+    },
+    "seller": {
+      "way": "official_api",
+      "needs": "Autorização da loja por escrito para o uso de quem compra, aplicativo aprovado e conta ligada.",
+      "terms": "A interface oficial serve só para administrar contas de vendedores (2.1), e o conteúdo dela não pode ser combinado com o de terceiros (5.2). A saída é uma autorização por escrito (5.1 e 5.4).",
+      "address": "https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes"
+    },
+    "delivery": {
+      "way": "official_api",
+      "needs": "Autorização da loja por escrito para o uso de quem compra, aplicativo aprovado e conta ligada.",
+      "terms": "A interface oficial serve só para administrar contas de vendedores (2.1), e o conteúdo dela não pode ser combinado com o de terceiros (5.2). A saída é uma autorização por escrito (5.1 e 5.4).",
+      "address": "https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes"
+    },
+    "questions": {
+      "way": "official_api",
+      "needs": "Autorização da loja por escrito para o uso de quem compra, aplicativo aprovado e conta ligada.",
+      "terms": "A interface oficial serve só para administrar contas de vendedores (2.1), e o conteúdo dela não pode ser combinado com o de terceiros (5.2). A saída é uma autorização por escrito (5.1 e 5.4).",
+      "address": "https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes"
+    },
+    "purchases": {
+      "way": "official_api",
+      "needs": "Autorização da loja por escrito para o uso de quem compra, aplicativo aprovado e conta ligada.",
+      "terms": "A interface oficial serve só para administrar contas de vendedores (2.1), e o conteúdo dela não pode ser combinado com o de terceiros (5.2). A saída é uma autorização por escrito (5.1 e 5.4).",
+      "address": "https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes"
+    },
+    "sales": {
+      "way": "official_api",
+      "needs": "Aplicativo aprovado pela loja e conta ligada. Este programa ainda não faz isto.",
+      "terms": "Administrar a conta do próprio vendedor cabe no item 2.1.",
+      "address": "https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes"
+    },
+    "ask": {
+      "way": "by_hand",
+      "needs": "A pessoa pergunta no aplicativo ou no site da loja.",
+      "terms": "A interface oficial serve só para administrar contas de vendedores (2.1), e o conteúdo dela não pode ser combinado com o de terceiros (5.2). A saída é uma autorização por escrito (5.1 e 5.4).",
+      "address": "https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes"
+    },
+    "answer": {
+      "way": "official_api",
+      "needs": "Aplicativo aprovado pela loja, com permissão de escrita, e conta ligada. Este programa ainda não faz isto.",
+      "terms": "Administrar a conta do próprio vendedor cabe no item 2.1.",
+      "address": "https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes"
+    },
+    "message": {
+      "way": "official_api",
+      "needs": "Aplicativo aprovado pela loja, com permissão de escrita, e conta ligada. Este programa ainda não faz isto.",
+      "terms": "Administrar a conta do próprio vendedor cabe no item 2.1.",
+      "address": "https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes"
+    },
+    "advertise": {
+      "way": "official_api",
+      "needs": "Aplicativo aprovado pela loja, com permissão de escrita, e conta ligada. Este programa ainda não faz isto.",
+      "terms": "Administrar a conta do próprio vendedor cabe no item 2.1.",
+      "address": "https://developers.mercadolivre.com.br/pt_br/termos-e-condicoes"
+    },
+    "buy": {
+      "way": "by_hand",
+      "needs": "A pessoa paga no aplicativo ou no site da loja.",
+      "terms": "Os termos gerais de uso não foram lidos: a página da loja recusou a leitura."
+    }
+  }
+}

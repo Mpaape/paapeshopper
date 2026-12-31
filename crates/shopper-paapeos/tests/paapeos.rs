@@ -67,6 +67,7 @@ async fn harness_at(web_base: &str) -> Harness {
         clock,
         EngineConfig {
             search_deadline_seconds: 5,
+            person_confirms: true,
             ..Default::default()
         },
     )
@@ -119,7 +120,11 @@ fn manifest_is_valid_and_declares_the_documented_contract() {
     assert_eq!(manifest.app.places.len(), 4);
     assert_eq!(manifest.widgets.len(), 4);
     assert_eq!(manifest.actions.len(), 5);
-    assert_eq!(manifest.events.len(), 1);
+    let events: Vec<&str> = manifest.events.iter().map(|e| e.id.as_str()).collect();
+    assert_eq!(
+        events,
+        ["alert_created", "request_waiting", "limits_widened"]
+    );
     let search = manifest.search.as_ref().unwrap();
     assert_eq!(search.kinds.len(), 1);
     assert_eq!(search.kinds[0].as_str(), "listing");
@@ -840,4 +845,90 @@ async fn a_program_and_a_call_without_a_person_join_no_name() {
             .as_str()
             .starts_with("paapeos:"));
     }
+}
+
+#[tokio::test]
+async fn a_request_that_waits_is_a_notice_that_says_nothing_of_it() {
+    use shopper_domain::requests::{Limits, RequestRules};
+    use shopper_engine::requests::person::PersonAtPage;
+    use shopper_engine::requests::PurchaseAsk;
+    let h = harness_at("https://shopper.example.org").await;
+    let limits = Limits {
+        per_purchase: brl(30_000),
+        per_month: brl(60_000),
+        stores: [SourceId::parse("loja-exemplo").unwrap()].into(),
+        from_hour: 0,
+        to_hour: 24,
+        utc_offset_hours: -3,
+        refused_sellers: Default::default(),
+    };
+    let me = PersonAtPage::vouched(ana(), "ana".into());
+    assert_eq!(h.engine.set_code(&me, "", "codigo").await.unwrap(), None);
+    h.engine
+        .set_limits(&me, limits.clone(), "codigo")
+        .await
+        .unwrap();
+    // As if the hour were over.
+    let rules = RequestRules {
+        limits: Some(limits),
+        ..RequestRules::default()
+    };
+    let repo = h.engine.repository();
+    repo.put_request_rules(&ana().person_id, &rules)
+        .await
+        .unwrap();
+    let (_, token) = h
+        .engine
+        .create_agent_token(
+            ana().person_id,
+            "assistente".into(),
+            vec![Scope::ListingsRead, Scope::BuyRequest],
+        )
+        .await
+        .unwrap();
+    let agent = h.engine.authenticate(&token).await.unwrap().unwrap();
+    let url = "https://loja-exemplo.example.invalid/item/snes-2";
+    let listing = h.engine.resolve_url(&agent, url).await.unwrap().card;
+    let ask = PurchaseAsk {
+        listing_id: listing.listing_id,
+        quantity: 1,
+        variant: None,
+        reason: Some("O mais barato.".into()),
+    };
+    let asked = h.engine.request_purchase(&agent, ask).await.unwrap();
+    let id = asked.request().id.to_string();
+
+    let auth = auth();
+    let events = |person: &'static str, after: String| {
+        let router = h.router.clone();
+        let auth = auth.1.clone();
+        async move {
+            let headers = [
+                ("authorization", auth.as_str()),
+                ("x-paapeos-person", person),
+                ("x-paapeos-role", "member"),
+                ("x-paapeos-version", "0.18.1"),
+            ];
+            let uri = format!("/paapeos/v1/events?after={after}");
+            call(&router, Method::GET, &uri, &headers, None).await.1
+        }
+    };
+    let answer = events("ana", String::new()).await;
+    let list = answer["events"].as_array().unwrap();
+    let kinds: Vec<&str> = list.iter().map(|e| e["id"].as_str().unwrap()).collect();
+    assert_eq!(kinds, ["limits_widened", "request_waiting"], "{answer}");
+    assert_eq!(
+        list[1]["url"],
+        format!("https://shopper.example.org/requests/{id}")
+    );
+    let said: Vec<&str> = list.iter().map(|e| e["text"].as_str().unwrap()).collect();
+    let said = said.join(" ");
+    for secret in ["SNES", "220", "assistente", "mais barato"] {
+        assert!(!said.contains(secret), "{secret}");
+    }
+    assert_eq!(answer["next"], id);
+    let after = events("ana", id).await;
+    assert!(after["events"].as_array().unwrap().is_empty());
+    let other = events("rui", String::new()).await;
+    assert!(other["events"].as_array().unwrap().is_empty());
 }

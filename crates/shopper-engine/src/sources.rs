@@ -1,13 +1,14 @@
 //! Source listing, enable/disable, probing and health.
 
 use serde::{Deserialize, Serialize};
+use shopper_domain::accounts::AccountState;
 use shopper_domain::auth::{Principal, Scope};
-use shopper_domain::ports::{AuditEntry, SourceOutcome};
+use shopper_domain::ports::SourceOutcome;
 use shopper_domain::search::SortOrder;
 use shopper_domain::source::{
     OperationName, ReadContext, SourceDescriptor, SourceHealth, SourceQuery,
 };
-use shopper_domain::{AuditId, ErrorCode, SourceId};
+use shopper_domain::{ErrorCode, SourceId};
 
 use crate::devices::Asker;
 use crate::error::EngineError;
@@ -29,13 +30,6 @@ pub struct SourceView {
     #[serde(default)]
     pub tags: Vec<String>,
     pub health: Vec<SourceHealth>,
-}
-
-fn new_ulid(prefix: &str) -> String {
-    format!(
-        "{prefix}{}",
-        ulid::Ulid::new().to_string().to_ascii_lowercase()
-    )
 }
 
 /// What the catalogue says of a store, loaded or not.
@@ -198,6 +192,46 @@ impl Engine {
         self.sources_as(principal, Asker::Person).await
     }
 
+    /// The stores as a tool finds them: a device answers only a person who
+    /// searches on the page, so what only it reads is off here.
+    pub async fn sources_for_programs(
+        &self,
+        principal: &Principal,
+    ) -> Result<Vec<SourceView>, EngineError> {
+        self.sources_as(principal, Asker::Program).await
+    }
+
+    /// The stores a search made by a tool reaches now. One that asks for an
+    /// account counts when the person has it connected.
+    pub async fn stores_for_tools(
+        &self,
+        principal: &Principal,
+    ) -> Result<Vec<SourceId>, EngineError> {
+        let official = self.official_source();
+        let accounts = self.list_accounts(principal).await?;
+        Ok(self
+            .sources_for_programs(principal)
+            .await?
+            .into_iter()
+            .filter(|view| {
+                let id = &view.descriptor.id;
+                view.enabled
+                    && view
+                        .descriptor
+                        .operation(OperationName::Search)
+                        .is_some_and(|search| {
+                            !search.auth.requires_account()
+                                || official.as_ref() == Some(id)
+                                || accounts.iter().any(|account| {
+                                    account.source_id == *id
+                                        && account.state == AccountState::Active
+                                })
+                        })
+            })
+            .map(|view| view.descriptor.id)
+            .collect())
+    }
+
     async fn sources_as(
         &self,
         principal: &Principal,
@@ -321,29 +355,17 @@ impl Engine {
                 "this source's access basis does not authorize collection; enabling is refused",
             ));
         }
-        let now = self.now();
         self.repo
-            .set_source_enabled(id, enabled, &principal.person_id, now)
+            .set_source_enabled(id, enabled, &principal.person_id, self.now())
             .await
             .map_err(EngineError::from)?;
-        let entry = AuditEntry {
-            id: AuditId::parse(new_ulid(AuditId::PREFIX)).map_err(EngineError::from)?,
-            actor: principal.person_id.as_str().to_owned(),
-            operation: if enabled {
-                "source.enable"
-            } else {
-                "source.disable"
-            }
-            .to_owned(),
-            target: Some(id.as_str().to_owned()),
-            result: "ok".to_owned(),
-            correlation_id: None,
-            created_at: now,
+        let operation = if enabled {
+            "source.enable"
+        } else {
+            "source.disable"
         };
-        self.repo
-            .append_audit(&entry)
-            .await
-            .map_err(EngineError::from)?;
+        self.audit_account(principal, operation, id.as_str(), "ok")
+            .await;
         self.get_source(id).await
     }
 

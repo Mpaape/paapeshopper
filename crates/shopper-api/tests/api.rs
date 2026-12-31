@@ -49,6 +49,7 @@ async fn harness() -> Harness {
         EngineConfig {
             admin_token: Some(ADMIN.to_owned()),
             search_deadline_seconds: 5,
+            person_confirms: true,
             ..Default::default()
         },
     )
@@ -961,6 +962,7 @@ async fn catalog_reports_honest_coverage_and_admin_routes_work() {
     assert_eq!(status, StatusCode::OK);
     assert!(accounts["accounts"].as_array().unwrap().is_empty());
     let _ = TokenRecord {
+        kind: Default::default(),
         id: shopper_domain::TokenId::parse("tok_01j0000000000000000000000a").unwrap(),
         person_id: PersonId::parse("ana").unwrap(),
         label: "x".into(),
@@ -969,5 +971,210 @@ async fn catalog_reports_honest_coverage_and_admin_routes_work() {
         created_at: datetime!(2026-12-27 15:00 UTC),
         last_used_at: None,
         revoked_at: None,
+        expires_at: None,
     };
+}
+
+#[tokio::test]
+async fn an_agent_reads_no_contact_and_finds_no_way_to_confirm() {
+    let h = harness().await;
+    let draft: shopper_domain::ListingDraft = serde_json::from_value(json!({
+        "native_id": "snes-2",
+        "title": "SNES, zap 21 99999-0000",
+        "description": "Fale em loja@example.org",
+        "url": "https://loja-exemplo.example.invalid/item/snes-2",
+        "price": { "currency": "BRL", "minor_units": 9000 },
+        "price_kind": "fixed",
+    }))
+    .unwrap();
+    let recorded = h
+        .engine
+        .repository()
+        .record_listing(
+            &shopper_domain::SourceId::parse("loja-exemplo").unwrap(),
+            "public",
+            &draft,
+            h.engine.now(),
+            "test",
+        )
+        .await
+        .unwrap();
+    let uri = format!("/api/v1/listings/{}", recorded.listing_id);
+    let ana = PersonId::parse("ana").unwrap();
+    let (_, agent) = h
+        .engine
+        .create_agent_token(
+            ana.clone(),
+            "assistente".into(),
+            vec![Scope::ListingsRead, Scope::RequestsRead, Scope::BuyRequest],
+        )
+        .await
+        .unwrap();
+    let (_, person) = h
+        .engine
+        .create_token(ana, "navegador".into(), vec![Scope::ListingsRead])
+        .await
+        .unwrap();
+    for (token, covered) in [(&agent, true), (&person, false)] {
+        let (status, body, _) = call(&h.router, Method::GET, &uri, Some(token), None, None).await;
+        assert_eq!(status, StatusCode::OK);
+        let text = body.to_string();
+        assert_eq!(text.contains("99999-0000"), !covered);
+        assert_eq!(text.contains("loja@example.org"), !covered);
+    }
+    // Nor does it take everything of the person at once; the person does, and
+    // what was asked of them is read on their page.
+    let uri = "/api/v1/export";
+    let (status, _, _) = call(&h.router, Method::GET, uri, Some(&agent), None, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, all, _) = call(&h.router, Method::GET, uri, Some(&person), None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(all["favorites"].is_array());
+    assert!(all.get("limits").is_none() && all.get("requests").is_none());
+    for path in ["requests", "requests/req_1/confirm", "limits", "agents"] {
+        for method in [Method::GET, Method::POST] {
+            let uri = format!("/api/v1/{path}");
+            let (status, _, _) =
+                call(&h.router, method, &uri, Some(&agent), Some(json!({})), None).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_agent_erases_no_history_and_what_it_opened_here_is_shown_beside_its_request() {
+    use shopper_domain::auth::Principal;
+    use shopper_domain::requests::{Limits, ReadBefore, RequestRules};
+    use shopper_domain::{Currency, Money, SourceId};
+    use shopper_engine::requests::PurchaseAsk;
+    let h = harness().await;
+    let ana = Principal {
+        person_id: PersonId::parse("ana").unwrap(),
+        scopes: Scope::ALL.to_vec(),
+        token_id: None,
+    };
+    let brl = |cents| Money::new(Currency::parse("BRL").unwrap(), cents).unwrap();
+    let rules = RequestRules {
+        limits: Some(Limits {
+            per_purchase: brl(30_000),
+            per_month: brl(60_000),
+            stores: [SourceId::parse("loja-exemplo").unwrap()].into(),
+            from_hour: 0,
+            to_hour: 24,
+            utc_offset_hours: -3,
+            refused_sellers: Default::default(),
+        }),
+        ..RequestRules::default()
+    };
+    let repo = h.engine.repository();
+    repo.put_request_rules(&ana.person_id, &rules)
+        .await
+        .unwrap();
+    // What the page of an agent gives to the one that also asks.
+    let (_, token) = h
+        .engine
+        .create_agent_token(
+            ana.person_id.clone(),
+            "assistente".into(),
+            vec![
+                Scope::ListingsRead,
+                Scope::FavoritesRead,
+                Scope::HistoryRead,
+                Scope::BuyRequest,
+            ],
+        )
+        .await
+        .unwrap();
+    let get = |uri: String| {
+        let (router, token) = (h.router.clone(), token.clone());
+        async move {
+            let (status, body, _) =
+                call(&router, Method::GET, &uri, Some(&token), None, None).await;
+            assert_eq!(status, StatusCode::OK, "{uri}: {body}");
+            body
+        }
+    };
+
+    let search = json!({ "query": "snes", "sources": ["loja-exemplo"] });
+    let (status, run, _) = call(
+        &h.router,
+        Method::POST,
+        "/api/v1/searches",
+        Some(&token),
+        Some(search),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let search_id = shopper_domain::SearchId::parse(run["id"].as_str().unwrap()).unwrap();
+    h.engine
+        .wait_for_search(&search_id, std::time::Duration::from_secs(5))
+        .await
+        .unwrap();
+    let results = get(format!("/api/v1/searches/{search_id}/results?limit=2")).await;
+    let found = results["total"].as_u64().unwrap();
+    assert!(found > 0);
+
+    // It reads the history of the person and does not take a line of it away.
+    let history = get("/api/v1/history".into()).await;
+    let line = history["items"][0]["id"].as_str().unwrap().to_owned();
+    for uri in [
+        "/api/v1/history".to_owned(),
+        format!("/api/v1/history/{line}"),
+    ] {
+        let (status, _, _) = call(&h.router, Method::DELETE, &uri, Some(&token), None, None).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{uri}");
+    }
+    assert_eq!(h.engine.list_history(&ana, 10).await.unwrap().len(), 1);
+
+    // The words of a seller are covered in a collection too.
+    let draft: shopper_domain::ListingDraft = serde_json::from_value(json!({
+        "native_id": "snes-ana",
+        "title": "SNES, zap 21 99\u{200b}999-0000",
+        "url": "https://loja-exemplo.example.invalid/item/snes-ana",
+        "price": { "currency": "BRL", "minor_units": 22_000 },
+        "price_kind": "fixed",
+        "condition": "used",
+    }))
+    .unwrap();
+    let listing = repo
+        .record_listing(
+            &SourceId::parse("loja-exemplo").unwrap(),
+            "public",
+            &draft,
+            h.engine.now(),
+            "test",
+        )
+        .await
+        .unwrap()
+        .listing_id;
+    let collection = h.engine.create_collection(&ana, "Jogos").await.unwrap().id;
+    h.engine.add_favorite(&ana, &listing, None).await.unwrap();
+    h.engine
+        .add_collection_item(&ana, &collection, &listing)
+        .await
+        .unwrap();
+    let kept = get(format!("/api/v1/collections/{collection}")).await;
+    assert_eq!(kept["items"][0]["title"], "SNES, zap [contato oculto]");
+
+    // What it opened here is beside what it asks for, as with the tools.
+    get(format!("/api/v1/listings/{listing}")).await;
+    let agent = h.engine.authenticate(&token).await.unwrap().unwrap();
+    let ask = PurchaseAsk {
+        listing_id: listing.clone(),
+        quantity: 1,
+        variant: None,
+        reason: None,
+    };
+    let asked = h.engine.request_purchase(&agent, ask).await.unwrap();
+    let read = asked.request().body.clone().unwrap().read_before;
+    assert_eq!(read.len(), 2, "{read:?}");
+    assert!(matches!(&read[0], ReadBefore::Listing { id, .. } if *id == listing));
+    assert_eq!(
+        read[1],
+        ReadBefore::Search {
+            query: "snes".into(),
+            offers: found as u32
+        }
+    );
 }

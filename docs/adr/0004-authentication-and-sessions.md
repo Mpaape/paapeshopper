@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-27
+- Amended by: ADR 0013 (point 7: an agent may ask, a person confirms)
 - Issue: Mpaape/paapeos#151
 
 ## Context

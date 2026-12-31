@@ -5,8 +5,9 @@ use shopper_domain::accounts::{AccountState, SourceAccount};
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::ports::AuditEntry;
 use shopper_domain::source::{AuthKind, ReadContext};
-use shopper_domain::{AccountId, AuditId, ErrorCode, SourceId};
+use shopper_domain::{AccountId, ErrorCode, SourceId};
 
+use crate::activity::Fact;
 use crate::error::EngineError;
 use crate::{source_not_found, Engine};
 
@@ -85,24 +86,19 @@ impl Engine {
         operation: &str,
         target: &str,
         result: &str,
-        now: time::OffsetDateTime,
     ) {
-        let Ok(id) = AuditId::parse(format!(
-            "aud_{}",
-            ulid::Ulid::new().to_string().to_ascii_lowercase()
-        )) else {
-            return;
-        };
-        let entry = AuditEntry {
-            id,
-            actor: principal.person_id.as_str().to_owned(),
-            operation: operation.into(),
-            target: Some(target.to_owned()),
-            result: result.into(),
-            correlation_id: None,
-            created_at: now,
-        };
-        let _ = self.repo.append_audit(&entry).await;
+        let agent = self.agent_of(principal).await.ok().flatten();
+        // A target that is a store says where; an account has another form.
+        let source = SourceId::parse(target).ok();
+        self.record(Fact {
+            person: &principal.person_id,
+            agent: agent.as_ref().map(|agent| agent.label.as_str()),
+            operation,
+            target: Some(target),
+            source: source.as_ref(),
+            result,
+        })
+        .await;
     }
 
     pub async fn list_accounts(
@@ -182,7 +178,7 @@ impl Engine {
             .create_account_with_secret(&account, &secret)
             .await
             .map_err(EngineError::from)?;
-        self.audit_account(principal, "account.connect", account.id.as_str(), "ok", now)
+        self.audit_account(principal, "account.connect", account.id.as_str(), "ok")
             .await;
         Ok(account)
     }
@@ -236,7 +232,7 @@ impl Engine {
                     .update_account(&account)
                     .await
                     .map_err(EngineError::from)?;
-                self.audit_account(principal, "account.use", account.id.as_str(), "ok", now)
+                self.audit_account(principal, "account.use", account.id.as_str(), "ok")
                     .await;
                 Ok(AccountVerification {
                     account_id: account.id.clone(),
@@ -264,7 +260,6 @@ impl Engine {
                     "account.use",
                     account.id.as_str(),
                     error.code.as_str(),
-                    now,
                 )
                 .await;
                 Err(EngineError::from(error))
@@ -289,20 +284,30 @@ impl Engine {
         if !removed {
             return Err(EngineError::coded(ErrorCode::NotFound, "account not found"));
         }
-        self.audit_account(principal, "account.revoke", id.as_str(), "ok", now)
+        self.audit_account(principal, "account.revoke", id.as_str(), "ok")
             .await;
         Ok(())
     }
 
-    /// Everything the installation holds about the caller, as JSON.
+    /// What the installation holds about the person, for a token of theirs.
+    /// An agent has no use for all of it at once, and what was asked of the
+    /// person and their limits are read only where the person is known: see
+    /// `export_mine`.
     pub async fn export_person(
         &self,
         principal: &Principal,
     ) -> Result<serde_json::Value, EngineError> {
-        self.repo
+        self.only_the_person(principal).await?;
+        let mut all = self
+            .repo
             .export_person(&principal.person_id)
             .await
-            .map_err(EngineError::from)
+            .map_err(EngineError::from)?;
+        if let Some(fields) = all.as_object_mut() {
+            fields.remove("requests");
+            fields.remove("limits");
+        }
+        Ok(all)
     }
 
     pub async fn list_audit(

@@ -1,7 +1,7 @@
 //! SQLite WAL implementation of the `Repository` port.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -12,9 +12,11 @@ use shopper_domain::accounts::{AccountState, EncryptedAccountSecret, SourceAccou
 use shopper_domain::auth::{Scope, TokenRecord};
 use shopper_domain::official::{SourceApp, WrittenPermission};
 use shopper_domain::ports::{
-    AlertView, AuditEntry, Collection, Favorite, FavoriteView, IdempotencyRecord, OutboxRow,
-    PriceDrop, RecordedListing, Repository, SavedSearch, SearchHistoryEntry, SourceOutcome,
+    ActivityQuery, AlertView, AuditEntry, Collection, Favorite, FavoriteView, IdempotencyRecord,
+    OutboxRow, PriceDrop, RecordedListing, Repository, RequestRepository, SavedSearch,
+    SearchHistoryEntry, SourceOutcome,
 };
+use shopper_domain::requests::RequestContent;
 use shopper_domain::search::{
     ListingCard, ListingDetail, SearchRequest, SearchRun, SearchState, SourceRunState, SourceStatus,
 };
@@ -34,7 +36,7 @@ use time::format_description::well_known::{Iso8601, Rfc3339};
 use time::OffsetDateTime;
 use ulid::Ulid;
 
-fn storage(message: impl Into<String>) -> DomainError {
+pub(crate) fn storage(message: impl Into<String>) -> DomainError {
     DomainError::Storage(message.into())
 }
 
@@ -75,7 +77,7 @@ pub(crate) fn from_json<T: DeserializeOwned>(value: &str) -> Result<T, DomainErr
     serde_json::from_str(value).map_err(|e| storage(format!("could not decode stored JSON: {e}")))
 }
 
-fn enum_from_str<T: DeserializeOwned>(value: &str) -> Result<T, DomainError> {
+pub(crate) fn enum_from_str<T: DeserializeOwned>(value: &str) -> Result<T, DomainError> {
     serde_json::from_value(serde_json::Value::String(value.to_owned()))
         .map_err(|e| storage(format!("invalid stored enum value '{value}': {e}")))
 }
@@ -119,9 +121,17 @@ SELECT l.id AS listing_id, l.source_id AS source_id, l.native_id AS native_id,
        o.last_attempt_at AS last_attempt_at
 ";
 
+fn erased_beside(database: &Path) -> PathBuf {
+    let mut name = database.file_name().unwrap_or_default().to_os_string();
+    name.push(".erased");
+    database.with_file_name(name)
+}
+
 #[derive(Clone)]
 pub struct SqliteStore {
     pool: SqlitePool,
+    /// Who was erased, beside the database and not inside it.
+    erased: PathBuf,
 }
 
 impl SqliteStore {
@@ -150,11 +160,18 @@ impl SqliteStore {
             .run(&pool)
             .await
             .map_err(|e| storage(format!("migration failed: {e}")))?;
-        Ok(Self { pool })
+        Ok(Self {
+            pool,
+            erased: erased_beside(path),
+        })
     }
 
     pub fn pool(&self) -> &SqlitePool {
         &self.pool
+    }
+
+    pub(crate) fn erased_file(&self) -> &Path {
+        &self.erased
     }
 
     /// Writes a consistent online copy of the whole database (favorites,
@@ -185,7 +202,10 @@ impl SqliteStore {
             .connect_with(options)
             .await
             .map_err(db)?;
-        Ok(Self { pool })
+        Ok(Self {
+            pool,
+            erased: erased_beside(path),
+        })
     }
 
     pub(crate) async fn begin(&self) -> Result<sqlx::Transaction<'_, sqlx::Sqlite>, DomainError> {
@@ -379,6 +399,7 @@ fn occurrence_from_row(row: &SqliteRow) -> Result<Occurrence, DomainError> {
 fn token_from_row(row: &SqliteRow) -> Result<TokenRecord, DomainError> {
     Ok(TokenRecord {
         id: TokenId::parse(row.try_get::<String, _>("id").map_err(db)?)?,
+        kind: enum_from_str(&row.try_get::<String, _>("kind").map_err(db)?)?,
         person_id: PersonId::parse(row.try_get::<String, _>("person_id").map_err(db)?)?,
         label: row.try_get::<String, _>("label").map_err(db)?,
         token_hash: row.try_get::<String, _>("token_hash").map_err(db)?,
@@ -389,6 +410,7 @@ fn token_from_row(row: &SqliteRow) -> Result<TokenRecord, DomainError> {
                 .map_err(db)?,
         )?,
         revoked_at: from_rfc_opt(row.try_get::<Option<String>, _>("revoked_at").map_err(db)?)?,
+        expires_at: from_rfc_opt(row.try_get::<Option<String>, _>("expires_at").map_err(db)?)?,
     })
 }
 
@@ -411,7 +433,7 @@ fn account_from_row(row: &SqliteRow) -> Result<SourceAccount, DomainError> {
     })
 }
 
-fn audit_from_row(row: &SqliteRow) -> Result<AuditEntry, DomainError> {
+pub(crate) fn audit_from_row(row: &SqliteRow) -> Result<AuditEntry, DomainError> {
     Ok(AuditEntry {
         id: AuditId::parse(row.try_get::<String, _>("id").map_err(db)?)?,
         actor: row.try_get::<String, _>("actor").map_err(db)?,
@@ -422,6 +444,17 @@ fn audit_from_row(row: &SqliteRow) -> Result<AuditEntry, DomainError> {
             .try_get::<Option<String>, _>("correlation_id")
             .map_err(db)?,
         created_at: from_rfc(&row.try_get::<String, _>("created_at").map_err(db)?)?,
+        person_id: row
+            .try_get::<Option<String>, _>("person_id")
+            .map_err(db)?
+            .map(PersonId::parse)
+            .transpose()?,
+        agent: row.try_get::<Option<String>, _>("agent").map_err(db)?,
+        source_id: row
+            .try_get::<Option<String>, _>("source_id")
+            .map_err(db)?
+            .map(SourceId::parse)
+            .transpose()?,
     })
 }
 
@@ -2555,14 +2588,15 @@ impl Repository for SqliteStore {
             .await
             .map_err(db)?;
         crate::devices::move_devices(&mut tx, person, provisional).await?;
+        crate::requests::move_requests(&mut tx, person, provisional).await?;
         tx.commit().await.map_err(db)?;
         Ok(())
     }
 
     async fn create_token(&self, record: &TokenRecord) -> Result<(), DomainError> {
         sqlx::query(
-            "INSERT INTO tokens (id, person_id, label, token_hash, scopes_json, created_at, last_used_at, revoked_at)
-             VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)",
+            "INSERT INTO tokens (id, person_id, label, token_hash, scopes_json, created_at, last_used_at, revoked_at, kind, expires_at)
+             VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)",
         )
         .bind(record.id.as_str())
         .bind(record.person_id.as_str())
@@ -2570,6 +2604,8 @@ impl Repository for SqliteStore {
         .bind(&record.token_hash)
         .bind(to_json(&record.scopes)?)
         .bind(to_rfc(record.created_at))
+        .bind(enum_to_str(&record.kind)?)
+        .bind(to_rfc_opt(record.expires_at))
         .execute(&self.pool)
         .await
         .map_err(db)?;
@@ -2645,6 +2681,48 @@ impl Repository for SqliteStore {
         }))
     }
 
+    async fn claim_idempotency(
+        &self,
+        person: &PersonId,
+        operation: &str,
+        key: &str,
+        request_hash: &str,
+        now: OffsetDateTime,
+    ) -> Result<bool, DomainError> {
+        let written = sqlx::query(
+            "INSERT OR IGNORE INTO idempotency (person_id, operation, key, request_hash, status_code, response_json, created_at)
+             VALUES (?, ?, ?, ?, 0, '', ?)",
+        )
+        .bind(person.as_str())
+        .bind(operation)
+        .bind(key)
+        .bind(request_hash)
+        .bind(to_rfc(now))
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(written.rows_affected() > 0)
+    }
+
+    async fn release_idempotency(
+        &self,
+        person: &PersonId,
+        operation: &str,
+        key: &str,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "DELETE FROM idempotency
+             WHERE person_id = ? AND operation = ? AND key = ? AND status_code = 0",
+        )
+        .bind(person.as_str())
+        .bind(operation)
+        .bind(key)
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(())
+    }
+
     async fn put_idempotency(
         &self,
         person: &PersonId,
@@ -2654,8 +2732,11 @@ impl Repository for SqliteStore {
         now: OffsetDateTime,
     ) -> Result<(), DomainError> {
         sqlx::query(
-            "INSERT OR IGNORE INTO idempotency (person_id, operation, key, request_hash, status_code, response_json, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO idempotency (person_id, operation, key, request_hash, status_code, response_json, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (person_id, operation, key) DO UPDATE SET
+                status_code = excluded.status_code, response_json = excluded.response_json
+             WHERE idempotency.status_code = 0",
         )
         .bind(person.as_str())
         .bind(operation)
@@ -2672,8 +2753,9 @@ impl Repository for SqliteStore {
 
     async fn append_audit(&self, entry: &AuditEntry) -> Result<(), DomainError> {
         sqlx::query(
-            "INSERT INTO audit_log (id, actor, operation, target, result, correlation_id, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO audit_log (id, actor, operation, target, result, correlation_id, created_at,
+                person_id, agent, source_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(entry.id.as_str())
         .bind(&entry.actor)
@@ -2682,6 +2764,9 @@ impl Repository for SqliteStore {
         .bind(&entry.result)
         .bind(&entry.correlation_id)
         .bind(to_rfc(entry.created_at))
+        .bind(entry.person_id.as_ref().map(PersonId::as_str))
+        .bind(&entry.agent)
+        .bind(entry.source_id.as_ref().map(SourceId::as_str))
         .execute(&self.pool)
         .await
         .map_err(db)?;
@@ -2749,7 +2834,41 @@ impl Repository for SqliteStore {
         })
         .collect::<Result<_, DomainError>>()?;
         let watches = self.list_watches(person).await?;
-        let alerts = self.list_alerts(person, false, 500).await?;
+        // What is of somebody else is not the person's to take away.
+        let mut alerts = self.list_alerts(person, false, 500).await?;
+        for card in alerts.iter_mut().filter_map(|alert| alert.card.as_mut()) {
+            card.seller = None;
+        }
+        let mut requests = Vec::new();
+        for request in self.requests(person, &[], 500).await? {
+            let content = request.body.map(|body| RequestContent {
+                seller: None,
+                ..body.content
+            });
+            requests.push(serde_json::json!({
+                "id": request.id,
+                "kind": request.kind,
+                "state": request.state,
+                "source_id": request.source_id,
+                "listing_id": request.listing_id,
+                "total": request.total,
+                "asked_by": request.agent_name,
+                "created_at": to_rfc(request.created_at),
+                "decided_at": to_rfc_opt(request.decided_at),
+                "content": content,
+            }));
+        }
+        let rules = self.request_rules(person).await?;
+        let limits = rules.limits_at(OffsetDateTime::now_utc());
+        let activity = self
+            .list_activity(
+                person,
+                &ActivityQuery {
+                    limit: 1000,
+                    ..ActivityQuery::default()
+                },
+            )
+            .await?;
         let search_history = self.list_search_history(person, 500).await?;
         let saved_rows =
             sqlx::query("SELECT * FROM saved_searches WHERE person_id = ? ORDER BY created_at ASC")
@@ -2814,6 +2933,9 @@ impl Repository for SqliteStore {
             "saved_searches": saved_searches,
             "search_runs": runs,
             "accounts": accounts,
+            "requests": requests,
+            "limits": limits,
+            "activity": activity,
         }))
     }
 }
