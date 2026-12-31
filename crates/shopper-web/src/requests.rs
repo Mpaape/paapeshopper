@@ -786,7 +786,7 @@ fn standing(shell: &Shell, rules: &RequestRules, spent: i64) -> Html {
             @if let Some((next, from)) = rules.next_at(shell.now) {
                 h2 { "O que passa a valer " (until(shell.now, *from)) }
                 (limits_list(shell, next))
-                p.muted { "Se não foi você, guarde limites mais restritos agora: isso desfaz a mudança. Depois revogue a sessão no paapeOS." }
+                p.muted { "Se não foi você, use Parar tudo, em Pedidos, que não pede código. Depois revogue a sessão no paapeOS." }
             }
         }
     }
