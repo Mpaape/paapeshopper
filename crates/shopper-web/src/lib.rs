@@ -321,7 +321,7 @@ async fn login_submit(State(engine): State<EngineState>, body: Bytes) -> Respons
     let form = FormData::parse(&body);
     let token = form.get("token").unwrap_or("").trim();
     let next = form.get("next").and_then(local_path).unwrap_or("/");
-    match engine.authenticate(token).await {
+    match engine.authenticate_session(token).await {
         Ok(Some(_)) => {
             let mut response = redirect(next);
             let cookie = format!(
@@ -334,7 +334,10 @@ async fn login_submit(State(engine): State<EngineState>, body: Bytes) -> Respons
         }
         _ => html_response(
             StatusCode::UNAUTHORIZED,
-            pages::login(Some("Token inválido ou revogado."), next),
+            pages::login(
+                Some("Token inválido, vencido ou revogado. O token de um agente não abre esta página."),
+                next,
+            ),
         ),
     }
 }

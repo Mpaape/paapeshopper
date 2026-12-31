@@ -1367,3 +1367,74 @@ async fn what_has_only_part_of_the_words_is_one_touch_away_and_never_mixed_in() 
     assert!(place("SNES original completo") < place("SNES usado com dois controles"));
     assert!(more.contains("Ocultar "));
 }
+
+#[tokio::test]
+async fn the_token_of_an_agent_opens_no_page() {
+    let h = harness().await;
+    let ana = PersonId::parse("ana").unwrap();
+    let (record, agent) = h
+        .engine
+        .create_agent_token(
+            ana.clone(),
+            "leitor".into(),
+            vec![Scope::SourcesRead, Scope::ListingsRead],
+        )
+        .await
+        .unwrap();
+    // It works where programs work.
+    let principal = h.engine.authenticate(&agent).await.unwrap().unwrap();
+    assert_eq!(principal.person_id, ana);
+    assert_eq!(
+        h.engine.agent_of(&principal).await.unwrap().unwrap().id,
+        record.id
+    );
+
+    // The sign-in refuses it and leaves no cookie.
+    let (status, headers, html) = send(
+        &h.router,
+        Method::POST,
+        "/login",
+        None,
+        Some(&format!("token={agent}")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert!(headers.get("set-cookie").is_none());
+    assert!(html.contains("O token de um agente não abre esta página"));
+    assert!(!html.contains(&agent));
+
+    // Put in the cookie by hand it is nobody, on every page and form.
+    for uri in ["/", "/search?q=snes", "/favorites", "/sources", "/accounts"] {
+        let (status, headers, _) = send(&h.router, Method::GET, uri, Some(&agent), None).await;
+        assert_eq!(status, StatusCode::SEE_OTHER, "{uri}");
+        assert!(location(&headers).starts_with("/login"), "{uri}");
+    }
+    let form = "kind=query&query=snes&interval_seconds=3600";
+    let (status, _, _) = send(
+        &h.router,
+        Method::POST,
+        "/ui/watches",
+        Some(&agent),
+        Some(form),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert!(h.engine.list_watches(&principal).await.unwrap().is_empty());
+
+    // The token of a person still opens the shop.
+    let (_, personal) = h
+        .engine
+        .create_token(ana, "navegador".into(), vec![Scope::ListingsRead])
+        .await
+        .unwrap();
+    let (status, headers, _) = send(
+        &h.router,
+        Method::POST,
+        "/login",
+        None,
+        Some(&format!("token={personal}")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert!(headers.get("set-cookie").is_some());
+}

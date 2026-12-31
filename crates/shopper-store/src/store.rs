@@ -379,6 +379,7 @@ fn occurrence_from_row(row: &SqliteRow) -> Result<Occurrence, DomainError> {
 fn token_from_row(row: &SqliteRow) -> Result<TokenRecord, DomainError> {
     Ok(TokenRecord {
         id: TokenId::parse(row.try_get::<String, _>("id").map_err(db)?)?,
+        kind: enum_from_str(&row.try_get::<String, _>("kind").map_err(db)?)?,
         person_id: PersonId::parse(row.try_get::<String, _>("person_id").map_err(db)?)?,
         label: row.try_get::<String, _>("label").map_err(db)?,
         token_hash: row.try_get::<String, _>("token_hash").map_err(db)?,
@@ -389,6 +390,7 @@ fn token_from_row(row: &SqliteRow) -> Result<TokenRecord, DomainError> {
                 .map_err(db)?,
         )?,
         revoked_at: from_rfc_opt(row.try_get::<Option<String>, _>("revoked_at").map_err(db)?)?,
+        expires_at: from_rfc_opt(row.try_get::<Option<String>, _>("expires_at").map_err(db)?)?,
     })
 }
 
@@ -2561,8 +2563,8 @@ impl Repository for SqliteStore {
 
     async fn create_token(&self, record: &TokenRecord) -> Result<(), DomainError> {
         sqlx::query(
-            "INSERT INTO tokens (id, person_id, label, token_hash, scopes_json, created_at, last_used_at, revoked_at)
-             VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)",
+            "INSERT INTO tokens (id, person_id, label, token_hash, scopes_json, created_at, last_used_at, revoked_at, kind, expires_at)
+             VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)",
         )
         .bind(record.id.as_str())
         .bind(record.person_id.as_str())
@@ -2570,6 +2572,8 @@ impl Repository for SqliteStore {
         .bind(&record.token_hash)
         .bind(to_json(&record.scopes)?)
         .bind(to_rfc(record.created_at))
+        .bind(enum_to_str(&record.kind)?)
+        .bind(to_rfc_opt(record.expires_at))
         .execute(&self.pool)
         .await
         .map_err(db)?;

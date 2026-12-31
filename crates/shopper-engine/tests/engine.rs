@@ -1396,3 +1396,39 @@ async fn a_store_that_comes_off_can_be_turned_on_and_one_that_only_searches_is_n
     let refused = engine.create_watch(&ana, watch(listing)).await.unwrap_err();
     assert_eq!(refused.code(), ErrorCode::UnsupportedOperation);
 }
+
+#[tokio::test]
+async fn the_token_of_an_agent_ends_by_itself_and_never_holds_what_is_the_persons() {
+    use shopper_domain::auth::Scope;
+    let h = harness().await;
+    let ana = PersonId::parse("ana").unwrap();
+    for scope in [Scope::AdminSources, Scope::AccountsManage] {
+        let refused = h
+            .engine
+            .create_agent_token(ana.clone(), "x".into(), vec![scope])
+            .await;
+        assert_eq!(refused.unwrap_err().code(), ErrorCode::InvalidRequest);
+    }
+    // Who asks for an action is always a named agent.
+    let refused = h
+        .engine
+        .create_token(ana.clone(), "x".into(), vec![Scope::BuyRequest])
+        .await;
+    assert_eq!(refused.unwrap_err().code(), ErrorCode::InvalidRequest);
+
+    let (_, token) = h
+        .engine
+        .create_agent_token(ana, "assistente".into(), vec![Scope::BuyRequest])
+        .await
+        .unwrap();
+    h.clock.advance(time::Duration::days(89));
+    assert!(h.engine.authenticate(&token).await.unwrap().is_some());
+    assert!(h
+        .engine
+        .authenticate_session(&token)
+        .await
+        .unwrap()
+        .is_none());
+    h.clock.advance(time::Duration::days(1));
+    assert!(h.engine.authenticate(&token).await.unwrap().is_none());
+}

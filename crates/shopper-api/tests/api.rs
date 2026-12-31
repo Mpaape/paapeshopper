@@ -961,6 +961,7 @@ async fn catalog_reports_honest_coverage_and_admin_routes_work() {
     assert_eq!(status, StatusCode::OK);
     assert!(accounts["accounts"].as_array().unwrap().is_empty());
     let _ = TokenRecord {
+        kind: Default::default(),
         id: shopper_domain::TokenId::parse("tok_01j0000000000000000000000a").unwrap(),
         person_id: PersonId::parse("ana").unwrap(),
         label: "x".into(),
@@ -969,5 +970,6 @@ async fn catalog_reports_honest_coverage_and_admin_routes_work() {
         created_at: datetime!(2026-12-27 15:00 UTC),
         last_used_at: None,
         revoked_at: None,
+        expires_at: None,
     };
 }
