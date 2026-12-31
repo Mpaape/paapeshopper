@@ -297,9 +297,7 @@ impl Engine {
         &self,
         principal: &Principal,
     ) -> Result<serde_json::Value, EngineError> {
-        if self.agent_of(principal).await?.is_some() {
-            return Err(EngineError::from(shopper_domain::DomainError::Forbidden));
-        }
+        self.only_the_person(principal).await?;
         let mut all = self
             .repo
             .export_person(&principal.person_id)

@@ -636,9 +636,9 @@ fn origin(shell: &Shell, request: &ActionRequest, body: &RequestBody) -> Html {
         }
         @if request.agent_id.is_some() {
             @if body.read_before.is_empty() {
-                p.muted { "Este agente não leu nenhum anúncio nem busca na meia hora antes de pedir." }
+                p.muted { "Não há registro de anúncio ou busca que este agente tenha aberto na meia hora antes de pedir." }
             } @else {
-                p.muted { "O que este agente leu na meia hora antes de pedir. O texto de um vendedor pode ter pedido isto a ele." }
+                p.muted { "Os anúncios e as buscas que este agente abriu na meia hora antes de pedir. O texto de um vendedor pode ter pedido isto a ele." }
                 ul {
                     @for item in &body.read_before {
                         li {

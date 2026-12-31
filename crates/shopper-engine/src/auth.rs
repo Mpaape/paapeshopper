@@ -167,6 +167,14 @@ impl Engine {
             .find(|record| record.id == *id && record.kind == TokenKind::Agent))
     }
 
+    /// For what no agent does, whatever its scopes.
+    pub(crate) async fn only_the_person(&self, principal: &Principal) -> Result<(), EngineError> {
+        match self.agent_of(principal).await? {
+            Some(_) => Err(EngineError::from(shopper_domain::DomainError::Forbidden)),
+            None => Ok(()),
+        }
+    }
+
     async fn issue_token(
         &self,
         person: PersonId,

@@ -264,6 +264,7 @@ pub async fn search_results(
     let page = engine
         .search_page(&auth, &id, query.cursor.as_deref(), query.limit)
         .await?;
+    engine.agent_read_search(&auth, &page).await;
     for_reader(&engine, &auth, &page).await
 }
 
@@ -361,6 +362,7 @@ pub async fn resolve_listing(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     auth.require(Scope::ListingsRead)?;
     let detail = engine.resolve_url(&auth, &body.url).await?;
+    engine.agent_read_listing(&auth, &detail.card);
     for_reader(&engine, &auth, &detail).await
 }
 
@@ -372,6 +374,7 @@ pub async fn get_listing(
     auth.require(Scope::ListingsRead)?;
     let id = parse_listing(&id)?;
     let detail = engine.get_listing(&auth, &id).await?;
+    engine.agent_read_listing(&auth, &detail.card);
     for_reader(&engine, &auth, &detail).await
 }
 
@@ -383,6 +386,7 @@ pub async fn refresh_listing(
     auth.require(Scope::ListingsRead)?;
     let id = parse_listing(&id)?;
     let detail = engine.refresh_listing(&auth, &id).await?;
+    engine.agent_read_listing(&auth, &detail.card);
     for_reader(&engine, &auth, &detail).await
 }
 
@@ -502,12 +506,12 @@ pub async fn get_collection(
     Auth(auth): Auth,
     State(engine): State<EngineState>,
     Path(id): Path<String>,
-) -> Result<Json<CollectionDetail>, ApiError> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     auth.require(Scope::FavoritesRead)?;
     let id = parse_collection(&id)?;
     let collection = engine.get_collection(&auth, &id).await?;
     let items = engine.list_collection_cards(&auth, &id).await?;
-    Ok(Json(CollectionDetail { collection, items }))
+    for_reader(&engine, &auth, &CollectionDetail { collection, items }).await
 }
 
 pub async fn update_collection(

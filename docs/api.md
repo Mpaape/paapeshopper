@@ -17,7 +17,7 @@ receive `401 unauthorized`.
 |---|---|
 | `sources:read` | list sources and the candidate catalog |
 | `listings:read` | create searches, read status/results/events, resolve, read/refresh listings and prices |
-| `history:read` | read and clear search history; list/run saved searches |
+| `history:read` | read search history, and clear it with a token of the person; list/run saved searches |
 | `favorites:read` | list favorites and collections |
 | `favorites:write` | favorites, collections and saved-search changes |
 | `watches:read` | list watches and alerts |
@@ -30,7 +30,8 @@ The token of an agent (`--agent`) works here and in MCP, opens no page, ends in
 `requests:read`, `buy:request` and the other scopes that will ask a person for
 something; they open nothing in this API, where there is no route to ask, to
 confirm or to change a limit. The contacts a seller wrote are covered in what it
-reads about listings.
+reads about listings, and the letters nobody sees are left out. It reads the
+search history with `history:read` and erases none of it.
 
 A token without the required scope receives `403 forbidden` with the message
 naming the missing scope, and nothing is changed.

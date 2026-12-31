@@ -1,6 +1,5 @@
 use super::*;
 use shopper_domain::contacts::cover_contacts;
-use shopper_domain::requests::ReadBefore;
 use shopper_domain::ListingId;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
@@ -76,13 +75,7 @@ pub(super) async fn get_listing(
         }
     };
     let title = cover_contacts(&detail.card.title);
-    engine.agent_read(
-        principal,
-        ReadBefore::Listing {
-            id: detail.card.listing_id.clone(),
-            title: detail.card.title.clone(),
-        },
-    );
+    engine.agent_read_listing(principal, &detail.card);
     let url = detail.card.url.to_string();
     let mut value = serde_json::to_value(&detail)?;
     if let Some(description) = value

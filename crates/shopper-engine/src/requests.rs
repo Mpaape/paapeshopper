@@ -13,7 +13,7 @@ use shopper_domain::requests::{
     ActionRequest, Limit, Limits, ReadBefore, RequestBody, RequestContent, RequestKind,
     RequestRules, RequestState, MAX_QUANTITY, MAX_REASON_CHARS, MAX_WAITING, REFUSALS_IN_A_ROW,
 };
-use shopper_domain::search::ListingDetail;
+use shopper_domain::search::{ListingCard, ListingDetail, SearchPage};
 use shopper_domain::{
     Availability, Condition, DomainError, ErrorCode, ListingId, Money, PersonId, PriceKind,
     RequestId, SourceId, TokenId,
@@ -143,9 +143,38 @@ impl Engine {
         };
         let mut read = self.desk.read.lock().unwrap_or_else(|e| e.into_inner());
         let items = read.entry(token.clone()).or_default();
-        items.retain(|(_, known)| *known != item);
+        items.retain(|(_, known)| match (known, &item) {
+            // Another page of one search is not another search.
+            (ReadBefore::Search { query, .. }, ReadBefore::Search { query: now, .. }) => {
+                query != now
+            }
+            _ => *known != item,
+        });
         items.push_front((self.now(), item));
         items.truncate(READ_BEFORE_ITEMS);
+    }
+
+    /// A listing given to an agent, by whichever interface.
+    pub fn agent_read_listing(&self, principal: &Principal, card: &ListingCard) {
+        self.agent_read(
+            principal,
+            ReadBefore::Listing {
+                id: card.listing_id.clone(),
+                title: card.title.clone(),
+            },
+        );
+    }
+
+    /// The same for a page of the results of a search.
+    pub async fn agent_read_search(&self, principal: &Principal, page: &SearchPage) {
+        if principal.token_id.is_none() {
+            return;
+        }
+        if let Ok(Some(run)) = self.repo.get_search_run(&page.search_id).await {
+            let query = run.request.query;
+            let offers = page.total;
+            self.agent_read(principal, ReadBefore::Search { query, offers });
+        }
     }
 
     fn read_before(&self, token: &TokenId) -> Vec<ReadBefore> {
