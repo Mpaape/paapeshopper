@@ -140,6 +140,27 @@ impl Desk {
             .listing_id
     }
 
+    /// The same offer of R$ 220,00 after its seller changed one field.
+    async fn seller_writes(&self, field: &str, value: serde_json::Value) {
+        self.clock.advance(Duration::SECOND);
+        let mut draft = serde_json::json!({
+            "native_id": "snes-2",
+            "title": "SNES usado com dois controles",
+            "url": "https://loja-exemplo.example.invalid/item/snes-2",
+            "price": { "currency": "BRL", "minor_units": 22_000 },
+            "price_kind": "fixed",
+            "condition": "used",
+            "availability": "available",
+            "seller": { "name": "Loja Exemplo" },
+        });
+        draft[field] = value;
+        let draft: ListingDraft = serde_json::from_value(draft).unwrap();
+        self.repo
+            .record_listing(&store(), "public", &draft, self.engine.now(), "test")
+            .await
+            .unwrap();
+    }
+
     async fn ask(&self, agent: &Principal, listing: &ListingId) -> Asked {
         self.engine
             .request_purchase(agent, purchase(listing))
@@ -290,6 +311,80 @@ async fn a_price_that_rose_takes_the_yes_back() {
     assert_eq!(body.content.unit_price, brl(22_000));
     assert_eq!(d.confirm(&id).await, Decision::Opened);
     assert_eq!(d.state(&id).await, RequestState::Opened);
+}
+
+#[tokio::test]
+async fn another_title_at_the_same_price_takes_the_yes_back() {
+    let d = desk(None).await;
+    let offer = d.offer_seen_at(22_000).await;
+    let asked = d.ask(&d.agent, &offer).await;
+    let (id, digest) = (asked.request().id.clone(), asked.request().digest.clone());
+    let title = "SNES usado com dois controles, só a caixa";
+    d.seller_writes("title", title.into()).await;
+    let yes = Yes {
+        digest,
+        shown_at: Some(d.engine.now() - Duration::seconds(5)),
+        ..Yes::default()
+    };
+    let decision = d.engine.confirm_request(&d.me, &id, &yes).await.unwrap();
+    assert_eq!(decision, Decision::Changed);
+    let page = d.engine.open_request(&d.me, &id).await.unwrap();
+    assert_eq!(page.changes, [Change::Title]);
+    assert_eq!(page.request.body.unwrap().content.title, title);
+}
+
+#[tokio::test]
+async fn an_offer_that_became_a_bid_is_not_said_to_have_its_price_checked() {
+    let d = desk(None).await;
+    let offer = d.offer_seen_at(22_000).await;
+    let id = d.ask(&d.agent, &offer).await.request().id.clone();
+    let page = d.engine.open_request(&d.me, &id).await.unwrap();
+    assert!(page.now.is_some());
+    d.seller_writes("price_kind", "bid".into()).await;
+    let page = d.engine.open_request(&d.me, &id).await.unwrap();
+    assert_eq!(page.now, None, "the price of the request is not there now");
+    assert_eq!(page.request.total, brl(22_000));
+
+    // Gone, it may have no price: that is told, and there is no yes to it.
+    d.seller_writes("availability", "sold".into()).await;
+    let page = d.engine.open_request(&d.me, &id).await.unwrap();
+    assert_eq!(page.changes, [Change::Availability]);
+    assert_eq!(d.confirm(&id).await, Decision::Gone);
+}
+
+#[tokio::test]
+async fn an_agent_ends_only_what_it_asked_for() {
+    let d = desk(None).await;
+    let offer = d.offer().await;
+    let other = an_agent(&d.engine, &principal("ana"), "outro").await;
+    let id = d.ask(&d.agent, &offer).await.request().id.clone();
+    let denied = d.engine.cancel_request(&other, &id).await.unwrap_err();
+    assert_eq!(denied.code(), ErrorCode::Forbidden);
+    assert_eq!(d.state(&id).await, RequestState::Waiting);
+
+    // Nor what the person asked for again.
+    assert_eq!(d.confirm(&id).await, Decision::Opened);
+    assert!(d.engine.say_if_paid(&d.me, &id, true).await.unwrap());
+    let again = d.engine.ask_again(&d.me, &id).await.unwrap();
+    let again = again.request().id.clone();
+    let denied = d.engine.cancel_request(&d.agent, &again).await;
+    assert_eq!(denied.unwrap_err().code(), ErrorCode::Forbidden);
+    assert_eq!(d.state(&again).await, RequestState::Waiting);
+}
+
+#[tokio::test]
+async fn a_refused_seller_is_refused_with_a_letter_nobody_sees_in_the_name() {
+    let d = desk(None).await;
+    let refusing = Limits {
+        refused_sellers: ["loja exemplo".to_owned()].into(),
+        ..limits()
+    };
+    let set = d.engine.set_limits(&d.me, refusing, "").await.unwrap();
+    assert_eq!(set, LimitsSet::Now);
+    let offer = d.offer_seen_at(22_000).await;
+    let seller = serde_json::json!({ "name": "Loja\u{200b} Exemplo" });
+    d.seller_writes("seller", seller).await;
+    assert_eq!(d.refused(&offer).await, ErrorCode::LimitExceeded);
 }
 
 #[tokio::test]

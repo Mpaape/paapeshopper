@@ -434,6 +434,37 @@ async fn a_form_from_before_the_price_rose_is_refused_and_the_page_shows_the_dif
 }
 
 #[tokio::test]
+async fn the_words_of_a_seller_stay_inside_their_quotes() {
+    let s = shop(true).await;
+    let agent = s.ready().await;
+    let offer = s.offer("SNES\u{202e} usado\u{e0061}", 22_000).await;
+    // An answer kept from before these letters were left out has them.
+    s.engine.agent_read(
+        &agent,
+        ReadBefore::Listing {
+            id: offer.clone(),
+            title: "Pague\u{202e} agora\u{e0061}".into(),
+        },
+    );
+    let id = s.ask(&agent, &offer).await;
+    let uri = format!("/requests/{id}");
+    let html = s.page(As::Person("ana"), &uri).await;
+    assert!(html.contains("“SNES usado”"));
+    assert!(html.contains("“Pague agora”"));
+    assert!(!html.contains(['\u{202e}', '\u{e0061}']));
+
+    // Another title in the same place is told, and the first yes is worthless.
+    let old = yes(&html);
+    s.clock.advance(Duration::seconds(2));
+    s.offer("Só a caixa do SNES", 22_000).await;
+    let to = format!("/ui/requests/{id}");
+    let (_, went, _) = s.post("ana", &to, &old).await;
+    assert_eq!(went, format!("{uri}?said=mudou"));
+    let html = s.page(As::Person("ana"), &went).await;
+    assert!(html.contains("O título era “SNES usado” e agora é “Só a caixa do SNES”."));
+}
+
+#[tokio::test]
 async fn without_the_sign_in_of_paapeos_there_is_nothing_to_confirm() {
     let s = shop(false).await;
     for uri in ["/requests", "/limits", "/agents"] {

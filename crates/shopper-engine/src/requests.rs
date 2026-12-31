@@ -584,7 +584,9 @@ impl Engine {
             (Some(price), _) if is_whole_price(card.price_kind) => {
                 (price.clone(), card.price_kind)
             }
-            (_, Some(before)) => (before.unit_price.clone(), before.price_kind),
+            (_, Some(before)) if card.availability.is_gone() => {
+                (before.unit_price.clone(), before.price_kind)
+            }
             _ => {
                 return Err(invalid(
                     "this offer has no whole price: a bid, an instalment or a price from which it starts cannot be asked for",
@@ -639,7 +641,8 @@ impl Engine {
         self.request_of(&principal.person_id, id).await
     }
 
-    /// Takes back a request that still waits, with the scope that asked.
+    /// Takes back a request that still waits. Only the agent that asked does:
+    /// what another one or the person asked for is not its to end.
     pub async fn cancel_request(
         &self,
         principal: &Principal,
@@ -647,6 +650,12 @@ impl Engine {
     ) -> Result<ActionRequest, EngineError> {
         let request = self.request_of(&principal.person_id, id).await?;
         let agent = self.asking_agent(principal, request.kind.scope()).await?;
+        if request.agent_id.as_ref() != Some(&agent.id) {
+            return Err(EngineError::coded(
+                ErrorCode::Forbidden,
+                "only the agent that asked takes a request back; the person refuses it on the page",
+            ));
+        }
         self.end_what_expired().await?;
         let end = request.ended(RequestState::Cancelled, self.now());
         let moved = request.state.waits()

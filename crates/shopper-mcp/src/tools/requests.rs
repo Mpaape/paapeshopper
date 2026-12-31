@@ -40,7 +40,7 @@ pub(super) fn specs() -> Vec<Spec> {
         Spec {
             name: "cancel_request",
             title: "Take back a request",
-            description: "Take back a request that still waits for the person. One already answered is not changed.",
+            description: "Take back a request this agent made and that still waits for the person. One already answered, or of another agent, is not changed.",
             scope: Scope::BuyRequest, read_only: false, destructive: false, idempotent: true, open_world: false,
             input: json!({
                 "type": "object",

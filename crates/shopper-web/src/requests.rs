@@ -14,6 +14,7 @@ use axum::response::{IntoResponse, Response};
 use maud::{html, Html};
 use serde::Deserialize;
 use shopper_domain::auth::{Principal, Scope, TokenKind, TokenRecord};
+use shopper_domain::normalize::is_unseen;
 use shopper_domain::ports::{ActivityQuery, AuditEntry};
 use shopper_domain::requests::{
     ActionRequest, Change, Limit, Limits, ReadBefore, RequestBody, RequestContent, RequestKind,
@@ -198,10 +199,12 @@ fn tabs(active: &str) -> Html {
     }
 }
 
-/// Text of a third party in a line of ours: quoted and cut.
+/// Text of a third party in a line of ours: quoted, cut, and without marks that
+/// would turn the order of what comes after it.
 fn quoted(text: &str) -> String {
-    let short: String = text.chars().take(TITLE_CHARS).collect();
-    let more = if text.chars().count() > TITLE_CHARS {
+    let seen = || text.chars().filter(|c| !is_unseen(*c));
+    let short: String = seen().take(TITLE_CHARS).collect();
+    let more = if seen().count() > TITLE_CHARS {
         "…"
     } else {
         ""
@@ -463,6 +466,11 @@ fn change_words(change: Change, before: &RequestContent, now: &RequestContent) -
             .map_or_else(|| "não informado".to_owned(), quoted)
     };
     match change {
+        Change::Title => format!(
+            "O título era {} e agora é {}.",
+            quoted(&before.title),
+            quoted(&now.title)
+        ),
         Change::Price => format!(
             "O preço era {} e agora é {}.",
             money(&before.unit_price),
@@ -514,6 +522,10 @@ fn facts(
     let cheaper = now.filter(|now| {
         now.unit_price.minor_units() < content.unit_price.minor_units() && !now.is_gone()
     });
+    // It is not in the total nor in the yes, so the page says the one of now.
+    let shipping = now
+        .and_then(|now| now.shipping.as_ref())
+        .or(content.shipping.as_ref());
     let note = match content.price_kind {
         shopper_domain::PriceKind::Pix => Some("no Pix"),
         shopper_domain::PriceKind::Card => Some("no cartão"),
@@ -538,8 +550,8 @@ fn facts(
             div { dt { "Preço" } dd { (money(&content.unit_price)) @if let Some(note) = note { " " (note) } } }
             div { dt { "Quantidade" } dd { (content.quantity) } }
             @if request.kind == RequestKind::Purchase {
-                div { dt { "Frete" } dd.quiet[content.shipping.is_none()] {
-                    (content.shipping.as_ref().map_or("Não informado pela loja", |shipping| shipping.label.as_str()))
+                div { dt { "Frete" } dd.quiet[shipping.is_none()] {
+                    (shipping.map_or_else(|| "Não informado pela loja".to_owned(), |shipping| quoted(&shipping.label)))
                 } }
             }
             div { dt { "Total" } dd { b { (money(&request.total)) } @if request.kind == RequestKind::Purchase { ", sem o frete" } } }

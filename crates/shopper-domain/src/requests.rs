@@ -155,6 +155,8 @@ pub struct RequestContent {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Change {
+    /// The words that say what is sold.
+    Title,
     Price,
     Seller,
     Condition,
@@ -177,10 +179,7 @@ impl RequestContent {
 
     /// No longer to be had in the store.
     pub fn is_gone(&self) -> bool {
-        !matches!(
-            self.availability,
-            Availability::Available | Availability::Unknown
-        )
+        self.availability.is_gone()
     }
 
     /// What the yes is given to. When the price was read is not part of it.
@@ -198,6 +197,9 @@ impl RequestContent {
     /// and did not before.
     pub fn changes(&self, now: &Self) -> Vec<Change> {
         let mut found = Vec::new();
+        if !same_title(&self.title, &now.title) {
+            found.push(Change::Title);
+        }
         if now.unit_price.currency() != self.unit_price.currency()
             || now.unit_price.minor_units() > self.unit_price.minor_units()
         {
@@ -226,6 +228,16 @@ impl RequestContent {
         }
         found
     }
+}
+
+/// A list may cut a title that the page of the offer has whole. Any other
+/// difference, also of one word more, is another thing for sale.
+fn same_title(was: &str, is: &str) -> bool {
+    let (was, is) = (matching_key(was), matching_key(is));
+    was == is
+        || was
+            .strip_suffix("...")
+            .is_some_and(|start| !start.is_empty() && is.starts_with(start.trim_end()))
 }
 
 /// Something the tools gave to an agent shortly before it asked.
@@ -563,6 +575,11 @@ mod tests {
         assert!(later(|_| {}).is_empty());
         assert!(later(|now| now.unit_price = brl(9_000)).is_empty());
         assert!(later(|now| now.seller = None).is_empty());
+        assert!(later(|now| now.title = " snes ".into()).is_empty());
+        assert_eq!(
+            later(|now| now.title = "SNES, só a caixa".into()),
+            [Change::Title]
+        );
         assert_eq!(later(|now| now.unit_price = brl(10_001)), [Change::Price]);
         assert_eq!(
             later(|now| now.seller = Some(Seller {
@@ -583,6 +600,21 @@ mod tests {
             later(|now| now.price_kind = PriceKind::Pix),
             [Change::PriceKind]
         );
+    }
+
+    #[test]
+    fn a_title_cut_by_a_list_is_the_one_its_page_has_whole() {
+        assert!(same_title(
+            "SNES usado com…",
+            "SNES usado com dois controles"
+        ));
+        assert!(same_title(
+            "SNES usado ...",
+            "Snes usado com dois controles"
+        ));
+        assert!(!same_title("SNES usado…", "Capa para SNES usado"));
+        assert!(!same_title("…", "Capa"));
+        assert!(!same_title("SNES usado", "SNES usado, só a caixa"));
     }
 
     #[test]
