@@ -352,6 +352,82 @@ impl RequestRepository for SqliteStore {
         .map_err(db)
     }
 
+    async fn agent_requests_since(
+        &self,
+        person: &PersonId,
+        agent: &TokenId,
+        since: OffsetDateTime,
+    ) -> Result<usize, DomainError> {
+        let row = sqlx::query(
+            "SELECT COUNT(*) AS made FROM action_requests
+             WHERE person_id = ?1 AND agent_id = ?2 AND created_at >= ?3",
+        )
+        .bind(person.as_str())
+        .bind(agent.as_str())
+        .bind(to_rfc(since))
+        .fetch_one(self.pool())
+        .await
+        .map_err(db)?;
+        let made: i64 = row.try_get("made").map_err(db)?;
+        Ok(usize::try_from(made).unwrap_or(0))
+    }
+
+    async fn equal_requests(
+        &self,
+        person: &PersonId,
+        identity: &str,
+    ) -> Result<usize, DomainError> {
+        let row = sqlx::query(
+            "SELECT COUNT(*) AS made FROM action_requests
+             WHERE person_id = ?1 AND identity = ?2",
+        )
+        .bind(person.as_str())
+        .bind(identity)
+        .fetch_one(self.pool())
+        .await
+        .map_err(db)?;
+        let made: i64 = row.try_get("made").map_err(db)?;
+        Ok(usize::try_from(made).unwrap_or(0))
+    }
+
+    async fn first_request_with_identity(
+        &self,
+        person: &PersonId,
+        identity: &str,
+    ) -> Result<Option<RequestId>, DomainError> {
+        let row = sqlx::query(
+            "SELECT id FROM action_requests
+             WHERE person_id = ?1 AND identity = ?2
+             ORDER BY created_at ASC, rowid ASC LIMIT 1",
+        )
+        .bind(person.as_str())
+        .bind(identity)
+        .fetch_optional(self.pool())
+        .await
+        .map_err(db)?;
+        row.map(|row| RequestId::parse(text(&row, "id")?))
+            .transpose()
+    }
+
+    async fn hold_request(
+        &self,
+        person: &PersonId,
+        id: &RequestId,
+        until: OffsetDateTime,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "UPDATE action_requests SET held = 1, held_until = ?
+             WHERE id = ? AND person_id = ? AND state = 'cancelled'",
+        )
+        .bind(to_rfc(until))
+        .bind(id.as_str())
+        .bind(person.as_str())
+        .execute(self.pool())
+        .await
+        .map_err(db)?;
+        Ok(())
+    }
+
     async fn expire_requests(
         &self,
         now: OffsetDateTime,

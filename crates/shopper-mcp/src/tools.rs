@@ -269,6 +269,9 @@ pub async fn call_tool(
         "pause_watch" => watches::pause_watch(engine, principal, arguments).await,
         "delete_watch" => watches::delete_watch(engine, principal, arguments).await,
         "request_purchase" => requests::request_purchase(engine, principal, arguments).await,
+        "request_ask_question" => {
+            requests::request_ask_question(engine, principal, arguments).await
+        }
         "cancel_request" => requests::cancel_request(engine, principal, arguments).await,
         "list_requests" => requests::list_requests(engine, principal, arguments).await,
         "get_request" => requests::get_request(engine, principal, arguments).await,

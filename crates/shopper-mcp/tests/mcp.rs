@@ -203,6 +203,7 @@ async fn handshake_lists_scoped_tools_with_truthful_annotations() {
         "pause_watch",
         "delete_watch",
         "request_purchase",
+        "request_ask_question",
         "cancel_request",
         "list_requests",
         "get_request",
@@ -1012,6 +1013,7 @@ async fn asking() -> (Harness, String) {
                 Scope::HistoryRead,
                 Scope::RequestsRead,
                 Scope::BuyRequest,
+                Scope::AskRequest,
             ],
         )
         .await
@@ -1092,6 +1094,40 @@ async fn an_agent_asks_for_a_purchase_and_only_reads_what_became_of_it() {
     assert_eq!(facts[0]["operation"], "request.cancel");
     assert_eq!(facts[1]["operation"], "request.create");
     assert_eq!(facts[1]["by"], "assistente");
+}
+
+#[tokio::test]
+async fn an_agent_asks_a_question_by_hand_and_personal_data_is_refused() {
+    let (h, token) = asking().await;
+    let id = listing(&h, &token, "snes-2").await;
+    let bad = json!({
+        "listing_id": id,
+        "question": "Ligue (21) 99999-0000",
+        "idempotency_key": "q-bad"
+    });
+    let refused = call_tool(&h.router, &token, "request_ask_question", bad).await;
+    assert_eq!(refused["result"]["isError"], true);
+    assert_eq!(
+        refused["result"]["structuredContent"]["code"],
+        "personal_data_in_text"
+    );
+    let ask = json!({
+        "listing_id": id,
+        "question": "Acompanha a fonte original?",
+        "reason": "Dúvida sobre o anúncio.",
+        "idempotency_key": "q-1"
+    });
+    let made = call_tool(&h.router, &token, "request_ask_question", ask).await;
+    let made = ok_result(&made);
+    assert_eq!(made["structuredContent"]["kind"], "ask");
+    assert_eq!(
+        made["structuredContent"]["offer"]["text"],
+        "Acompanha a fonte original?"
+    );
+    assert!(made["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("Nothing was sent to the store"));
 }
 
 #[tokio::test]

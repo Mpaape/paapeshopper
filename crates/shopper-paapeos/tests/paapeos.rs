@@ -115,6 +115,11 @@ fn auth() -> (&'static str, String) {
 #[test]
 fn manifest_is_valid_and_declares_the_documented_contract() {
     let manifest = Manifest::from_toml(shopper_paapeos::MANIFEST_TOML).unwrap();
+    assert!(shopper_paapeos::MANIFEST_TOML.contains("determinística"));
+    assert!(shopper_paapeos::MANIFEST_TOML.contains("preço"));
+    for word in ["(s)", "(es)", "(fixture)", "example.invalid", "candidat"] {
+        assert!(!shopper_paapeos::MANIFEST_TOML.contains(word), "{word}");
+    }
     assert_eq!(manifest.app.id.as_str(), "paapeshopper");
     assert_eq!(manifest.app.section.as_str(), "shopping");
     assert_eq!(manifest.app.places.len(), 4);
@@ -220,7 +225,9 @@ async fn screens_show_no_personal_data_without_a_person_and_real_data_with_one()
     let rows = blocks[1]["rows"].as_array().unwrap();
     assert_eq!(rows.len(), 1);
     assert!(rows[0].to_string().contains("4 de 4 ligadas"));
-    assert!(sources.to_string().contains("(fixture)"));
+    for word in ["(fixture)", "example.invalid", "sintétic", "candidat"] {
+        assert!(!sources.to_string().contains(word), "{word}");
+    }
 
     // With a person: empty explore/favorites/monitors render hero + notice.
     let person_headers = [
@@ -339,6 +346,53 @@ async fn screens_show_no_personal_data_without_a_person_and_real_data_with_one()
     let blocks = explore["blocks"].as_array().unwrap();
     assert_eq!(blocks[0]["type"], "form");
     assert!(!explore.to_string().contains(WEB_BASE));
+}
+
+#[tokio::test]
+async fn an_empty_monitors_screen_leads_to_creating_one() {
+    let h = harness_at("https://shopper.example.org").await;
+    let bearer = auth();
+    let headers = [
+        ("authorization", bearer.1.as_str()),
+        ("x-paapeos-person", "ana"),
+        ("x-paapeos-role", "member"),
+        ("x-paapeos-version", "0.18.1"),
+    ];
+    for screen in ["favorites", "monitors"] {
+        let (status, body) = call(
+            &h.router,
+            Method::GET,
+            &format!("/paapeos/v1/screens/{screen}"),
+            &headers,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let text = body.to_string();
+        for word in ["(s)", "(es)", "(fixture)", "example.invalid", "candidat"] {
+            assert!(!text.contains(word), "{screen}: {word} in {text}");
+        }
+    }
+    let (_, monitors) = call(
+        &h.router,
+        Method::GET,
+        "/paapeos/v1/screens/monitors",
+        &headers,
+        None,
+    )
+    .await;
+    let text = monitors.to_string();
+    assert!(!text.contains("interface do PaapeShopper"), "{text}");
+    let card = monitors["blocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|block| block["type"] == "cards" && block["cards"][0]["url"].is_string())
+        .expect("link to create a monitor");
+    assert_eq!(
+        card["cards"][0]["url"],
+        "https://shopper.example.org/monitors#novo"
+    );
 }
 
 #[tokio::test]

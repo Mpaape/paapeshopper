@@ -156,6 +156,27 @@ impl Engine {
         Ok(waiting.into_iter().map(|request| request.id).collect())
     }
 
+    /// What waits, with the oldest request of the same thing as the key of
+    /// its notice: asking the same thing again does not notify again.
+    pub async fn waiting_notices(
+        &self,
+        person: &PersonId,
+    ) -> Result<Vec<(RequestId, RequestId)>, EngineError> {
+        self.end_what_expired().await?;
+        let waiting = self.waiting_of(person).await?;
+        let mut notices = Vec::with_capacity(waiting.len());
+        for request in waiting {
+            let key = self
+                .repo
+                .first_request_with_identity(person, &request.identity)
+                .await
+                .map_err(EngineError::from)?
+                .unwrap_or_else(|| request.id.clone());
+            notices.push((key, request.id));
+        }
+        Ok(notices)
+    }
+
     pub async fn my_requests(&self, me: &PersonAtPage) -> Result<Vec<ActionRequest>, EngineError> {
         self.end_what_expired().await?;
         self.repo
@@ -412,10 +433,14 @@ impl Engine {
         id: &RequestId,
         paid: bool,
     ) -> Result<bool, EngineError> {
-        let (to, operation) = if paid {
-            (RequestState::Done, "request.paid")
-        } else {
-            (RequestState::Undone, "request.not_bought")
+        let request = self.request_of(me.id(), id).await?;
+        let (to, operation) = match (paid, request.kind) {
+            (true, RequestKind::Purchase) => (RequestState::Done, "request.paid"),
+            (false, RequestKind::Purchase) => (RequestState::Undone, "request.not_bought"),
+            (true, RequestKind::Ask) => (RequestState::Done, "request.sent"),
+            (false, RequestKind::Ask) => (RequestState::Undone, "request.not_sent"),
+            (true, RequestKind::Publish) => (RequestState::Done, "request.done"),
+            (false, RequestKind::Publish) => (RequestState::Undone, "request.not_done"),
         };
         self.end_mine(me, id, &[RequestState::Opened], to, operation)
             .await

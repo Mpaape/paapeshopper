@@ -11,6 +11,7 @@ use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::requests::{ReadBefore, RequestState};
 use shopper_domain::{ListingDraft, ListingId, RequestId, SourceId};
 use shopper_engine::requests::PurchaseAsk;
+use shopper_engine::requests::QuestionAsk;
 use shopper_engine::{Engine, EngineConfig, FixedClock};
 use shopper_sources::fixture::FixtureFetcher;
 use shopper_sources::Registry;
@@ -294,6 +295,12 @@ async fn a_person_reads_the_facts_says_yes_and_gets_the_link() {
         assert!(history.contains(step), "{step}");
     }
     assert!(!history.contains("confirme já"));
+    assert!(
+        history.contains("<time datetime=\"2026-12-27T"),
+        "{history}"
+    );
+    assert!(history.contains("data-label=\"Resultado\""), "{history}");
+    assert!(!history.contains(" UTC"), "{history}");
     let export = s.page(ana, "/history/export?kind=request").await;
     let facts: serde_json::Value = serde_json::from_str(&export).unwrap();
     assert_eq!(facts.as_array().unwrap().len(), 3);
@@ -304,6 +311,37 @@ async fn a_person_reads_the_facts_says_yes_and_gets_the_link() {
     assert_eq!(all["requests"][0]["state"], "done");
     assert!(all["requests"][0]["content"].get("seller").is_none());
     assert_eq!(all["limits"]["per_purchase"]["minor_units"], 30_000);
+}
+
+#[tokio::test]
+async fn a_question_shows_the_text_to_copy_and_the_listing_to_open() {
+    let s = shop(true).await;
+    let agent = s.ready().await;
+    let offer = s.offer("SNES usado com dois controles", 22_000).await;
+    let asked = s
+        .engine
+        .request_ask_question(
+            &agent,
+            QuestionAsk {
+                listing_id: offer,
+                question: "Acompanha a fonte original?".into(),
+                reason: Some("Dúvida sobre o anúncio.".into()),
+            },
+        )
+        .await
+        .unwrap();
+    let id = asked.request().id.clone();
+    let html = s.page(As::Person("ana"), &format!("/requests/{id}")).await;
+    for part in [
+        "Perguntar ao vendedor em Loja Exemplo",
+        "A pergunta para o vendedor",
+        "Acompanha a fonte original?",
+        "data-copy=\"question-text\"",
+        "Abrir o anúncio",
+        "https://loja-exemplo.example.invalid/item/snes-2",
+    ] {
+        assert!(html.contains(part), "{part} is not in {html}");
+    }
 }
 
 #[tokio::test]

@@ -18,7 +18,7 @@ use shopper_domain::normalize::is_unseen;
 use shopper_domain::ports::{ActivityQuery, AuditEntry};
 use shopper_domain::requests::{
     ActionRequest, Change, Limit, Limits, ReadBefore, RequestBody, RequestContent, RequestKind,
-    RequestRules, RequestState,
+    RequestRules, RequestState, MAX_REQUESTS_PER_AGENT_DAY,
 };
 use shopper_domain::{Money, RequestId, SourceId, TokenId};
 use shopper_engine::activity::{doer, Doer, ACTIVITY_KINDS};
@@ -34,7 +34,8 @@ use time::OffsetDateTime;
 use crate::ask::Ask;
 use crate::caller::{session, Caller};
 use crate::shell::{
-    ago, availability_name, condition_name, count, icon, layout, moment, money, until, Frame, Shell,
+    ago, availability_name, condition_name, count, icon, layout, local_time, money, until, Frame,
+    Shell,
 };
 use crate::{
     forbidden_page, html_response, not_found_page, pages, parse_brl, redirect, shell_for, to_login,
@@ -50,12 +51,13 @@ const READER: [Scope; 4] = [
 ];
 /// What the one that also asks holds besides. Scopes without a tool yet are
 /// not given: they would begin to count by themselves in a later release.
-const ASSISTANT: [Scope; 6] = [
+const ASSISTANT: [Scope; 7] = [
     Scope::HistoryRead,
     Scope::FavoritesRead,
     Scope::FavoritesWrite,
     Scope::RequestsRead,
     Scope::BuyRequest,
+    Scope::AskRequest,
     Scope::DraftsWrite,
 ];
 
@@ -219,11 +221,16 @@ fn state_words(request: &ActionRequest) -> (&'static str, &'static str) {
         RequestState::Changed => ("bad", "Mudou e espera você"),
         RequestState::Confirmed => ("good", "Confirmado, começa em instantes"),
         RequestState::Running => ("good", "Em andamento"),
+        RequestState::Opened if request.kind == RequestKind::Ask => {
+            ("bad", "Falta dizer se você enviou")
+        }
         RequestState::Opened => ("bad", "Falta dizer se você pagou"),
         RequestState::Done if request.kind == RequestKind::Purchase => {
             ("good", "Comprado por você")
         }
+        RequestState::Done if request.kind == RequestKind::Ask => ("good", "Pergunta enviada"),
         RequestState::Done => ("good", "Feito"),
+        RequestState::Undone if request.kind == RequestKind::Ask => ("off", "Pergunta não enviada"),
         RequestState::Undone => ("off", "Não comprado"),
         RequestState::Failed => ("bad", "Falhou"),
         RequestState::Uncertain => ("bad", "Não se sabe se foi feito"),
@@ -246,6 +253,7 @@ fn sentence(request: &ActionRequest, store: &str) -> String {
                 count(quantity, "unidade", "unidades")
             )
         }
+        RequestKind::Ask => format!("Perguntar ao vendedor em {store}"),
         RequestKind::Publish => format!("Publicar 1 anúncio em {store}"),
     }
 }
@@ -448,8 +456,25 @@ fn request_page(
                 (difference(page, body))
                 (facts(shell, me, request, body, page.now.as_ref()))
                 @if let Some(text) = &body.content.text {
-                    h2 { "O texto que será publicado" }
-                    p.description { (text) }
+                    @if request.kind == RequestKind::Ask {
+                        h2 { "A pergunta para o vendedor" }
+                        div.copyable {
+                            label for="question-text" { "Texto para copiar" }
+                            textarea id="question-text" readonly rows="3" { (text) }
+                            button.quiet-button type="button" data-copy="question-text" { "Copiar" }
+                        }
+                        p.muted { "Copie o texto, abra o anúncio na loja e envie a pergunta por lá. Nada é enviado daqui." }
+                        @if let Some(url) = &body.content.url {
+                            a.main-button href=(url.as_str()) rel="noopener noreferrer nofollow" target="_blank" {
+                                "Abrir o anúncio" (icon("open"))
+                            }
+                        } @else if let Some(id) = &request.listing_id {
+                            a.main-button href=(format!("/listings/{id}")) { "Abrir o anúncio" (icon("open")) }
+                        }
+                    } @else {
+                        h2 { "O texto que será publicado" }
+                        p.description { (text) }
+                    }
                 }
                 (answer(shell, page, &body.content, searches))
                 (origin(shell, request, body))
@@ -548,20 +573,22 @@ fn facts(
             }
             div { dt { "Condição" } dd { (condition_name(content.condition.as_str())) } }
             @if let Some(variant) = &content.variant { div { dt { "Variação" } dd { (quoted(variant)) } } }
-            div { dt { "Preço" } dd { (money(&content.unit_price)) @if let Some(note) = note { " " (note) } } }
-            div { dt { "Quantidade" } dd { (content.quantity) } }
-            @if request.kind == RequestKind::Purchase {
-                div { dt { "Frete" } dd.quiet[shipping.is_none()] {
-                    (shipping.map_or_else(|| "Não informado pela loja".to_owned(), |shipping| quoted(&shipping.label)))
-                } }
+            @if request.kind != RequestKind::Ask {
+                div { dt { "Preço" } dd { (money(&content.unit_price)) @if let Some(note) = note { " " (note) } } }
+                div { dt { "Quantidade" } dd { (content.quantity) } }
+                @if request.kind == RequestKind::Purchase {
+                    div { dt { "Frete" } dd.quiet[shipping.is_none()] {
+                        (shipping.map_or_else(|| "Não informado pela loja".to_owned(), |shipping| quoted(&shipping.label)))
+                    } }
+                }
+                div { dt { "Total" } dd { b { (money(&request.total)) } @if request.kind == RequestKind::Purchase { ", sem o frete" } } }
             }
-            div { dt { "Total" } dd { b { (money(&request.total)) } @if request.kind == RequestKind::Purchase { ", sem o frete" } } }
         }
         @if let Some(now) = cheaper { p.notice data-good="true" { "O preço baixou para " (money(&now.unit_price)) " desde o pedido." } }
         @if request.kind == RequestKind::Purchase && request.state.waits() {
             @match now {
                 Some(now) => p.muted { "Preço conferido na loja " (ago(shell.now, now.read_at)) "." },
-                None => p.problem { "Preço de " (moment(Some(content.read_at))) ". Não deu para conferir agora: confira na loja antes de pagar." },
+                None => p.problem { "Preço de " (local_time(Some(content.read_at))) ". Não deu para conferir agora: confira na loja antes de pagar." },
             }
         }
     }
@@ -575,6 +602,7 @@ fn limit_words(limit: Limit) -> &'static str {
         Limit::Store => "Esta loja não está nos seus limites.",
         Limit::Seller => "Você recusa este vendedor.",
         Limit::Waiting => "Já há pedidos demais esperando.",
+        Limit::PerDay => "Cada agente pode fazer até cinco pedidos por dia.",
     }
 }
 
@@ -590,6 +618,9 @@ fn answer(shell: &Shell, page: &RequestPage, content: &RequestContent, searches:
             @else {
                 p { "Cabe nos seus limites." }
                 @if request.kind.acts_by_itself() { p.muted { "Depois do sim você tem 1 minuto para cancelar." } }
+                @else if request.kind == RequestKind::Ask {
+                    p.muted { "Nada é enviado daqui: copie a pergunta, abra o anúncio e envie você na loja." }
+                }
                 @else { p.muted { "Confirmar mostra o link do anúncio. Nada é comprado aqui: só há compra se você pagar na loja." } }
                 form.fields method="post" action=(to) {
                     input type="hidden" name="_csrf" value=(shell.csrf);
@@ -609,6 +640,14 @@ fn answer(shell: &Shell, page: &RequestPage, content: &RequestContent, searches:
             p { "Começa " (request.runs_at.map_or_else(|| "em instantes".to_owned(), |at| until(shell.now, at))) "." }
             (button_form(shell, &to, "take_back", "Cancelar", true))
         },
+        RequestState::Opened if request.kind == RequestKind::Ask => html! {
+            p.muted { "Copie a pergunta, abra o anúncio na loja e envie por lá. Depois diga se enviou." }
+            h2 { "Você enviou a pergunta?" }
+            div.side-by-side {
+                (button_form(shell, &to, "paid", "Enviei", false))
+                (button_form(shell, &to, "not_bought", "Não enviei", false))
+            }
+        },
         RequestState::Opened => html! {
             @if let Some(url) = &content.url {
                 a.main-button href=(url.as_str()) rel="noopener noreferrer nofollow" target="_blank" {
@@ -624,6 +663,12 @@ fn answer(shell: &Shell, page: &RequestPage, content: &RequestContent, searches:
                 (button_form(shell, &to, "paid", "Paguei", false))
                 (button_form(shell, &to, "not_bought", "Não comprei", false))
             }
+        },
+        RequestState::Done if request.kind == RequestKind::Ask => html! {
+            p.muted { "Pergunta enviada por você na loja. Nada mais é feito aqui." }
+        },
+        RequestState::Undone if request.kind == RequestKind::Ask => html! {
+            p.muted { "A pergunta não foi enviada." }
         },
         RequestState::Done if request.kind == RequestKind::Purchase => html! {
             p.muted { "Cancelar ou devolver é com a loja, na sua conta de lá. Nenhum agente pode pedir o mesmo anúncio por 7 dias." }
@@ -800,6 +845,10 @@ fn standing(shell: &Shell, rules: &RequestRules, spent: i64) -> Html {
                 h2 { "O que passa a valer " (until(shell.now, *from)) }
                 (limits_list(shell, next))
                 p.muted { "Se não foi você, use Parar tudo, em Pedidos, que não pede código. Depois revogue a sessão no paapeOS." }
+            }
+            p.muted {
+                "Cada agente pode fazer até " b { (MAX_REQUESTS_PER_AGENT_DAY) }
+                " pedidos por dia, inclusive os cancelados e os recusados. Pedir de novo a mesma coisa não avisa de novo."
             }
         }
     }
@@ -1035,7 +1084,7 @@ async fn agents_page(
                 label { span { "Nome do agente" } input type="text" name="label" maxlength="80" required autocomplete="off"; }
                 label { span { "O que ele pode" } select name="profile" {
                     option value="reader" { "Leitor: lojas, anúncios e monitores" }
-                    option value="assistant" { "Assistente: também favoritos, histórico, rascunhos de venda e pedir compras a você" }
+                    option value="assistant" { "Assistente: também favoritos, histórico, rascunhos de venda e pedir compras e perguntas a você" }
                 } }
                 (code_field())
                 button.main-button.own-width type="submit" { "Criar token" }
@@ -1071,6 +1120,7 @@ fn last_use(shell: &Shell, token: &TokenRecord) -> Html {
 fn agent_row(shell: &Shell, token: &TokenRecord) -> Html {
     let may: Vec<&str> = [
         (Scope::BuyRequest, "pede compras a você"),
+        (Scope::AskRequest, "pede perguntas ao vendedor"),
         (Scope::DraftsWrite, "prepara rascunhos de venda"),
     ]
     .into_iter()
@@ -1200,6 +1250,10 @@ fn operation_name(operation: &str) -> &str {
         "request.end" => "Pedido terminou",
         "request.paid" => "Compra paga na loja",
         "request.not_bought" => "Não comprado",
+        "request.sent" => "Pergunta enviada",
+        "request.not_sent" => "Pergunta não enviada",
+        "request.done" => "Feito",
+        "request.not_done" => "Não feito",
         "request.stop" => "Tudo parado",
         "request.resume" => "Pedidos ligados de novo",
         "draft.create" => "Rascunho criado",
@@ -1236,6 +1290,8 @@ fn result_name(result: &str) -> &str {
         "running" => "Em andamento",
         "done" => "Feito",
         "undone" => "Não comprado",
+        "sent" => "Pergunta enviada",
+        "not_sent" => "Pergunta não enviada",
         "refused" => "Recusado",
         "expired" => "Venceu",
         "cancelled" => "Cancelado",
@@ -1309,23 +1365,23 @@ pub(crate) async fn history(
 
 fn facts_table(shell: &Shell, facts: &[AuditEntry]) -> Html {
     html! {
-        div.scroll { table.data {
+        div.scroll { table.data.history {
             thead { tr { th { "Quando" } th { "O quê" } th { "Quem" } th { "Loja" } th { "Resultado" } } }
             tbody {
                 @for fact in facts {
                     @let request = fact.target.as_deref().filter(|id| RequestId::parse(id).is_ok());
                     tr {
-                        td { (moment(Some(fact.created_at))) }
-                        td {
+                        td data-label="Quando" { (local_time(Some(fact.created_at))) }
+                        td data-label="O quê" {
                             @match request {
                                 Some(id) => a href=(format!("/requests/{id}")) { (operation_name(&fact.operation)) },
                                 None => (operation_name(&fact.operation)),
                             }
                             @if let (Doer::Person, Some(agent)) = (doer(fact), &fact.agent) { ": " (quoted(agent)) }
                         }
-                        td { @match doer(fact) { Doer::Agent(agent) => { "Agente " (quoted(agent)) }, Doer::Person => "Você", Doer::Itself => "PaapeShopper" } }
-                        td { @match &fact.source_id { Some(id) => (shell.store(id)), None => "—" } }
-                        td { (result_name(&fact.result)) }
+                        td data-label="Quem" { @match doer(fact) { Doer::Agent(agent) => { "Agente " (quoted(agent)) }, Doer::Person => "Você", Doer::Itself => "PaapeShopper" } }
+                        td data-label="Loja" { @match &fact.source_id { Some(id) => (shell.store(id)), None => "—" } }
+                        td data-label="Resultado" { (result_name(&fact.result)) }
                     }
                 }
             }

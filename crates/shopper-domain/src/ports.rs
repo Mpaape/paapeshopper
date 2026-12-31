@@ -250,6 +250,29 @@ pub trait RequestRepository: Send + Sync {
         since: OffsetDateTime,
         without: Option<&RequestId>,
     ) -> Result<i64, DomainError>;
+    /// How many requests one agent made since then, in any state.
+    async fn agent_requests_since(
+        &self,
+        person: &PersonId,
+        agent: &TokenId,
+        since: OffsetDateTime,
+    ) -> Result<usize, DomainError>;
+    /// How many requests the person already made with this identity.
+    async fn equal_requests(&self, person: &PersonId, identity: &str)
+        -> Result<usize, DomainError>;
+    /// The oldest request with this identity, for one notice only.
+    async fn first_request_with_identity(
+        &self,
+        person: &PersonId,
+        identity: &str,
+    ) -> Result<Option<RequestId>, DomainError>;
+    /// Keeps a request from being asked again until the given moment.
+    async fn hold_request(
+        &self,
+        person: &PersonId,
+        id: &RequestId,
+        until: OffsetDateTime,
+    ) -> Result<(), DomainError>;
     /// Ends what waited too long and returns it.
     async fn expire_requests(&self, now: OffsetDateTime)
         -> Result<Vec<ActionRequest>, DomainError>;

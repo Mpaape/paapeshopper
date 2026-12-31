@@ -7,7 +7,7 @@ manifest_version = 1
 
 [app]
 id = "paapeshopper"
-version = "0.7.0"
+version = "0.8.0"
 name = "PaapeShopper"
 names = { pt = "PaapeShopper", es = "PaapeShopper" }
 summary = "Deterministic marketplace search, favorites and price monitors."
@@ -58,7 +58,7 @@ placement = "screen"
 title = "Monitors"
 titles = { pt = "Monitores", es = "Monitores" }
 screen = "monitors"
-blocks = ["hero", "table", "notice"]
+blocks = ["hero", "table", "cards", "notice"]
 refresh_seconds = 30
 
 [[widgets]]

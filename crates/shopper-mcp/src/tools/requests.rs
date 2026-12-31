@@ -1,9 +1,11 @@
 use super::*;
 use shopper_domain::ports::{ActivityQuery, AuditEntry};
-use shopper_domain::requests::{ActionRequest, RequestState, MAX_QUANTITY, MAX_REASON_CHARS};
+use shopper_domain::requests::{
+    ActionRequest, RequestState, MAX_QUANTITY, MAX_QUESTION_CHARS, MAX_REASON_CHARS,
+};
 use shopper_domain::{ErrorCode, ListingId, RequestId, SourceId};
 use shopper_engine::activity::{doer, Doer, ACTIVITY_KINDS};
-use shopper_engine::requests::{Asked, PurchaseAsk};
+use shopper_engine::requests::{Asked, PurchaseAsk, QuestionAsk};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
@@ -34,6 +36,23 @@ pub(super) fn specs() -> Vec<Spec> {
                     "idempotency_key": idempotency_prop()
                 },
                 "required": ["listing_id", "idempotency_key"],
+                "additionalProperties": false
+            }),
+        },
+        Spec {
+            name: "request_ask_question",
+            title: "Ask the person to ask the seller a question",
+            description: "Create a request for the person to ask the seller one question about an offer. Nothing is sent to a store: the person copies the text, opens the offer and sends it to the seller by hand. Only a listing_id this server gave is accepted. The question has at most 500 characters and no personal data (telephone, e-mail, document, address, link, CEP or Pix key), and the same question on the same listing is refused after three times. With five requests a day per agent, the sixth is refused. Refusals have a code: limit_exceeded, outside_hours, personal_data_in_text, not_allowed_by_store, requests_stopped.",
+            scope: Scope::AskRequest, read_only: false, destructive: false, idempotent: true, open_world: false,
+            input: json!({
+                "type": "object",
+                "properties": {
+                    "listing_id": { "type": "string" },
+                    "question": { "type": "string", "minLength": 1, "maxLength": MAX_QUESTION_CHARS, "description": "The question, in plain words. The person can copy it and remove anything they do not want to send" },
+                    "reason": { "type": "string", "maxLength": MAX_REASON_CHARS, "description": "Why, in plain words. Shown to the person as what the agent says, apart from the facts" },
+                    "idempotency_key": idempotency_prop()
+                },
+                "required": ["listing_id", "question", "idempotency_key"],
                 "additionalProperties": false
             }),
         },
@@ -105,6 +124,17 @@ struct PurchaseArgs {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct QuestionArgs {
+    listing_id: ListingId,
+    #[serde(alias = "text")]
+    question: String,
+    #[serde(default)]
+    reason: Option<String>,
+    idempotency_key: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CancelArgs {
     request_id: RequestId,
     idempotency_key: String,
@@ -157,6 +187,7 @@ fn view(request: &ActionRequest) -> Value {
         let content = &body.content;
         json!({
             "title": content.title,
+            "text": content.text,
             "url": content.url,
             "quantity": content.quantity,
             "unit_price": content.unit_price,
@@ -220,6 +251,47 @@ pub(super) async fn request_purchase(
     Ok(ok(
         request,
         "Request created. Nothing was done in the store. The person confirms it in paapeOS and pays in the store.",
+    ))
+}
+
+pub(super) async fn request_ask_question(
+    engine: &Arc<Engine>,
+    principal: &Principal,
+    arguments: Value,
+) -> Result<Value, ToolError> {
+    let body = arguments.clone();
+    let args: QuestionArgs = parse_args(arguments)?;
+    let ask = QuestionAsk {
+        listing_id: args.listing_id,
+        question: args.question,
+        reason: args.reason,
+    };
+    let duplicate = ErrorCode::DuplicateRequest.http_status();
+    let (status, request) = engine
+        .idempotent::<Value, _, _>(
+            &principal.person_id,
+            "mcp_request_ask_question",
+            Some(&args.idempotency_key),
+            &body,
+            || async {
+                Ok(match engine.request_ask_question(principal, ask).await? {
+                    Asked::Made(request) => (201, view(&request)),
+                    Asked::Already(request) => (duplicate, view(&request)),
+                })
+            },
+        )
+        .await?;
+    if status == duplicate {
+        let state = request["state"].as_str().unwrap_or_default().to_owned();
+        return Ok(json!({
+            "content": [{ "type": "text", "text": format!("duplicate_request: the same question was already asked for and is {state}. Nothing new was created; only the person can ask it again.") }],
+            "structuredContent": { "code": ErrorCode::DuplicateRequest, "request": request },
+            "isError": true
+        }));
+    }
+    Ok(ok(
+        request,
+        "Request created. Nothing was sent to the store. The person copies the question, opens the offer and sends it to the seller by hand.",
     ))
 }
 

@@ -407,11 +407,29 @@ pub fn date(at: OffsetDateTime) -> String {
     format!("{:02}/{:02}/{}", at.day(), u8::from(at.month()), at.year())
 }
 
-/// Date and time in UTC, named as such.
-pub fn moment(at: Option<OffsetDateTime>) -> String {
+/// A date and time a person reads in their own time zone. The server sends
+/// the moment in RFC 3339 and `app.js` shows it with the clock of the device;
+/// without a script the date and hour of the server stand.
+pub fn local_time(at: Option<OffsetDateTime>) -> Html {
+    let Some(at) = at else {
+        return html! { "—" };
+    };
+    let stamp = at
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap_or_default();
+    html! {
+        time datetime=(stamp) { (date(at)) " " (format!("{:02}:{:02}", at.hour(), at.minute())) }
+    }
+}
+
+/// A moment in RFC 3339, for an attribute or a machine.
+pub fn stamp(at: Option<OffsetDateTime>) -> String {
     at.map_or_else(
         || "—".to_owned(),
-        |at| format!("{} {:02}:{:02} UTC", date(at), at.hour(), at.minute()),
+        |at| {
+            at.format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default()
+        },
     )
 }
 
@@ -588,6 +606,19 @@ mod tests {
         ] {
             assert_eq!(until(now, at), text);
         }
+    }
+
+    #[test]
+    fn a_moment_is_sent_as_rfc3339_and_read_in_the_clock_of_the_reader() {
+        let text = local_time(Some(datetime!(2026-12-27 15:00 UTC))).into_string();
+        assert!(
+            text.contains("<time datetime=\"2026-12-27T15:00:00Z\">"),
+            "{text}"
+        );
+        assert!(text.contains("27/12/2026 15:00"), "{text}");
+        assert!(!text.contains("UTC"), "{text}");
+        assert!(APP_JS.contains("toLocaleString"));
+        assert!(APP_CSS.contains("table.data td::before"));
     }
 
     #[test]

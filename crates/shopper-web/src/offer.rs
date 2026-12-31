@@ -12,7 +12,7 @@ use shopper_engine::sellers::SellerView;
 use crate::ask::Ask;
 use crate::devices::{link_form, photo_src};
 use crate::shell::{
-    ago, availability_name, condition_name, count, date, heart, icon, layout, moment, money,
+    ago, availability_name, condition_name, count, date, heart, icon, layout, local_time, money,
     money_or_unknown, offer_card, place_name, price_lines, Frame, Shell,
 };
 
@@ -315,7 +315,7 @@ fn history(shell: &Shell, prices: &[Offer]) -> Html {
                     div.scroll {
                         table.data {
                             thead { tr { th { "Visto em" } th { "Preço" } th { "Tipo" } } }
-                            tbody { @for offer in prices.iter().rev() { tr { td { (moment(Some(offer.observed_at))) } td { (offer_money(offer)) } td { (kind_name(offer)) } } } }
+                            tbody { @for offer in prices.iter().rev() { tr { td data-label="Visto em" { (local_time(Some(offer.observed_at))) } td data-label="Preço" { (offer_money(offer)) } td data-label="Tipo" { (kind_name(offer)) } } } }
                         }
                     }
                 }
@@ -383,9 +383,9 @@ fn chart(line: &[&Offer]) -> Html {
     let one_day = first.observed_at.date() == last.observed_at.date();
     let when = |offer: &Offer| {
         if one_day {
-            moment(Some(offer.observed_at))
+            local_time(Some(offer.observed_at))
         } else {
-            date(offer.observed_at)
+            html! { (date(offer.observed_at)) }
         }
     };
     let mut path = format!("M{} {}", x(first), y(first));

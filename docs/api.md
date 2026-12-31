@@ -27,7 +27,7 @@ receive `401 unauthorized`.
 
 The token of an agent (`--agent`) works here and in MCP, opens no page, ends in
 90 days and holds neither `admin:sources` nor `accounts:manage`. Only it may hold
-`requests:read`, `buy:request` and the other scopes that will ask a person for
+`requests:read`, `buy:request`, `ask:request` and the other scopes that will ask a person for
 something; they open nothing in this API, where there is no route to ask, to
 confirm or to change a limit. The contacts a seller wrote are covered in what it
 reads about listings, and the letters nobody sees are left out. It reads the
