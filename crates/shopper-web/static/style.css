@@ -477,7 +477,8 @@ form:has(option[value="price_dropped"]:checked) label[data-for="price_dropped"] 
 .begin .main-button { justify-self: start; }
 .facts.state { display: flex; align-items: center; gap: 8px; }
 .selling textarea { width: 100%; padding: 12px 14px; border: 0; border-radius: var(--radius-s); background: var(--field); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge-lo); font: inherit; resize: vertical; }
-.selling input[type="file"] { padding: 10px 14px; }
+.selling input[type="file"] { padding: 6px; }
+.selling input::file-selector-button { min-height: 32px; margin-right: 12px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--hover); color: var(--ink); font: inherit; font-size: 14px; }
 .selling .block { scroll-margin-top: 96px; }
 .selling .block > .fields.in-line .quiet-button { justify-self: start; }
 .draft { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
@@ -491,7 +492,7 @@ form:has(option[value="price_dropped"]:checked) label[data-for="price_dropped"] 
 .missing a { display: flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: none; }
 .missing a::before { content: ""; flex: none; width: 8px; height: 8px; margin-right: 12px; border-radius: 50%; background: var(--warn); }
 .missing a:hover { text-decoration: underline; }
-.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; padding: 0; list-style: none; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(212px, 46%), 1fr)); gap: 16px 12px; padding: 0; list-style: none; }
 .shots li { display: grid; align-content: start; gap: 8px; }
 .shots .plate { border-radius: 16px; }
 .shots .plate img { padding: 0; object-fit: cover; mix-blend-mode: normal; }

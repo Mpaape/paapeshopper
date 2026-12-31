@@ -159,8 +159,8 @@ enum TokenCommand {
         scopes: String,
         /// The token of one agent: works for REST and MCP, opens no page and
         /// ends in 90 days. Name its scopes; it holds neither admin:sources
-        /// nor accounts:manage, and only it may hold requests:read and
-        /// buy:request
+        /// nor accounts:manage, and only it may hold requests:read,
+        /// buy:request and drafts:write
         #[arg(long, requires = "scopes")]
         agent: bool,
     },

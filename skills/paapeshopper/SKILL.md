@@ -43,7 +43,7 @@ Use `list_favorites`, `list_watches` and `list_alerts` for review. Only if reque
 A draft stays in PaapeShopper. The person finishes it on the page Vender and publishes it in the store by hand.
 
 - Ask the person for what you do not know: condition, defects, warranty, invoice, voltage. In `facts` state only what they told you. Each one waits for their confirmation; do not say that it is confirmed.
-- Call `suggest_price` with a short query of brand and model, and the condition. Report how many offers are comparable, and the middle half. When `middle` is `null`, say that there are too few to tell.
+- Call `suggest_price` with a short query of brand and model, and the condition. Report how many offers are comparable, and the middle half. When `middle` is `null`, say that there are too few to tell; asking again without the condition, say that the prices are of any condition.
 - Create the draft with `create_listing_draft` and change it with `update_listing_draft`. Leave telephones, addresses and links out of the text.
 - Send only photos the person gave you, to `POST /api/v1/drafts/{draft_id}/photos`.
 - Read `problems` and tell the person what is missing. Never say that something was published.

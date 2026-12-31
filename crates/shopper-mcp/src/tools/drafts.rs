@@ -54,7 +54,7 @@ pub(super) fn specs() -> Vec<Spec> {
         Spec {
             name: "suggest_price",
             title: "See what others ask",
-            description: "Search the stores and say what is asked now for offers like it: how many are comparable, lowest, highest, quartiles, median and examples with link and the moment each was seen. No guess: with fewer than five comparable offers middle is null, and that must be said. Give query, or draft_id to use the title and the condition of a draft; a short query of brand and model finds more. left_out says why the other offers are not counted.",
+            description: "Search the stores and say what is asked now for offers like it: how many are comparable, lowest, highest, quartiles, median and examples with link and the moment each was seen. No guess: with fewer than five comparable offers middle is null, and that must be said. Give query, or draft_id to use the title and the condition of a draft; a short query of brand and model finds more. Many stores do not state the condition: when too few do, ask again with query alone and say that the prices are of any condition. left_out says why the other offers are not counted.",
             scope: Scope::ListingsRead, read_only: true, destructive: false, idempotent: true, open_world: true,
             input: json!({
                 "type": "object",

@@ -60,7 +60,7 @@ fn said(word: Option<&str>) -> Html {
         "mudou" => (false, "Um agente mudou este rascunho depois que você abriu a página. Nada foi guardado. Confira e tente de novo."),
         "dados" => (false, "Nada foi guardado. Confira o preço, como 250,00, e o tamanho dos textos."),
         "foto" => (false, "Uma foto não pôde ser lida. Use JPEG ou PNG de até 15 MB."),
-        "cheio" => (false, "Não cabe mais. Apague um rascunho ou tire uma foto antes."),
+        "cheio" => (false, "Não cabe mais. Apague um rascunho ou remova uma foto antes."),
         _ => return html! {},
     };
     html! {
@@ -225,7 +225,7 @@ async fn market_for(
     asked: Option<&str>,
 ) -> Option<MarketPrices> {
     let condition = draft.body.condition();
-    match asked {
+    let market = match asked {
         Some(query) => engine
             .suggest_price(principal, query, condition, &[], MARKET_WAIT)
             .await
@@ -236,7 +236,18 @@ async fn market_for(
             .await
             .ok()
             .flatten(),
+    }?;
+    // Most stores do not say the condition. Too few that do leave the prices
+    // of all, and the page says that they are of all.
+    if market.condition.is_some() && market.middle.is_none() {
+        let all = engine.seen_prices(principal, &market.query, None).await;
+        if let Ok(Some(all)) = all {
+            if all.middle.is_some() {
+                return Some(all);
+            }
+        }
     }
+    Some(market)
 }
 
 fn fact_name(kind: FactKind) -> &'static str {
@@ -394,7 +405,7 @@ fn shot(shell: &Shell, draft: &SaleDraft, photo: &DraftPhoto, number: usize) -> 
             input type="hidden" name="photo" value=(photo.id);
             @if photo.origin.is_none() { (act("photo_mine", "Eu tirei")) (act("photo_allowed", "Tenho autorização")) }
             @else { a.quiet-button href=(src) download=(format!("foto-{number}.jpg")) { "Baixar" } }
-            (act("photo_out", "Tirar"))
+            (act("photo_out", "Remover"))
         }
     }
 }
@@ -511,7 +522,10 @@ fn market_part(
                 p.muted {
                     (count(market.comparable, "comparável", "comparáveis")) " de " (count(seen, "anúncio visto", "anúncios vistos"))
                     @if let Some(condition) = market.condition { ", só " (condition_name(condition.as_str()).to_lowercase()) }
-                    ". Ficam de fora outra condição, outras palavras, lances e parcelas."
+                    ". Ficam de fora outras palavras, lances e parcelas."
+                }
+                @if let (None, Some(condition)) = (market.condition, draft.body.condition()) {
+                    p.notice { "Poucas lojas dizem a condição: estes preços são de todas elas, não só de " (condition_name(condition.as_str()).to_lowercase()) "." }
                 }
                 @if !market.examples.is_empty() {
                     ul.rail.offers { @for card in &market.examples { (offer_card(card, shell, &here, false)) } }
