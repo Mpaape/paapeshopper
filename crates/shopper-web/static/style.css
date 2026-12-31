@@ -445,6 +445,11 @@ section.unconnected { margin-bottom: 28px; }
 .terms label.check input { width: 20px; height: 20px; margin: 0; }
 .terms label.check > span { font-size: 15px; color: var(--ink); }
 /* ---------- requests of agents ---------- */
+.panel.request { margin: 24px auto 0; }
+.side-by-side { display: flex; flex-wrap: wrap; gap: 8px; }
+.whole { white-space: nowrap; }
+.muted.intro { margin-bottom: 16px; }
+.own-width { justify-self: start; }
 .request .in-name { font-size: 18px; }
 .request .in-name b { font-size: 24px; }
 .request .said { display: grid; gap: 4px; padding: 12px 16px; border-radius: var(--radius-s); background: var(--field); }

@@ -415,6 +415,8 @@ async fn a_form_from_before_the_price_rose_is_refused_and_the_page_shows_the_dif
     assert!(html.contains("O preço era R$ 200,00 e agora é R$ 220,00."));
     let (_, went, _) = s.post("ana", &to, &old).await;
     assert_eq!(went, format!("{uri}?said=mudou"));
+    // Who sells came with the page of the offer, and was not in the list.
+    assert!(html.contains("“Loja Exemplo”"));
     let new = yes(&html);
     s.clock.advance(Duration::seconds(2));
     let (_, went, _) = s.post("ana", &to, &new).await;

@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use common::{build_registry, principal, repo_fixtures};
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::ports::{ActionRunner, ActivityQuery, Ran, Repository, RequestRepository};
-use shopper_domain::requests::{ActionRequest, Change, Limits, ReadBefore, RequestState};
+use shopper_domain::requests::{ActionRequest, Change, Limit, Limits, ReadBefore, RequestState};
 use shopper_domain::{
     Condition, Currency, ErrorCode, ListingDraft, ListingId, Money, RequestId, SourceId,
 };
@@ -290,6 +290,48 @@ async fn a_price_that_rose_takes_the_yes_back() {
     assert_eq!(body.content.unit_price, brl(22_000));
     assert_eq!(d.confirm(&id).await, Decision::Opened);
     assert_eq!(d.state(&id).await, RequestState::Opened);
+}
+
+#[tokio::test]
+async fn a_seller_told_only_by_the_page_of_the_offer_is_measured_and_shown() {
+    let d = desk(None).await;
+    let draft: ListingDraft = serde_json::from_value(serde_json::json!({
+        "native_id": "snes-2",
+        "title": "SNES usado com dois controles",
+        "url": "https://loja-exemplo.example.invalid/item/snes-2",
+        "price": { "currency": "BRL", "minor_units": 22_000 },
+        "price_kind": "fixed",
+        "condition": "used",
+    }))
+    .unwrap();
+    let offer = d
+        .repo
+        .record_listing(&store(), "public", &draft, d.engine.now(), "test")
+        .await
+        .unwrap()
+        .listing_id;
+    let refusing = Limits {
+        refused_sellers: ["loja exemplo".to_owned()].into(),
+        ..limits()
+    };
+    let set = d.engine.set_limits(&d.me, refusing, "").await.unwrap();
+    assert_eq!(set, LimitsSet::Now);
+    let asked = d.ask(&d.agent, &offer).await;
+    let (id, digest) = (asked.request().id.clone(), asked.request().digest.clone());
+    d.clock.advance(Duration::seconds(10));
+    let yes = Yes {
+        digest,
+        shown_at: Some(d.engine.now() - Duration::seconds(5)),
+        ..Yes::default()
+    };
+    let decision = d.engine.confirm_request(&d.me, &id, &yes).await.unwrap();
+    assert_eq!(decision, Decision::Changed, "it is not what was seen");
+    let page = d.engine.open_request(&d.me, &id).await.unwrap();
+    assert_eq!(page.request.state, RequestState::Waiting);
+    assert!(page.changes.is_empty());
+    assert!(page.request.body.unwrap().content.seller.is_some());
+    assert_eq!(page.limit, Some(Limit::Seller));
+    assert_eq!(d.confirm(&id).await, Decision::Limit(Limit::Seller));
 }
 
 #[tokio::test]

@@ -234,16 +234,29 @@ impl Engine {
         let Some(now) = now else {
             return Ok((request, None));
         };
-        if asked.changes(&now).is_empty() {
+        let same = asked.changes(&now).is_empty();
+        // A list seldom says who sells; the page of the offer does. The person
+        // says yes to it as well, and their limits may refuse it.
+        let told = asked.seller.is_none() && now.seller.is_some();
+        if same && !told {
             return Ok((request, Some(now)));
         }
+        let (state, content, before) = if same {
+            let content = RequestContent {
+                seller: now.seller.clone(),
+                ..asked.clone()
+            };
+            (request.state, content, body.before.clone())
+        } else {
+            (RequestState::Changed, now.clone(), Some(asked.clone()))
+        };
         let changed = ActionRequest {
-            state: RequestState::Changed,
-            total: now.total().map_err(EngineError::from)?,
-            digest: now.digest().map_err(EngineError::from)?,
+            state,
+            total: content.total().map_err(EngineError::from)?,
+            digest: content.digest().map_err(EngineError::from)?,
             body: Some(RequestBody {
-                content: now.clone(),
-                before: Some(asked.clone()),
+                content,
+                before,
                 ..body.clone()
             }),
             ..request.clone()
@@ -258,7 +271,9 @@ impl Engine {
             let request = self.request_of(me.id(), &request.id).await?;
             return Ok((request, Some(now)));
         }
-        self.note(&changed, None, "request.change", "changed").await;
+        if !same {
+            self.note(&changed, None, "request.change", "changed").await;
+        }
         Ok((changed, Some(now)))
     }
 

@@ -153,7 +153,7 @@ fn said(word: Option<&str>) -> Html {
         "valores" => (true, "Guardado."),
         "codigo-novo" => (true, "Código guardado."),
         "revogado" => (true, "Token revogado. O agente não entra mais."),
-        "mudou" => (false, "O anúncio mudou depois que você abriu esta página. Nada foi confirmado. Confira o que está abaixo."),
+        "mudou" => (false, "A loja informou outra coisa depois que você abriu esta página. Nada foi confirmado. Confira o que está abaixo."),
         "esgotou" => (false, "O anúncio não está mais disponível na loja. Nada foi confirmado."),
         "cedo" => (false, "O botão foi apertado rápido demais. Nada foi confirmado. Leia e confirme de novo."),
         "preco" => (false, "O preço digitado não é o do pedido. Nada foi confirmado."),
@@ -298,7 +298,7 @@ pub(crate) async fn list(
         div.page-head { h1 { "Pedidos" } p.tally { (count(yours.len(), "espera você", "esperam você")) } }
         (tabs("requests"))
         (said(query.said.as_deref()))
-        p.muted { "Um agente só pede. Nada acontece em uma loja sem você confirmar aqui, e o pagamento é sempre seu, na loja." }
+        p.muted.intro { "Um agente só pede. Nada acontece em uma loja sem você confirmar aqui, e o pagamento é sempre seu, na loja." }
         @if rules.limits_at(shell.now).is_none() {
             p.notice {
                 "Nenhum limite vale agora, então nenhum agente pode pedir nada. "
@@ -346,7 +346,7 @@ fn row(shell: &Shell, request: &ActionRequest) -> Html {
         li.watch.glass {
             i.dot data-tone=(tone) {}
             div.watch-what {
-                a href=(format!("/requests/{}", request.id)) { (sentence(request, &store)) " · " (money(&request.total)) }
+                a href=(format!("/requests/{}", request.id)) { (sentence(request, &store)) " · " span.whole { (money(&request.total)) } }
                 @if let Some(body) = &request.body { p { (quoted(&body.content.title)) } }
                 p { b { (state) } @if request.state.waits() { ", vence " (until(shell.now, request.expires_at)) } }
                 p.muted { "Pedido por " (who(request)) ", " (ago(shell.now, request.created_at)) }
@@ -607,7 +607,7 @@ fn answer(shell: &Shell, page: &RequestPage, content: &RequestContent, searches:
                 (money(&request.total)) ", sem o frete."
             }
             h2 { "Você comprou?" }
-            div.watch-acts {
+            div.side-by-side {
                 (button_form(shell, &to, "paid", "Paguei", false))
                 (button_form(shell, &to, "not_bought", "Não comprei", false))
             }
@@ -849,13 +849,13 @@ fn limits_form(shell: &Shell, rules: &RequestRules, sources: &[SourceView]) -> H
                     textarea name="refused" rows="3" { @if let Some(limits) = known { @for seller in &limits.refused_sellers { (seller) "\n" } } }
                 }
                 (code_field())
-                button.main-button type="submit" { "Guardar limites" }
+                button.main-button.own-width type="submit" { "Guardar limites" }
             }
             form.fields method="post" action="/ui/limits" {
                 input type="hidden" name="_csrf" value=(shell.csrf);
                 input type="hidden" name="action" value="values";
                 label.check { input type="checkbox" name="hide" value="yes" checked[rules.hide_values]; span { "Não mostrar os valores aos agentes: eles sabem só se um pedido cabe ou não" } }
-                button.quiet-button type="submit" { "Guardar" }
+                button.quiet-button.own-width type="submit" { "Guardar" }
             }
         }
     }
@@ -1025,7 +1025,7 @@ async fn agents_page(
                     option value="assistant" { "Assistente: também favoritos, histórico e pedir compras a você" }
                 } }
                 (code_field())
-                button.main-button type="submit" { "Criar token" }
+                button.main-button.own-width type="submit" { "Criar token" }
             }
         }
         @if !personal.is_empty() {
@@ -1297,6 +1297,7 @@ fn facts_table(shell: &Shell, facts: &[AuditEntry]) -> Html {
                                 Some(id) => a href=(format!("/requests/{id}")) { (operation_name(&fact.operation)) },
                                 None => (operation_name(&fact.operation)),
                             }
+                            @if let (Doer::Person, Some(agent)) = (doer(fact), &fact.agent) { ": " (quoted(agent)) }
                         }
                         td { @match doer(fact) { Doer::Agent(agent) => { "Agente " (quoted(agent)) }, Doer::Person => "Você", Doer::Itself => "PaapeShopper" } }
                         td { @match &fact.source_id { Some(id) => (shell.store(id)), None => "—" } }

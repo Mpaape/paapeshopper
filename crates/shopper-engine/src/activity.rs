@@ -25,6 +25,8 @@ pub enum Doer<'a> {
 
 pub fn doer(entry: &AuditEntry) -> Doer<'_> {
     match (&entry.agent, entry.operation.as_str()) {
+        // The agent named is the one whose token it is.
+        (_, "agent.create" | "agent.revoke") => Doer::Person,
         (Some(agent), _) => Doer::Agent(agent),
         (None, "request.expire" | "request.change" | "request.run" | "request.end") => Doer::Itself,
         (None, _) => Doer::Person,
