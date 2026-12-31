@@ -6,6 +6,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
 ### Security
 
 - The token of an agent opens no page. `POST /login` accepted any token and gave
