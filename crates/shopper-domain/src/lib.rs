@@ -8,6 +8,7 @@ pub mod auth;
 pub mod contacts;
 pub mod device_terms;
 pub mod devices;
+pub mod drafts;
 pub mod error;
 pub mod facets;
 pub mod filters;

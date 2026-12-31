@@ -1042,6 +1042,53 @@ async fn an_agent_reads_no_contact_and_finds_no_way_to_confirm() {
 }
 
 #[tokio::test]
+async fn an_agent_sends_the_photo_of_a_draft_as_the_bytes_of_the_file() {
+    use shopper_domain::drafts::DraftPatch;
+    let h = harness().await;
+    let mut tokens = Vec::new();
+    for scope in [Scope::DraftsWrite, Scope::ListingsRead] {
+        let person = PersonId::parse("ana").unwrap();
+        let made = h
+            .engine
+            .create_agent_token(person, "assistente".into(), vec![scope])
+            .await
+            .unwrap();
+        tokens.push(made.1);
+    }
+    let agent = h.engine.authenticate(&tokens[0]).await.unwrap().unwrap();
+    let draft = h
+        .engine
+        .create_sale_draft(&agent, DraftPatch::default())
+        .await
+        .unwrap();
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(8, 6)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let send = |token: &str, file: Vec<u8>| {
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri(format!("/api/v1/drafts/{}/photos", draft.id))
+            .header("authorization", format!("Bearer {token}"))
+            .body(Body::from(file))
+            .unwrap();
+        let router = h.router.clone();
+        async move { router.oneshot(request).await.unwrap() }
+    };
+    let refused = send(&tokens[1], png.get_ref().clone()).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    let refused = send(&tokens[0], b"<html>".to_vec()).await;
+    assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
+    let kept = send(&tokens[0], png.into_inner()).await;
+    assert_eq!(kept.status(), StatusCode::CREATED);
+    let bytes = kept.into_body().collect().await.unwrap().to_bytes();
+    let photo: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!((&photo["width"], &photo["height"]), (&json!(8), &json!(6)));
+    // The person has not looked at it.
+    assert_eq!(photo["origin"], Value::Null);
+}
+
+#[tokio::test]
 async fn an_agent_erases_no_history_and_what_it_opened_here_is_shown_beside_its_request() {
     use shopper_domain::auth::Principal;
     use shopper_domain::requests::{Limits, ReadBefore, RequestRules};

@@ -12,9 +12,9 @@ use shopper_domain::accounts::{AccountState, EncryptedAccountSecret, SourceAccou
 use shopper_domain::auth::{Scope, TokenRecord};
 use shopper_domain::official::{SourceApp, WrittenPermission};
 use shopper_domain::ports::{
-    ActivityQuery, AlertView, AuditEntry, Collection, Favorite, FavoriteView, IdempotencyRecord,
-    OutboxRow, PriceDrop, RecordedListing, Repository, RequestRepository, SavedSearch,
-    SearchHistoryEntry, SourceOutcome,
+    ActivityQuery, AlertView, AuditEntry, Collection, DraftRepository, Favorite, FavoriteView,
+    IdempotencyRecord, OutboxRow, PriceDrop, RecordedListing, Repository, RequestRepository,
+    SavedSearch, SearchHistoryEntry, SourceOutcome,
 };
 use shopper_domain::requests::RequestContent;
 use shopper_domain::search::{
@@ -2920,6 +2920,21 @@ impl Repository for SqliteStore {
             }))
         })
         .collect::<Result<Vec<_>, DomainError>>()?;
+        let drafts: Vec<_> = self
+            .drafts(person)
+            .await?
+            .into_iter()
+            .map(|draft| {
+                serde_json::json!({
+                    "id": draft.id,
+                    "begun_by": draft.agent_name,
+                    "created_at": to_rfc(draft.created_at),
+                    "updated_at": to_rfc(draft.updated_at),
+                    "photos": draft.photos,
+                    "content": draft.body,
+                })
+            })
+            .collect();
         Ok(serde_json::json!({
             "schema_version": 1,
             "person_id": person.as_str(),
@@ -2934,6 +2949,7 @@ impl Repository for SqliteStore {
             "search_runs": runs,
             "accounts": accounts,
             "requests": requests,
+            "sale_drafts": drafts,
             "limits": limits,
             "activity": activity,
         }))

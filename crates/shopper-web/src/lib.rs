@@ -11,12 +11,13 @@ mod offer;
 mod pages;
 mod requests;
 mod results;
+mod sell;
 mod shell;
 
 use std::sync::Arc;
 
 use axum::body::Bytes;
-use axum::extract::{Path, Query, RawQuery, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, RawQuery, State};
 use axum::http::header::{
     CACHE_CONTROL, CONTENT_TYPE, COOKIE, HOST, LOCATION, REFERER, SET_COOKIE, VARY,
 };
@@ -118,6 +119,15 @@ pub fn routes_with(web: WebConfig) -> Router<EngineState> {
         .route("/requests/{id}", get(requests::one))
         .route("/ui/requests", post(requests::act_on_all))
         .route("/ui/requests/{id}", post(requests::act_on_one))
+        .route("/sell", get(sell::list))
+        .route("/ui/sell", post(sell::begin))
+        .route("/sell/{id}", get(sell::one))
+        .route("/ui/sell/{id}", post(sell::change))
+        .route(
+            "/ui/sell/{id}/photos",
+            post(sell::add_photos).layer(DefaultBodyLimit::max(sell::MAX_UPLOAD_BYTES)),
+        )
+        .route("/sell/{id}/photos/{photo}", get(sell::photo))
         .route("/limits", get(requests::limits))
         .route("/ui/limits", post(requests::change_limits))
         .route("/agents", get(requests::agents))
@@ -815,6 +825,7 @@ async fn listing_page(
         .same_title_elsewhere(&principal, &detail.card)
         .await
         .unwrap_or_default();
+    let seller = engine.seller_of(&principal, &listing_id).await.ok();
     let back = came_from(&caller).filter(|path| path.starts_with("/search?"));
     let by_device = engine.read_by_device(&listing_id).await;
     let shell = shell_for(&engine, &caller, &principal, &token).await;
@@ -825,9 +836,9 @@ async fn listing_page(
             &offer::OfferPage {
                 detail: &detail,
                 prices: &prices,
-    let seller = engine.seller_of(&principal, &listing_id).await.ok();
                 collections: &collections,
                 elsewhere: &elsewhere,
+                seller: seller.as_ref(),
                 back: back.as_deref(),
                 followed: !by_device && engine.reads_one_listing(&detail.card.source_id),
                 by_device,
@@ -838,7 +849,6 @@ async fn listing_page(
 }
 
 async fn ui_refresh_listing(
-                seller: seller.as_ref(),
     State(engine): State<EngineState>,
     caller: Caller,
     Path(id): Path<String>,

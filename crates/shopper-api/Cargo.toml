@@ -22,5 +22,6 @@ shopper-store = { path = "../shopper-store" }
 shopper-sources = { path = "../shopper-sources" }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net"] }

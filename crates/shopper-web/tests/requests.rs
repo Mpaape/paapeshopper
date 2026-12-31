@@ -509,3 +509,79 @@ async fn who_manages_the_stores_erases_a_seller() {
     let detail = s.engine.get_listing(&operator, &id).await.unwrap();
     assert_eq!(detail.card.seller, None);
 }
+
+#[tokio::test]
+async fn a_person_finishes_the_draft_an_agent_began() {
+    use shopper_domain::drafts::{DraftPatch, FactKind};
+    let shop = shop(true).await;
+    let agent = shop.ready().await;
+    let draft = shop
+        .engine
+        .create_sale_draft(
+            &agent,
+            DraftPatch {
+                title: Some("Console <b>raro</b>".into()),
+                facts: [(FactKind::Condition, "used".to_owned())].into(),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let here = format!("/sell/{}", draft.id);
+    let list = shop.page(As::Person("ana"), "/sell").await;
+    assert!(list.contains(&here) && list.contains("Agente assistente"));
+    assert!(!list.contains("<b>raro</b>"));
+    let other = shop.send(As::Person("rui"), Method::GET, &here, None).await;
+    assert_eq!(other.0, StatusCode::NOT_FOUND);
+
+    let page = shop.page(As::Person("ana"), &here).await;
+    assert!(page.contains("Dito por um agente") && page.contains("Confirme: condição"));
+    // A price that is not one changes nothing.
+    let to = format!("/ui/sell/{}", draft.id);
+    let (_, back, _) = shop.post("ana", &to, "title=Outro&price=caro").await;
+    assert_eq!(back, format!("{here}?said=dados"));
+    let seen = hidden(&page, "seen");
+    let words = format!(
+        "seen={seen}&title=Console&text=Funciona&price=250,00&quantity=1&fact_condition=used&confirm=condition"
+    );
+    let (_, back, _) = shop.post("ana", &to, &words).await;
+    assert_eq!(back, format!("{here}#facts"));
+
+    // The photo, as a browser sends it.
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(8, 6)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let mut body = Vec::new();
+    for (name, file, value) in [
+        ("_csrf", "", hidden(&page, "_csrf").into_bytes()),
+        ("origin", "", b"allowed".to_vec()),
+        ("photo", "; filename=\"a.png\"", png.into_inner()),
+    ] {
+        body.extend(
+            format!("--x\r\nContent-Disposition: form-data; name=\"{name}\"{file}\r\n\r\n")
+                .into_bytes(),
+        );
+        body.extend(value);
+        body.extend(b"\r\n");
+    }
+    body.extend(b"--x--\r\n");
+    let peer: std::net::SocketAddr = "192.0.2.10:40000".parse().unwrap();
+    let request = Request::builder()
+        .method(Method::POST)
+        .uri(format!("{to}/photos"))
+        .extension(axum::extract::ConnectInfo(peer))
+        .header("remote-user", "ana")
+        .header("x-shopper-proxy-proof", PROOF)
+        .header("content-type", "multipart/form-data; boundary=x")
+        .body(Body::from(body))
+        .unwrap();
+    let sent = shop.router.clone().oneshot(request).await.unwrap();
+    assert_eq!(sent.headers()["location"], format!("{here}#photos"));
+
+    let page = shop.page(As::Person("ana"), &here).await;
+    assert!(page.contains("Com autorização"));
+    assert!(page.contains("Pronto. Copie para a loja"), "{page}");
+    let (_, back, _) = shop.post("ana", &to, "action=delete").await;
+    assert_eq!(back, "/sell?said=apagado");
+}

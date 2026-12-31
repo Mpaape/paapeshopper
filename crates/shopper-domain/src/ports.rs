@@ -11,10 +11,12 @@ use crate::accounts::SourceAccount;
 use crate::auth::TokenRecord;
 use crate::device_terms::StoreConsent;
 use crate::devices::DeviceRecord;
+use crate::drafts::{DraftPhoto, PhotoOrigin, SaleDraft};
 use crate::error::{DomainError, ErrorCode, SourceError};
 use crate::ids::{
-    AccountId, AuditId, CollectionId, DeviceId, FavoriteId, HistoryId, ListingId, OccurrenceId,
-    PersonId, PictureId, RequestId, SavedSearchId, SearchId, SourceId, TokenId, WatchId,
+    AccountId, AuditId, CollectionId, DeviceId, DraftId, FavoriteId, HistoryId, ListingId,
+    OccurrenceId, PersonId, PhotoId, PictureId, RequestId, SavedSearchId, SearchId, SourceId,
+    TokenId, WatchId,
 };
 use crate::listing::{ListingDraft, ListingObservation, Offer};
 use crate::money::Money;
@@ -173,6 +175,8 @@ pub struct Deadlines {
     pub purchase_sellers: OffsetDateTime,
     pub idempotency: OffsetDateTime,
     pub activity: OffsetDateTime,
+    /// Drafts of what to sell, by their last change.
+    pub drafts: OffsetDateTime,
 }
 
 /// Does in a store what a person confirmed. No release ships one: it is the
@@ -266,6 +270,55 @@ pub trait RequestRepository: Send + Sync {
     ) -> Result<Vec<AuditEntry>, DomainError>;
 }
 
+/// The drafts of what each person wants to sell, with their photos.
+#[async_trait]
+pub trait DraftRepository: Send + Sync {
+    async fn insert_draft(&self, draft: &SaleDraft) -> Result<(), DomainError>;
+    async fn draft(
+        &self,
+        person: &PersonId,
+        id: &DraftId,
+    ) -> Result<Option<SaleDraft>, DomainError>;
+    /// The last changed first.
+    async fn drafts(&self, person: &PersonId) -> Result<Vec<SaleDraft>, DomainError>;
+    /// Writes the words of a draft that nobody changed since `read_at`. False
+    /// when somebody did, or when it is gone.
+    async fn update_draft(
+        &self,
+        draft: &SaleDraft,
+        read_at: OffsetDateTime,
+    ) -> Result<bool, DomainError>;
+    /// With its photos.
+    async fn delete_draft(&self, person: &PersonId, id: &DraftId) -> Result<bool, DomainError>;
+    async fn add_draft_photo(
+        &self,
+        draft: &DraftId,
+        photo: &DraftPhoto,
+        jpeg: &[u8],
+        now: OffsetDateTime,
+    ) -> Result<(), DomainError>;
+    async fn draft_photo(
+        &self,
+        person: &PersonId,
+        draft: &DraftId,
+        id: &PhotoId,
+    ) -> Result<Option<Vec<u8>>, DomainError>;
+    /// The person looked at a photo and said where it is from.
+    async fn set_photo_origin(
+        &self,
+        draft: &DraftId,
+        id: &PhotoId,
+        origin: PhotoOrigin,
+        now: OffsetDateTime,
+    ) -> Result<bool, DomainError>;
+    async fn delete_draft_photo(
+        &self,
+        draft: &DraftId,
+        id: &PhotoId,
+        now: OffsetDateTime,
+    ) -> Result<bool, DomainError>;
+}
+
 /// Forgetting: by date, and because somebody asked.
 #[async_trait]
 pub trait RetentionRepository: Send + Sync {
@@ -324,7 +377,9 @@ pub trait DeviceRepository: Send + Sync {
 /// The persistence port. Every method is scoped to what the engine needs; the
 /// store owns transactions and unique constraints.
 #[async_trait]
-pub trait Repository: DeviceRepository + RequestRepository + RetentionRepository {
+pub trait Repository:
+    DeviceRepository + DraftRepository + RequestRepository + RetentionRepository
+{
     // ---- installation metadata -------------------------------------------
     /// Returns the named secret, creating it with `length` random bytes on
     /// first use. Used for cursor signing without a config file.

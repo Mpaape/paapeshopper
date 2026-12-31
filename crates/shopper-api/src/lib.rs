@@ -3,12 +3,13 @@
 //! progress, health endpoints and the candidate catalog.
 
 mod devices;
+mod drafts;
 pub mod dto;
 mod handlers;
 
 use std::sync::Arc;
 
-use axum::extract::FromRequestParts;
+use axum::extract::{DefaultBodyLimit, FromRequestParts};
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
@@ -19,6 +20,7 @@ use serde_json::json;
 use shopper_domain::auth::Principal;
 use shopper_domain::ErrorCode;
 use shopper_engine::error::EngineError;
+use shopper_engine::photos::MAX_PHOTO_BYTES;
 use shopper_engine::Engine;
 
 /// Shared router state: the engine is the only dependency of every surface.
@@ -305,6 +307,10 @@ pub fn api_routes() -> Router<EngineState> {
         .route("/api/v1/alerts/{id}/read", post(handlers::mark_alert_read))
         .route("/api/v1/export", get(handlers::export_person))
         .route("/api/v1/admin/audit", get(handlers::list_audit))
+        .route(
+            "/api/v1/drafts/{id}/photos",
+            post(drafts::add_photo).layer(DefaultBodyLimit::max(MAX_PHOTO_BYTES)),
+        )
         .route("/api/v1/devices/pair", post(devices::pair))
         .route("/api/v1/devices/turn", post(devices::turn))
         .route("/api/v1/devices/work/{id}", post(devices::report))

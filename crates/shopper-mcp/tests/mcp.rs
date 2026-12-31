@@ -208,6 +208,12 @@ async fn handshake_lists_scoped_tools_with_truthful_annotations() {
         "get_request",
         "get_limits",
         "list_activity",
+        "suggest_price",
+        "create_listing_draft",
+        "update_listing_draft",
+        "get_listing_draft",
+        "list_listing_drafts",
+        "delete_listing_draft",
     ];
     assert_eq!(names.len(), expected.len());
     for name in expected {
@@ -1086,6 +1092,93 @@ async fn an_agent_asks_for_a_purchase_and_only_reads_what_became_of_it() {
     assert_eq!(facts[0]["operation"], "request.cancel");
     assert_eq!(facts[1]["operation"], "request.create");
     assert_eq!(facts[1]["by"], "assistente");
+}
+
+#[tokio::test]
+async fn an_agent_prepares_what_the_person_sells_and_has_no_tool_to_finish_it() {
+    let h = harness().await;
+    let person = PersonId::parse("ana").unwrap();
+    let mut tokens = Vec::new();
+    for scopes in [
+        vec![Scope::ListingsRead, Scope::DraftsWrite],
+        vec![Scope::ListingsRead],
+    ] {
+        let made = h
+            .engine
+            .create_agent_token(person.clone(), "assistente".into(), scopes)
+            .await
+            .unwrap();
+        tokens.push(made.1);
+    }
+    let ask = json!({
+        "draft": {
+            "title": "SNES original",
+            "price": { "currency": "BRL", "minor_units": 25_000 },
+            "facts": { "condition": "used" }
+        },
+        "idempotency_key": "d-1"
+    });
+    let refused = call_tool(&h.router, &tokens[1], "create_listing_draft", ask.clone()).await;
+    assert_eq!(refused["result"]["isError"], true);
+    let made = call_tool(&h.router, &tokens[0], "create_listing_draft", ask.clone()).await;
+    let draft = ok_result(&made)["structuredContent"].clone();
+    assert_eq!(draft["ready"], false);
+    assert_eq!(draft["facts"]["condition"]["confirmed"], false);
+    let problems = draft["problems"].as_array().unwrap();
+    let claim = json!({ "code": "claim_without_fact", "about": "original" });
+    assert!(problems.contains(&claim), "{problems:?}");
+    // The same call again is the same draft.
+    let again = call_tool(&h.router, &tokens[0], "create_listing_draft", ask).await;
+    assert_eq!(ok_result(&again)["structuredContent"], draft);
+
+    let id = &draft["draft_id"];
+    let patch = json!({
+        "draft_id": id,
+        "patch": { "text": "Funciona bem.", "facts": { "original": "sim" } },
+        "idempotency_key": "d-2"
+    });
+    let changed = call_tool(&h.router, &tokens[0], "update_listing_draft", patch).await;
+    assert_eq!(
+        ok_result(&changed)["structuredContent"]["title"],
+        "SNES original"
+    );
+    // Nor can it say that a fact is confirmed.
+    let own = json!({
+        "draft_id": id,
+        "patch": { "facts": { "original": { "value": "sim", "confirmed": true } } },
+        "idempotency_key": "d-3"
+    });
+    let refused = call_tool(&h.router, &tokens[0], "update_listing_draft", own).await;
+    assert_eq!(refused["error"]["code"], -32602);
+
+    let ask = json!({ "draft_id": id, "wait_ms": 20_000 });
+    let prices = call_tool(&h.router, &tokens[0], "suggest_price", ask).await;
+    let prices = &ok_result(&prices)["structuredContent"];
+    assert_eq!(prices["condition"], "used");
+    assert_eq!(prices["middle"], Value::Null);
+    let ask = json!({ "query": "snes" });
+    let prices = call_tool(&h.router, &tokens[1], "suggest_price", ask).await;
+    let example = &ok_result(&prices)["structuredContent"]["examples"][0];
+    assert!(example["url"].is_string() && example["observed_at"].is_string());
+
+    let all = call_tool(&h.router, &tokens[0], "list_listing_drafts", json!({})).await;
+    assert_eq!(ok_result(&all)["structuredContent"]["total"], 1);
+    let end = json!({ "draft_id": id, "idempotency_key": "d-4" });
+    let deleted = call_tool(&h.router, &tokens[0], "delete_listing_draft", end).await;
+    assert_eq!(&ok_result(&deleted)["structuredContent"]["deleted"], id);
+
+    let offer = listing(&h, &tokens[1], "snes-2").await;
+    let ask = json!({ "listing_id": offer });
+    let seller = call_tool(&h.router, &tokens[1], "get_seller", ask.clone()).await;
+    let seller = &ok_result(&seller)["structuredContent"];
+    assert_eq!(seller["name"], "Loja Exemplo");
+    assert!(seller["not_stated"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("reputation")));
+    let delivery = call_tool(&h.router, &tokens[1], "get_delivery", ask).await;
+    let delivery = &ok_result(&delivery)["structuredContent"];
+    assert_eq!(delivery["free"], Value::Null);
 }
 
 #[tokio::test]

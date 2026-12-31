@@ -467,6 +467,55 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.data th { color: var(--ink-3); font-weight: 560; white-space: nowrap; }
 table.data th, table.data td { padding: 10px 12px 10px 0; text-align: left; vertical-align: top; box-shadow: inset 0 -1px 0 var(--edge-lo); }
 .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--hover); color: var(--ink-2); font-size: 12px; text-decoration: none; }
+/* ---------- monitors by rule ---------- */
+form:has(select[name="rule"]) label[data-for] { display: none; }
+form:has(option[value="price_below"]:checked) label[data-for="price_below"],
+form:has(option[value="price_dropped"]:checked) label[data-for="price_dropped"] { display: grid; }
+
+/* ---------- selling ---------- */
+.begin { margin-bottom: 24px; }
+.begin .main-button { justify-self: start; }
+.facts.state { display: flex; align-items: center; gap: 8px; }
+.selling textarea { width: 100%; padding: 12px 14px; border: 0; border-radius: var(--radius-s); background: var(--field); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge-lo); font: inherit; resize: vertical; }
+.selling input[type="file"] { padding: 10px 14px; }
+.selling .block { scroll-margin-top: 96px; }
+.selling .block > .fields.in-line .quiet-button { justify-self: start; }
+.draft { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0; list-style: none; }
+.progress li { box-shadow: inset 0 4px 0 -1px var(--edge-lo); border-radius: 3px; }
+.progress li[data-done="true"] { box-shadow: inset 0 4px 0 -1px var(--good); }
+.progress a { display: block; padding-top: 10px; color: var(--ink-2); font-size: 13px; text-decoration: none; }
+.progress [data-done="true"] a { color: var(--ink); font-weight: 600; }
+.missing { display: grid; padding: 0; list-style: none; }
+.missing li + li { box-shadow: inset 0 1px 0 var(--edge-lo); }
+.missing a { display: flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: none; }
+.missing a::before { content: ""; flex: none; width: 8px; height: 8px; margin-right: 12px; border-radius: 50%; background: var(--warn); }
+.missing a:hover { text-decoration: underline; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; padding: 0; list-style: none; }
+.shots li { display: grid; align-content: start; gap: 8px; }
+.shots .plate { border-radius: 16px; }
+.shots .plate img { padding: 0; object-fit: cover; mix-blend-mode: normal; }
+.shots form { display: flex; flex-wrap: wrap; gap: 6px; }
+.shots .quiet-button { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.shots .warn { color: var(--warn); }
+.fact-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 14px 20px; align-items: start; }
+.fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: end; }
+.fact label { display: grid; gap: 6px; grid-column: 1 / -1; }
+.fact label > span { color: var(--ink-2); font-size: 13px; }
+.fact[data-open] label { grid-column: 1; }
+.fact[data-open] input, .fact[data-open] select { box-shadow: inset 0 0 0 1px var(--warn); }
+.fact small { grid-column: 1 / -1; color: var(--warn); font-size: 13px; }
+.middle { font-size: 18px; }
+.strip .band { fill: var(--line); opacity: .18; }
+.strip .one { fill: var(--line); stroke: none; opacity: .55; }
+.strip .line { stroke-width: 3; }
+.strip .mine { fill: var(--main); }
+.ends { display: flex; justify-content: space-between; margin-top: 8px; }
+.ends div + div { text-align: center; }
+.ends div:last-child { text-align: right; }
+.ends dt { color: var(--ink-3); font-size: 13px; }
+.strip .key::before { content: ""; display: inline-block; margin-right: 8px; border: 6px solid transparent; border-top: 9px solid var(--main); border-bottom: 0; }
+
 main.bare { display: grid; justify-items: center; align-content: start; padding-top: 12dvh; }
 main.bare .panel { width: min(440px, 100%); margin: 24px 0; }
 
@@ -483,6 +532,7 @@ main.bare .panel { width: min(440px, 100%); margin: 24px 0; }
   .offer-main { display: contents; }
   .gallery { order: -1; }
   .offer-main > .block { order: 1; }
+  .selling .offer-main > * { order: 1; }
 }
 @media (max-width: 820px) {
   html { scroll-padding-top: 76px; }

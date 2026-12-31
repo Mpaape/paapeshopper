@@ -102,6 +102,8 @@ prefixed_id!(FavoriteId, "fav_");
 prefixed_id!(DeviceId, "dev_");
 prefixed_id!(PictureId, "pic_");
 prefixed_id!(RequestId, "req_");
+prefixed_id!(DraftId, "drf_");
+prefixed_id!(PhotoId, "pho_");
 
 /// Slug of a source (`loja-exemplo`): lowercase letters, digits and hyphens,
 /// 2 to 48 characters, starting with a letter or digit and not ending in `-`.
