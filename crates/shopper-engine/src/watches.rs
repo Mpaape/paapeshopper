@@ -7,14 +7,16 @@ use shopper_domain::auth::Principal;
 use shopper_domain::filters::{evaluate_local_filters, FilterVerdict};
 use shopper_domain::matching::{Wanted, WordMatch};
 use shopper_domain::ports::{AlertView, OutboxRow, SourceOutcome};
-use shopper_domain::search::{SearchRequest, SortOrder};
+use shopper_domain::search::{ListingCard, SearchRequest, SortOrder};
 use shopper_domain::source::{OperationName, ReadContext, SourceQuery};
 use shopper_domain::watch::{
     evaluate_listing_rule, listing_fingerprint, ListingWatchState, NewOccurrence, NewWatch,
     Occurrence, QueryWatchCommit, Watch, WatchCommit, WatchKind, WatchPatch, WatchRule, WatchState,
     RULE_VERSION,
 };
-use shopper_domain::{ErrorCode, ListingId, OccurrenceId, SourceError, SourceId, WatchId};
+use shopper_domain::{
+    ErrorCode, ListingId, Money, OccurrenceId, Offer, SourceError, SourceId, WatchId,
+};
 
 use crate::error::EngineError;
 use crate::official::is_personal;
@@ -307,12 +309,19 @@ impl Engine {
                     .record_listing(&source_id, "public", &draft, now, &version)
                     .await
                     .map_err(EngineError::from)?;
-                let previous = parse_state(
+                let mut previous = parse_state(
                     self.repo
                         .watch_state(&watch.id)
                         .await
                         .map_err(EngineError::from)?,
                 );
+                if previous.reference_rule != watch.rule_version {
+                    previous.reference = None;
+                    previous.reference_rule = watch.rule_version;
+                }
+                if watch.rule == WatchRule::LowestPrice && previous.reference.is_none() {
+                    previous.reference = self.lowest_seen(&listing_id, &recorded.card).await?;
+                }
                 let (event, new_state) = evaluate_listing_rule(
                     &watch.rule,
                     &previous,
@@ -340,6 +349,10 @@ impl Engine {
                         });
                         if let WatchRule::PriceBelow { target, .. } = &watch.rule {
                             payload["target"] = serde_json::json!(target);
+                        }
+                        if let WatchRule::PriceDropped { .. } | WatchRule::LowestPrice = &watch.rule
+                        {
+                            payload["before"] = serde_json::json!(previous.reference);
                         }
                         NewOccurrence {
                             fingerprint,
@@ -401,6 +414,27 @@ impl Engine {
                 Err(EngineError::Source(error))
             }
         }
+    }
+
+    /// The lowest price kept of a listing, of the kind and currency it has now.
+    async fn lowest_seen(
+        &self,
+        id: &ListingId,
+        card: &ListingCard,
+    ) -> Result<Option<Money>, EngineError> {
+        let Some(price) = &card.price else {
+            return Ok(None);
+        };
+        let prices = self
+            .repo
+            .listing_prices(id)
+            .await
+            .map_err(EngineError::from)?;
+        Ok(prices
+            .iter()
+            .filter(|seen| seen.price_kind == card.price_kind && seen.currency == *price.currency())
+            .filter_map(Offer::money)
+            .min_by_key(Money::minor_units))
     }
 
     /// Asks one store for a query monitor and keeps what it answered. Returns

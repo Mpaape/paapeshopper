@@ -7,12 +7,13 @@ use shopper_domain::ports::Collection;
 use shopper_domain::search::{ListingCard, ListingDetail};
 use shopper_domain::{Condition, Money, Offer, ValidatedUrl};
 use shopper_engine::devices::only_searches;
+use shopper_engine::sellers::SellerView;
 
 use crate::ask::Ask;
 use crate::devices::{link_form, photo_src};
 use crate::shell::{
     ago, availability_name, condition_name, count, date, heart, icon, layout, moment, money,
-    money_or_unknown, place_name, price_lines, Frame, Shell,
+    money_or_unknown, offer_card, place_name, price_lines, Frame, Shell,
 };
 
 pub struct OfferPage<'a> {
@@ -20,6 +21,7 @@ pub struct OfferPage<'a> {
     pub prices: &'a [Offer],
     pub collections: &'a [Collection],
     pub elsewhere: &'a [ListingCard],
+    pub seller: Option<&'a SellerView>,
     /// The results the person came from.
     pub back: Option<&'a str>,
     /// The store lets one listing be read by itself.
@@ -62,7 +64,7 @@ pub fn page(shell: &Shell, offer: &OfferPage<'_>) -> Html {
             div.offer-page {
                 div.offer-main {
                     (gallery(&photos))
-                    (seller(shell, card))
+                    (seller(shell, card, offer.seller, &here))
                     (elsewhere(shell, offer.elsewhere, card, &here))
                     (history(shell, offer.prices))
                     (description(offer.detail))
@@ -140,7 +142,16 @@ fn buy(shell: &Shell, offer: &OfferPage<'_>, here: &str) -> Html {
                     input type="hidden" name="_csrf" value=(shell.csrf);
                     input type="hidden" name="kind" value="listing";
                     input type="hidden" name="listing_id" value=(card.listing_id);
-                    label { span { "Avisar abaixo de" } input type="text" name="target" inputmode="decimal" placeholder="R$ 250,00" required; }
+                    label { span { "Avisar quando" } select name="rule" {
+                        option value="price_below" selected { "O preço ficar abaixo de um valor" }
+                        option value="price_dropped" { "O preço cair" }
+                        option value="lowest_price" { "For o menor preço já visto" }
+                        option value="back_in_stock" { "Voltar ao estoque" }
+                    } }
+                    label data-for="price_below" { span { "Valor" } input type="text" name="target" inputmode="decimal" placeholder="R$ 250,00"; }
+                    label data-for="price_dropped" { span { "Quanto" } select name="percent" {
+                        @for percent in [5, 10, 15, 20, 30, 50] { option value=(percent) selected[percent == 10] { (percent) "% ou mais" } }
+                    } }
                     label { span { "Conferir a cada" } (interval_select()) }
                     button.quiet-button type="submit" { "Criar monitor" }
                 }
@@ -182,13 +193,15 @@ pub fn interval_select() -> Html {
     }
 }
 
-fn seller(shell: &Shell, card: &ListingCard) -> Html {
+fn seller(shell: &Shell, card: &ListingCard, view: Option<&SellerView>, here: &str) -> Html {
     let name = card
         .seller
         .as_ref()
         .and_then(|seller| seller.name.as_deref());
+    let others = view.map_or(&[][..], |view| &view.other_offers);
+    let official = view.and_then(|view| view.official_store.as_deref());
     html! {
-        section.block {
+        section.block #seller {
             h2 { "Vendedor" }
             p.seller {
                 (icon("store"))
@@ -197,8 +210,14 @@ fn seller(shell: &Shell, card: &ListingCard) -> Html {
                         Some(name) => b { (name) },
                         None => b.quiet { "Não informado pela loja" },
                     }
+                    @if let Some(official) = official { small { "Loja oficial " (official) } }
                     small { "Anunciado em " (shell.store(&card.source_id)) @if let Some(place) = place_name(card) { ", " (place) } }
                 }
+            }
+            p.muted { "A loja não informou reputação, vendas nem há quanto tempo o vendedor está nela." }
+            @if !others.is_empty() {
+                h3 { "Outros anúncios do mesmo vendedor nas suas buscas recentes" }
+                ul.rail.offers { @for other in others { (offer_card(other, shell, here, false)) } }
             }
         }
     }

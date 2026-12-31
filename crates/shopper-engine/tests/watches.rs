@@ -39,6 +39,58 @@ fn price_below(target_cents: i64) -> WatchRule {
 }
 
 #[tokio::test]
+async fn a_fall_and_the_lowest_price_are_told_from_what_was_seen() {
+    let (_dir, root) = temp_fixtures();
+    let h = harness_at(root.clone(), datetime!(2026-12-27 15:00 UTC), None).await;
+    let ana = principal("ana");
+    let url = "https://loja-exemplo.example.invalid/item/snes-2";
+    let page = root.join("loja-exemplo/item-snes-2.html");
+    let html = std::fs::read_to_string(&page).unwrap();
+    let price = |text: &str| {
+        std::fs::write(&page, html.replace("R$ 220,00", text)).unwrap();
+    };
+    // Seen here at R$ 200,00 before any monitor.
+    price("R$ 200,00");
+    let detail = h.engine.resolve_url(&ana, url).await.unwrap();
+    price("R$ 220,00");
+    let mut watches = Vec::new();
+    for rule in [
+        WatchRule::PriceDropped { percent: 10 },
+        WatchRule::LowestPrice,
+    ] {
+        let spec = NewWatch {
+            kind: WatchKind::Listing,
+            listing_id: Some(detail.card.listing_id.clone()),
+            query: None,
+            rule,
+            interval_seconds: Some(3600),
+        };
+        watches.push(h.engine.create_watch(&ana, spec).await.unwrap().id);
+    }
+    // The price, and whether each monitor tells it.
+    for (text, told) in [
+        ("R$ 220,00", [false, false]),
+        // Ten percent less than when the monitor began, and not the lowest.
+        ("R$ 198,01", [false, true]),
+        ("R$ 198,00", [true, true]),
+        ("R$ 198,00", [false, false]),
+    ] {
+        h.clock.advance(Duration::hours(1));
+        price(text);
+        for (id, told) in watches.iter().zip(told) {
+            let news = h.engine.run_watch_now(&ana, id).await.unwrap();
+            assert_eq!(!news.is_empty(), told, "{text} {id}");
+        }
+    }
+    let alerts = h.engine.list_alerts(&ana, false, 10).await.unwrap();
+    let fall = alerts
+        .iter()
+        .find(|alert| alert.occurrence.event_kind == "price_dropped")
+        .unwrap();
+    assert_eq!(fall.occurrence.payload["before"]["minor_units"], 22_000);
+}
+
+#[tokio::test]
 async fn listing_watch_fires_once_rearms_above_target_and_is_idempotent() {
     // AC-12 + AC-13: price below target fires once, stays silent while below,
     // re-arms above the target, and a repeated evaluation never duplicates.

@@ -120,6 +120,13 @@ impl RetentionRepository for SqliteStore {
                 &at(deadlines.activity),
             )
             .await?;
+        // With a draft go its photos.
+        gone += self
+            .change(
+                "DELETE FROM sale_drafts WHERE updated_at < ?",
+                &at(deadlines.drafts),
+            )
+            .await?;
         gone += self
             .change(
                 "DELETE FROM request_contents WHERE request_id IN (SELECT id FROM action_requests

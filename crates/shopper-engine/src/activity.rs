@@ -10,8 +10,8 @@ use crate::error::EngineError;
 use crate::Engine;
 
 /// The kinds of fact there are, by the first part of the operation.
-pub const ACTIVITY_KINDS: [&str; 7] = [
-    "request", "limits", "agent", "account", "device", "source", "seller",
+pub const ACTIVITY_KINDS: [&str; 8] = [
+    "request", "draft", "limits", "agent", "account", "device", "source", "seller",
 ];
 
 /// Who did what a line tells.

@@ -11,12 +11,13 @@ mod offer;
 mod pages;
 mod requests;
 mod results;
+mod sell;
 mod shell;
 
 use std::sync::Arc;
 
 use axum::body::Bytes;
-use axum::extract::{Path, Query, RawQuery, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, RawQuery, State};
 use axum::http::header::{
     CACHE_CONTROL, CONTENT_TYPE, COOKIE, HOST, LOCATION, REFERER, SET_COOKIE, VARY,
 };
@@ -118,6 +119,15 @@ pub fn routes_with(web: WebConfig) -> Router<EngineState> {
         .route("/requests/{id}", get(requests::one))
         .route("/ui/requests", post(requests::act_on_all))
         .route("/ui/requests/{id}", post(requests::act_on_one))
+        .route("/sell", get(sell::list))
+        .route("/ui/sell", post(sell::begin))
+        .route("/sell/{id}", get(sell::one))
+        .route("/ui/sell/{id}", post(sell::change))
+        .route(
+            "/ui/sell/{id}/photos",
+            post(sell::add_photos).layer(DefaultBodyLimit::max(sell::MAX_UPLOAD_BYTES)),
+        )
+        .route("/sell/{id}/photos/{photo}", get(sell::photo))
         .route("/limits", get(requests::limits))
         .route("/ui/limits", post(requests::change_limits))
         .route("/agents", get(requests::agents))
@@ -815,6 +825,7 @@ async fn listing_page(
         .same_title_elsewhere(&principal, &detail.card)
         .await
         .unwrap_or_default();
+    let seller = engine.seller_of(&principal, &listing_id).await.ok();
     let back = came_from(&caller).filter(|path| path.starts_with("/search?"));
     let by_device = engine.read_by_device(&listing_id).await;
     let shell = shell_for(&engine, &caller, &principal, &token).await;
@@ -827,6 +838,7 @@ async fn listing_page(
                 prices: &prices,
                 collections: &collections,
                 elsewhere: &elsewhere,
+                seller: seller.as_ref(),
                 back: back.as_deref(),
                 followed: !by_device && engine.reads_one_listing(&detail.card.source_id),
                 by_device,
@@ -1044,19 +1056,36 @@ async fn ui_create_watch(
         let Ok(listing_id) = ListingId::parse(form.get("listing_id").unwrap_or("")) else {
             return not_found_page("Anúncio não encontrado.");
         };
-        let target = match parse_brl(form.get("target").unwrap_or("")) {
-            Ok(Some(target)) => target,
-            _ => return redirect("/monitors"),
+        let rule = match form.get("rule").unwrap_or("price_below") {
+            "price_dropped" => WatchRule::PriceDropped {
+                percent: form
+                    .get("percent")
+                    .and_then(|p| p.parse().ok())
+                    .unwrap_or(0),
+            },
+            "lowest_price" => WatchRule::LowestPrice,
+            "back_in_stock" => WatchRule::BackInStock,
+            _ => match parse_brl(form.get("target").unwrap_or("")) {
+                Ok(Some(target)) => WatchRule::PriceBelow {
+                    target,
+                    notify_first_below: true,
+                    rearm_hysteresis_bps: 0,
+                },
+                _ => {
+                    let shell = shell_for(&engine, &caller, &principal, &token).await;
+                    let message = "O monitor não foi criado: diga o valor, como 250,00.";
+                    return html_response(
+                        StatusCode::BAD_REQUEST,
+                        pages::message_page(&shell, message),
+                    );
+                }
+            },
         };
         NewWatch {
             kind: WatchKind::Listing,
             listing_id: Some(listing_id),
             query: None,
-            rule: WatchRule::PriceBelow {
-                target,
-                notify_first_below: true,
-                rearm_hysteresis_bps: 0,
-            },
+            rule,
             interval_seconds: Some(interval),
         }
     };

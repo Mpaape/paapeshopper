@@ -1060,6 +1060,8 @@ fn condition_pt(condition: shopper_domain::Condition) -> &'static str {
 fn event_pt(kind: &str) -> &'static str {
     match kind {
         "price_below" => "Preço abaixo do alvo",
+        "price_dropped" => "Preço caiu",
+        "lowest_price" => "Menor preço já visto",
         "back_in_stock" => "Voltou ao estoque",
         "availability_changed" => "Mudou de disponibilidade",
         "new_result" => "Anúncio novo",
@@ -1072,6 +1074,8 @@ fn rule_text(watch: &Watch) -> String {
         WatchRule::PriceBelow { target, .. } => {
             format!("preço abaixo de {}", target.format_localized("pt-BR"))
         }
+        WatchRule::PriceDropped { percent } => format!("preço cair {percent}% ou mais"),
+        WatchRule::LowestPrice => "menor preço já visto".to_owned(),
         WatchRule::BackInStock => "voltar ao estoque".to_owned(),
         WatchRule::AvailabilityChanged => "mudança de disponibilidade".to_owned(),
         WatchRule::NewResults { .. } => "novos resultados".to_owned(),

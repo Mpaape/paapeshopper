@@ -6,6 +6,35 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
+### Added
+
+- Vender: drafts of what the person wants to sell. An agent writes the words;
+  the person confirms each fact it said and says where each photo is from. The
+  page says what is missing and, when nothing is, gives the texts to copy and
+  the photos to download. Nothing is sent to a store. ADR 0014.
+- `create_listing_draft`, `update_listing_draft`, `get_listing_draft`,
+  `list_listing_drafts` and `delete_listing_draft`, and
+  `POST /api/v1/drafts/{id}/photos` for the photos. A photo is kept without the
+  place and the other data the camera had put in it.
+- What others ask, on the page of a draft and in `suggest_price`: how many offers
+  are comparable, the lowest, the highest, the middle half and the median, with
+  examples. With fewer than five offers no median is said.
+- `get_seller` and `get_delivery`: what the store says of who sells and of the
+  delivery, and by name what it does not say. The page of an offer shows other
+  offers of the same seller.
+- Monitors tell when a price falls by a part (`price_dropped`) and when it is the
+  lowest seen (`lowest_price`). The page of an offer has these and "Voltar ao
+  estoque"; an alert says what the price was.
+
+### Changed
+
+- The agent profile Assistente also prepares drafts. An agent made before needs a
+  new token for it.
+- What a store allows, read more than 180 days ago, is said to be not verified.
+- A monitor asked for without a valid price says so instead of not appearing.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added

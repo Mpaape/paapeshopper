@@ -106,6 +106,7 @@ pub(crate) async fn move_requests(
     for sql in [
         "UPDATE OR IGNORE action_requests SET person_id = ? WHERE person_id = ?",
         "UPDATE OR IGNORE request_rules SET person_id = ? WHERE person_id = ?",
+        "UPDATE sale_drafts SET person_id = ? WHERE person_id = ?",
         "UPDATE audit_log SET person_id = ? WHERE person_id = ?",
         // The agents made on the page go on acting for the same person.
         "UPDATE tokens SET person_id = ? WHERE person_id = ? AND kind = 'agent'",

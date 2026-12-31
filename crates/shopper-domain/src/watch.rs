@@ -47,6 +47,13 @@ pub enum WatchRule {
         #[serde(default)]
         rearm_hysteresis_bps: u32,
     },
+    /// Falls by at least this much from the highest price seen since the
+    /// monitor began or last told.
+    PriceDropped {
+        percent: u8,
+    },
+    /// Below every price this shop has seen of the listing.
+    LowestPrice,
     BackInStock,
     AvailabilityChanged,
     NewResults {
@@ -59,6 +66,8 @@ impl WatchRule {
     pub fn event_kind(&self) -> &'static str {
         match self {
             Self::PriceBelow { .. } => "price_below",
+            Self::PriceDropped { .. } => "price_dropped",
+            Self::LowestPrice => "lowest_price",
             Self::BackInStock => "back_in_stock",
             Self::AvailabilityChanged => "availability_changed",
             Self::NewResults { .. } => "new_result",
@@ -81,7 +90,16 @@ impl WatchRule {
                 }
                 Ok(())
             }
-            (WatchKind::Listing, Self::BackInStock | Self::AvailabilityChanged) => Ok(()),
+            (WatchKind::Listing, Self::PriceDropped { percent }) => {
+                if !(1..=90).contains(percent) {
+                    return Err(DomainError::invalid("percent must be 1 to 90"));
+                }
+                Ok(())
+            }
+            (
+                WatchKind::Listing,
+                Self::LowestPrice | Self::BackInStock | Self::AvailabilityChanged,
+            ) => Ok(()),
             (WatchKind::Query, Self::NewResults { .. }) => Ok(()),
             (WatchKind::Listing, Self::NewResults { .. }) => Err(DomainError::invalid(
                 "NewResults is a rule for query watches; use a listing rule",
@@ -229,6 +247,12 @@ pub struct ListingWatchState {
     pub cycle: u64,
     #[serde(default)]
     pub last_availability: Option<Availability>,
+    /// What the next price is measured against by the rules about a fall.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<Money>,
+    /// The version of the rule the reference is of: another rule begins anew.
+    #[serde(default)]
+    pub reference_rule: u16,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -291,6 +315,26 @@ pub fn evaluate_listing_rule(
             next.below_initialized = true;
             (None, next)
         }
+        WatchRule::PriceDropped { percent } => evaluate_fall(previous, price, "price_dropped", {
+            let percent = i128::from(*percent);
+            move |reference, now| now * 100 <= reference * (100 - percent)
+        }),
+        WatchRule::LowestPrice => {
+            // The lowest price stays the measure when the price rises.
+            let higher = previous
+                .reference
+                .as_ref()
+                .zip(price)
+                .is_some_and(|(low, now)| {
+                    low.currency() == now.currency() && now.minor_units() >= low.minor_units()
+                });
+            if higher {
+                return (None, previous.clone());
+            }
+            evaluate_fall(previous, price, "lowest_price", |reference, now| {
+                now < reference
+            })
+        }
         WatchRule::BackInStock => evaluate_availability_transition(
             previous,
             availability,
@@ -308,6 +352,40 @@ pub fn evaluate_listing_rule(
         ),
         WatchRule::NewResults { .. } => (None, previous.clone()),
     }
+}
+
+/// The first price is only the measure. A higher one, or one in another
+/// currency, becomes the measure; one that fell enough is told once and
+/// becomes the measure too.
+fn evaluate_fall(
+    previous: &ListingWatchState,
+    price: Option<&Money>,
+    kind: &'static str,
+    fell_enough: impl Fn(i128, i128) -> bool,
+) -> (Option<WatchEvent>, ListingWatchState) {
+    let Some(price) = price else {
+        return (None, previous.clone());
+    };
+    let mut next = previous.clone();
+    let measure = previous
+        .reference
+        .as_ref()
+        .filter(|reference| reference.currency() == price.currency())
+        .filter(|reference| price.minor_units() <= reference.minor_units());
+    let Some(measure) = measure else {
+        next.reference = Some(price.clone());
+        return (None, next);
+    };
+    if !fell_enough(
+        i128::from(measure.minor_units()),
+        i128::from(price.minor_units()),
+    ) {
+        return (None, next);
+    }
+    next.reference = Some(price.clone());
+    next.cycle = previous.cycle.saturating_add(1);
+    let cycle = next.cycle;
+    (Some(WatchEvent { kind, cycle }), next)
 }
 
 fn evaluate_availability_transition(
@@ -448,6 +526,52 @@ mod tests {
         }
     }
 
+    /// The prices, in order, at which a rule tells something.
+    fn told(rule: &WatchRule, prices: &[i64]) -> Vec<i64> {
+        let mut state = ListingWatchState::default();
+        let mut told = Vec::new();
+        for cents in prices {
+            let (event, next) =
+                evaluate_listing_rule(rule, &state, Some(&brl(*cents)), Availability::Unknown);
+            told.extend(event.map(|_| *cents));
+            state = next;
+        }
+        told
+    }
+
+    #[test]
+    fn a_fall_is_told_once_and_measured_from_the_highest_price_since() {
+        let rule = WatchRule::PriceDropped { percent: 10 };
+        // 9% is not enough; 10% is; the same price again is no news.
+        assert_eq!(told(&rule, &[10_000, 9_100, 9_000, 9_000]), [9_000]);
+        // Two small falls add up, and a rise becomes the new measure.
+        assert_eq!(
+            told(&rule, &[10_000, 9_500, 8_900, 12_000, 10_900, 10_800]),
+            [8_900, 10_800]
+        );
+        assert!(WatchRule::PriceDropped { percent: 0 }
+            .validate_for(WatchKind::Listing)
+            .is_err());
+        assert!(rule.validate_for(WatchKind::Query).is_err());
+    }
+
+    #[test]
+    fn the_lowest_price_is_told_only_below_every_one_before() {
+        let rule = WatchRule::LowestPrice;
+        assert_eq!(
+            told(&rule, &[10_000, 9_000, 11_000, 9_500, 9_000, 8_999]),
+            [9_000, 8_999]
+        );
+        // Without a price nothing is told and nothing is forgotten.
+        let state = ListingWatchState {
+            reference: Some(brl(9_000)),
+            ..Default::default()
+        };
+        let (event, next) = evaluate_listing_rule(&rule, &state, None, Availability::Unknown);
+        assert!(event.is_none());
+        assert_eq!(next, state);
+    }
+
     #[test]
     fn price_below_fires_once_and_rearms_above_target() {
         let rule = target_rule(25_000, 0);
@@ -551,7 +675,7 @@ mod tests {
             below: false,
             below_initialized: true,
             cycle: 3,
-            last_availability: None,
+            ..Default::default()
         };
         let (event, next) = evaluate_listing_rule(&rule, &state, None, Availability::Sold);
         assert!(event.is_none());

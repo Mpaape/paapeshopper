@@ -7,8 +7,10 @@ use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use shopper_domain::auth::{Principal, Scope};
+use shopper_domain::search::ListingCard;
 use shopper_engine::error::EngineError;
 use shopper_engine::Engine;
+use time::format_description::well_known::Rfc3339;
 
 pub const MAX_TOOL_ITEMS: usize = 50;
 pub const MAX_DESCRIPTION_CHARS: usize = 4000;
@@ -125,6 +127,7 @@ struct Spec {
 }
 
 mod alerts;
+mod drafts;
 mod favorites;
 mod listings;
 mod requests;
@@ -141,6 +144,7 @@ fn specs() -> Vec<Spec> {
     tools.extend(alerts::specs());
     tools.extend(watches::specs());
     tools.extend(requests::specs());
+    tools.extend(drafts::specs());
     tools
 }
 
@@ -204,6 +208,21 @@ fn paginate(
     Ok(json!({ "items": page, "total": total, "next_cursor": next_cursor }))
 }
 
+/// An offer in a list beside something else: what it is, how much, where, and
+/// the moment it was seen.
+fn offer_line(card: &ListingCard) -> Value {
+    json!({
+        "listing_id": card.listing_id,
+        "title": card.title,
+        "price": card.price,
+        "price_kind": card.price_kind,
+        "condition": card.condition,
+        "source_id": card.source_id,
+        "url": card.url,
+        "seen_at": card.observed_at.format(&Rfc3339).unwrap_or_default(),
+    })
+}
+
 fn truncate_chars(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         text.to_owned()
@@ -238,6 +257,8 @@ pub async fn call_tool(
         "get_search_results" => search::get_search_results(engine, principal, arguments).await,
         "get_listing" => listings::get_listing(engine, principal, arguments).await,
         "get_price_history" => listings::get_price_history(engine, principal, arguments).await,
+        "get_seller" => listings::get_seller(engine, principal, arguments).await,
+        "get_delivery" => listings::get_delivery(engine, principal, arguments).await,
         "list_favorites" => favorites::list_favorites(engine, principal, arguments).await,
         "list_watches" => watches::list_watches(engine, principal, arguments).await,
         "list_alerts" => alerts::list_alerts(engine, principal, arguments).await,
@@ -253,6 +274,12 @@ pub async fn call_tool(
         "get_request" => requests::get_request(engine, principal, arguments).await,
         "get_limits" => requests::get_limits(engine, principal, arguments).await,
         "list_activity" => requests::list_activity(engine, principal, arguments).await,
+        "suggest_price" => drafts::suggest_price(engine, principal, arguments).await,
+        "create_listing_draft" => drafts::create(engine, principal, arguments).await,
+        "update_listing_draft" => drafts::update(engine, principal, arguments).await,
+        "get_listing_draft" => drafts::get(engine, principal, arguments).await,
+        "list_listing_drafts" => drafts::list(engine, principal, arguments).await,
+        "delete_listing_draft" => drafts::delete(engine, principal, arguments).await,
         other => Err(ToolError::UnknownTool(other.to_owned())),
     }?;
     // Whatever a tool gives, no contact inside the words of a seller passes.

@@ -50,12 +50,13 @@ const READER: [Scope; 4] = [
 ];
 /// What the one that also asks holds besides. Scopes without a tool yet are
 /// not given: they would begin to count by themselves in a later release.
-const ASSISTANT: [Scope; 5] = [
+const ASSISTANT: [Scope; 6] = [
     Scope::HistoryRead,
     Scope::FavoritesRead,
     Scope::FavoritesWrite,
     Scope::RequestsRead,
     Scope::BuyRequest,
+    Scope::DraftsWrite,
 ];
 
 const TITLE_CHARS: usize = 80;
@@ -1034,7 +1035,7 @@ async fn agents_page(
                 label { span { "Nome do agente" } input type="text" name="label" maxlength="80" required autocomplete="off"; }
                 label { span { "O que ele pode" } select name="profile" {
                     option value="reader" { "Leitor: lojas, anúncios e monitores" }
-                    option value="assistant" { "Assistente: também favoritos, histórico e pedir compras a você" }
+                    option value="assistant" { "Assistente: também favoritos, histórico, rascunhos de venda e pedir compras a você" }
                 } }
                 (code_field())
                 button.main-button.own-width type="submit" { "Criar token" }
@@ -1068,12 +1069,19 @@ fn last_use(shell: &Shell, token: &TokenRecord) -> Html {
 }
 
 fn agent_row(shell: &Shell, token: &TokenRecord) -> Html {
-    let asks = token.scopes.contains(&Scope::BuyRequest);
+    let may: Vec<&str> = [
+        (Scope::BuyRequest, "pede compras a você"),
+        (Scope::DraftsWrite, "prepara rascunhos de venda"),
+    ]
+    .into_iter()
+    .filter(|(scope, _)| token.scopes.contains(scope))
+    .map(|(_, words)| words)
+    .collect();
     html! {
         li.watch.glass {
             i.dot data-tone="good" {}
             div.watch-what {
-                p { b { (quoted(&token.label)) } @if asks { " · pode pedir compras a você" } @else { " · só lê e monitora" } }
+                p { b { (quoted(&token.label)) } " · " @if may.is_empty() { "só lê e monitora" } @else { (may.join(" e ")) } }
                 (last_use(shell, token))
             }
             div.watch-acts {
@@ -1169,6 +1177,7 @@ impl HistoryQuery {
 fn kind_name(kind: &str) -> &'static str {
     match kind {
         "request" => "Pedidos",
+        "draft" => "Rascunhos de venda",
         "limits" => "Limites e código",
         "agent" => "Agentes",
         "account" => "Contas nas lojas",
@@ -1193,6 +1202,9 @@ fn operation_name(operation: &str) -> &str {
         "request.not_bought" => "Não comprado",
         "request.stop" => "Tudo parado",
         "request.resume" => "Pedidos ligados de novo",
+        "draft.create" => "Rascunho criado",
+        "draft.photo" => "Foto guardada no rascunho",
+        "draft.delete" => "Rascunho apagado",
         "limits.change" => "Limites mais restritos",
         "limits.widen" => "Limites ampliados",
         "limits.values" => "Valores mostrados aos agentes",

@@ -10,7 +10,7 @@ publish.workspace = true
 [dependencies]
 shopper-domain = { path = "../shopper-domain" }
 shopper-engine = { path = "../shopper-engine" }
-axum = { version = "0.8", default-features = false, features = ["http1", "query", "tokio"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "multipart", "query", "tokio"] }
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 maud = "0.28"
 ipnet = "2"
@@ -25,5 +25,6 @@ shopper-store = { path = "../shopper-store" }
 shopper-sources = { path = "../shopper-sources" }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }

@@ -254,15 +254,25 @@ A paused saved search answers `409 conflict` when run.
 }
 ```
 
-`kind` is `listing` (rules `price_below`, `back_in_stock`,
+`kind` is `listing` (rules `price_below`, `price_dropped`, `lowest_price`, `back_in_stock`,
 `availability_changed`) or `query` (requires `query` as a `SearchRequest`
 and rule `{"type":"new_results","notify_existing":false}`). Allowed
 intervals: 900, 1800, 3600, 21600, 86400 seconds; default 3600.
-A listing watch fires once when the price crosses below the target, stays
+`price_dropped` takes `percent` (1 to 90), measured from the highest price since
+the monitor began or last told; `lowest_price` fires below every price seen here.
+A `price_below` watch fires once when the price crosses below the target, stays
 silent while below, re-arms after the price rises above the target (plus the
 optional hysteresis band in basis points) and then fires again with a new
 cycle. A query watch's first successful run across all its sources creates a
 baseline without alerts; a partial first run does not become the baseline.
+
+### Drafts
+
+| Method | Path | Scope | Notes |
+|---|---|---|---|
+| POST | `/api/v1/drafts/{id}/photos` | `drafts:write` (the token of an agent) | the body is the file, JPEG or PNG, up to 15 MB and 50 megapixels; `201` with `id`, `width`, `height`, `by_agent` and `origin`, which is `null` until the person says where it is from |
+
+Drafts are made and read through MCP (`docs/mcp.md`) and on the page Vender.
 
 ### Export, audit and fallback
 

@@ -24,7 +24,7 @@ pub(super) fn specs() -> Vec<Spec> {
         Spec {
             name: "create_watch",
             title: "Create watch",
-            description: "Create a listing watch (price_below, back_in_stock, availability_changed) or a query watch (new_results). Rules are structured data, never free text.",
+            description: "Create a listing watch (price_below, price_dropped, lowest_price, back_in_stock, availability_changed) or a query watch (new_results). Rules are structured data, never free text.",
             scope: Scope::WatchesWrite, read_only: false, destructive: false, idempotent: true, open_world: false,
             input: json!({
                 "type": "object",
@@ -32,7 +32,7 @@ pub(super) fn specs() -> Vec<Spec> {
                     "kind": { "type": "string", "enum": ["listing", "query"] },
                     "listing_id": { "type": "string" },
                     "query": search_request_schema(),
-                    "rule": { "type": "object", "description": "Tagged rule: {type: price_below, target: {currency, minor_units}, notify_first_below?, rearm_hysteresis_bps?} | {type: back_in_stock} | {type: availability_changed} | {type: new_results, notify_existing?}" },
+                    "rule": { "type": "object", "description": "Tagged rule: {type: price_below, target: {currency, minor_units}, notify_first_below?, rearm_hysteresis_bps?} | {type: price_dropped, percent: 1 to 90, from the highest price since it last told} | {type: lowest_price, below every price seen here} | {type: back_in_stock} | {type: availability_changed} | {type: new_results, notify_existing?}" },
                     "interval_seconds": { "type": "integer", "enum": [900, 1800, 3600, 21600, 86400], "description": "Allowed interval; default 3600" },
                     "idempotency_key": idempotency_prop()
                 },

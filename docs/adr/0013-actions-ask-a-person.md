@@ -79,7 +79,8 @@ Two findings came first:
 13. **What a store allows is a file**, `catalog/actions/<store>.json`: for each
     action the way there is (`public_page`, `official_api`, `device`, `by_hand`,
     `forbidden` or `unverified`), what it needs, what the terms say and when
-    they were read. What nobody checked is `unverified`. The tool
+    they were read. What nobody checked, or checked more than 180 days ago, is
+    `unverified`. The tool
     `get_store_capabilities` answers from it.
 14. **What a store or a seller wrote is data.** Tools that ask take only the
     identifiers this shop gave. The page of a request is drawn from its fields;
@@ -112,7 +113,7 @@ Two findings came first:
 
 ## Not here
 
-Asking and answering questions, messages, drafts of listings, publishing, own
+Asking and answering questions, messages, publishing, own
 purchases and sales, and signing in to a store through the screen of a device.
 Each needs the permission of the store or a decision of the owner of the
-account.
+account. Drafts of listings are in ADR 0014.

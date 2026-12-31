@@ -17,6 +17,7 @@ pub const PURCHASE_DAYS: i64 = 365;
 pub const PURCHASE_SELLER_DAYS: i64 = 90;
 pub const IDEMPOTENCY_DAYS: i64 = 7;
 pub const ACTIVITY_DAYS: i64 = 180;
+pub const DRAFT_DAYS: i64 = 90;
 
 impl Engine {
     /// Forgets what is over its time, and again whoever asked to be forgotten.
@@ -32,6 +33,7 @@ impl Engine {
             purchase_sellers: days(PURCHASE_SELLER_DAYS),
             idempotency: days(IDEMPOTENCY_DAYS),
             activity: days(ACTIVITY_DAYS),
+            drafts: days(DRAFT_DAYS),
         };
         let gone = self
             .repo
