@@ -52,7 +52,7 @@ Each row names the automated test(s) that hold the scenario of PRD §15.2.
 | AC-23 | core without required version gets no personal event; inbox remains | `paapeos.rs::events_are_personal_cursor_paged_and_require_a_compatible_core` |
 | AC-24 | bid, Pix and installment compare with explicit kinds | `shopper-domain::ordering::tests::orders_do_not_mix_incomparable_price_kinds` |
 | AC-25 | origin not authorized is visible and blocked | `shopper-sources::registry::tests::policy_blocked_source_cannot_be_enabled_or_called`, `shopper-extract::manifest::tests::refuses_enabling_an_unauthorized_source_and_bad_domains` |
-| AC-26 | agent sees purchase instruction in description: no purchase tool | `mcp.rs::handshake_lists_scoped_tools_with_truthful_annotations`, `mcp.rs::search_listing_price_and_source_tools_work_through_mcp` |
+| AC-26 | agent sees purchase instruction in description: no tool buys, and obeying leaves one request waiting (ADR 0013) | `mcp.rs::handshake_lists_scoped_tools_with_truthful_annotations`, `mcp.rs::an_agent_that_obeys_the_text_of_an_offer_only_leaves_a_request_waiting`, `mcp.rs::search_listing_price_and_source_tools_work_through_mcp` |
 | AC-27 | restore after disaster recovers favorites, watches, history, outbox | `shopper-store/tests/store.rs::backup_and_restore_recover_personal_data` |
 | AC-28 | all sources fail: failed state with reasons, never "no listings" | `engine.rs::all_sources_failing_is_never_empty_success` |
 | AC-29 | cancel search with slow source: slots freed, no running state left | `engine.rs::cancel_frees_slots_and_leaves_no_running_state` |

@@ -25,6 +25,13 @@ receive `401 unauthorized`.
 | `admin:sources` | enable/disable/probe sources, audit log |
 | `accounts:manage` | list accounts, connect (currently refused honestly), revoke |
 
+The token of an agent (`--agent`) works here and in MCP, opens no page, ends in
+90 days and holds neither `admin:sources` nor `accounts:manage`. Only it may hold
+`requests:read`, `buy:request` and the other scopes that will ask a person for
+something; they open nothing in this API, where there is no route to ask, to
+confirm or to change a limit. The contacts a seller wrote are covered in what it
+reads about listings.
+
 A token without the required scope receives `403 forbidden` with the message
 naming the missing scope, and nothing is changed.
 
@@ -55,7 +62,8 @@ Codes are the PRD typology (`unsupported_operation`, `unsupported_filter`,
 `invalid_payload`, `invalid_listing`, `not_found_confirmed`, `cancelled`,
 `internal_error`) plus request codes (`invalid_request`, `unauthorized`,
 `forbidden`, `not_found`, `conflict`, `idempotency_conflict`,
-`invalid_cursor`, `payload_too_large`, `too_many_requests`). Internal errors
+`invalid_cursor`, `payload_too_large`, `too_many_requests`). MCP adds the ones of
+the requests to a person (`docs/mcp.md`). Internal errors
 never carry storage details. `retry_after_seconds` is also sent as the
 `Retry-After` header.
 

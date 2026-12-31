@@ -85,6 +85,13 @@ Two findings came first:
     a title is quoted and cut, and what the agent says stands apart under its
     own label. Contacts inside the text of a listing are covered before an agent
     reads them.
+15. **What is kept has an end**, by date, in `shopper-engine/src/retention.rs`
+    and in `docs/operations.md`. A listing read with an account of the person
+    is kept for 24 hours, who sells a public one for 30 days, a request that led
+    to nothing for 30 days, a purchase for a year, the history for 180 days.
+    What a person keeps, as a favorite or a monitor, stays while they keep it. A
+    seller who asks is erased, and a digest beside the database, not in it,
+    makes an old copy that is restored forget them too.
 
 ## Consequences
 

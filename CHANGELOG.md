@@ -6,6 +6,51 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- The token of an agent opens no page. `POST /login` accepted any token and gave
+  back a browser session; a token made for an agent (`token create --agent`, or
+  the page Agentes) works only for REST and MCP and ends in 90 days. A session
+  opened with a token, of whatever kind, sees no request, limit or agent, and
+  behind paapeOS it signs in to no store. Personal tokens given to agents before
+  should be revoked and made again.
+- Two equal calls with one idempotency key at the same moment ran twice. The key
+  is now written before the operation runs, and a call that was cut in the
+  middle is not repeated.
+
+### Added
+
+- An agent asks the person to buy an offer (`request_purchase`), and only the
+  person confirms, on a page opened with the sign-in of paapeOS. The page says
+  what, where, in whose name and for how much, reads the price again, and shows
+  apart what the agent says and had read. The yes gives the link; the person
+  pays in the store. Nothing here buys, publishes or writes to a seller. ADR
+  0013.
+- Limites: how much per purchase and per month, in which stores, at which hours,
+  and which sellers are refused. Everything starts closed. A wider limit asks for
+  a confirmation code and holds after one hour. "Parar tudo" cancels what waits.
+- Agentes: a token for each agent, shown once, with what it may do.
+- Histórico, `list_activity` and an export: one line for each fact, of that person
+  only, with which agent did it.
+- `get_request`, `list_requests`, `cancel_request` and `get_limits` for agents.
+- `get_store_capabilities`: what each store allows for each action, with the
+  clause and the day it was read. `list_sources` and `marketplace_status` say
+  when a store answers only on the page.
+- Notices in paapeOS when a request waits, without what it is about, and when the
+  limits were widened.
+- `paapeshopperd code remove`, for somebody who forgot their code.
+
+### Changed
+
+- Telephones, e-mails and documents written by a seller are covered in what an
+  agent reads.
+- What is kept has an end, by date: listings read with an account, who sells a
+  listing, requests, the history and the answers of idempotency keys. A seller
+  who asks is erased under Administração, also from a copy restored later. The
+  export of a person has no seller in it.
+- The skill for agents said that a device answers a tool. It answers only a
+  search made by the person on the page.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added
