@@ -6,6 +6,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
 ### Added
 
 - Every store still waiting in the catalogue was checked. The catalogue says, with `needs_device`, when only the store's application on
