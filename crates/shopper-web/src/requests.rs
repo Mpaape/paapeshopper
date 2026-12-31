@@ -1272,7 +1272,7 @@ pub(crate) async fn history(
                 } }
                 button.quiet-button type="submit" { "Filtrar" }
             }
-            p.muted { "Cada registro fica 180 dias. Aqui não entram senha, endereço, preço nem texto de vendedor. " a href=(query.address("/history/export")) { "Baixar em JSON" } }
+            p.muted { "Cada registro fica 180 dias. Aqui não entram senha, endereço, preço nem texto de vendedor. " a href=(query.address("/history/export")) { "Baixar em JSON" } @if caller.vouched.is_some() { " · " a href="/requests/export" { "Baixar tudo que é seu" } } }
             @if facts.is_empty() { p { "Nenhum registro." } }
             @else { (facts_table(&shell, &facts)) }
         }
@@ -1319,7 +1319,26 @@ pub(crate) async fn export_history(
     let Ok(facts) = engine.list_activity(&principal, &query.read(1000)).await else {
         return StatusCode::FORBIDDEN.into_response();
     };
-    let Ok(text) = serde_json::to_string_pretty(&facts) else {
+    download(
+        &facts,
+        "attachment; filename=\"paapeshopper-historico.json\"",
+    )
+}
+
+/// Everything the shop keeps of the person who opened the page.
+pub(crate) async fn export_mine(State(engine): State<EngineState>, caller: Caller) -> Response {
+    let visit = match visit(&engine, &caller).await {
+        Ok(visit) => visit,
+        Err(response) => return response,
+    };
+    match engine.export_mine(&visit.me).await {
+        Ok(all) => download(&all, "attachment; filename=\"paapeshopper.json\""),
+        Err(error) => failed(&visit.shell(&engine, &caller).await, &error),
+    }
+}
+
+fn download(value: &impl serde::Serialize, name: &'static str) -> Response {
+    let Ok(text) = serde_json::to_string_pretty(value) else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     (
@@ -1328,10 +1347,7 @@ pub(crate) async fn export_history(
                 CONTENT_TYPE,
                 HeaderValue::from_static("application/json; charset=utf-8"),
             ),
-            (
-                CONTENT_DISPOSITION,
-                HeaderValue::from_static("attachment; filename=\"paapeshopper-historico.json\""),
-            ),
+            (CONTENT_DISPOSITION, HeaderValue::from_static(name)),
         ],
         text,
     )

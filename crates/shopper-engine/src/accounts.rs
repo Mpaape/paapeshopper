@@ -289,15 +289,27 @@ impl Engine {
         Ok(())
     }
 
-    /// Everything the installation holds about the caller, as JSON.
+    /// What the installation holds about the person, for a token of theirs.
+    /// An agent has no use for all of it at once, and what was asked of the
+    /// person and their limits are read only where the person is known: see
+    /// `export_mine`.
     pub async fn export_person(
         &self,
         principal: &Principal,
     ) -> Result<serde_json::Value, EngineError> {
-        self.repo
+        if self.agent_of(principal).await?.is_some() {
+            return Err(EngineError::from(shopper_domain::DomainError::Forbidden));
+        }
+        let mut all = self
+            .repo
             .export_person(&principal.person_id)
             .await
-            .map_err(EngineError::from)
+            .map_err(EngineError::from)?;
+        if let Some(fields) = all.as_object_mut() {
+            fields.remove("requests");
+            fields.remove("limits");
+        }
+        Ok(all)
     }
 
     pub async fn list_audit(

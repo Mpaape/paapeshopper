@@ -50,6 +50,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
   export of a person has no seller in it.
 - The skill for agents said that a device answers a tool. It answers only a
   search made by the person on the page.
+- `GET /api/v1/export` refuses the token of an agent.
+
 ### Fixed
 
 - A device with Android 10 or newer opens each search anew. The address an

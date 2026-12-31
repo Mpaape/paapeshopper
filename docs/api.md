@@ -267,7 +267,7 @@ baseline without alerts; a partial first run does not become the baseline.
 
 | Method | Path | Scope |
 |---|---|---|
-| GET | `/api/v1/export` | any valid token (own data only) |
+| GET | `/api/v1/export` | any personal token (own data only); not the token of an agent |
 | GET | `/api/v1/admin/audit` | `admin:sources` |
 
 `/export` returns favorites, collections, collection items, watches,

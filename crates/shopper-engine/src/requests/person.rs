@@ -650,6 +650,15 @@ impl Engine {
         .await;
     }
 
+    /// Everything kept of the person, with what was asked of them and their
+    /// limits, and without what is of a seller.
+    pub async fn export_mine(&self, me: &PersonAtPage) -> Result<serde_json::Value, EngineError> {
+        self.repo
+            .export_person(me.id())
+            .await
+            .map_err(EngineError::from)
+    }
+
     // ---- the agents --------------------------------------------------------------
 
     /// The tokens of agents of the person, the newest first.

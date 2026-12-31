@@ -2858,7 +2858,8 @@ impl Repository for SqliteStore {
                 "content": content,
             }));
         }
-        let limits = self.request_rules(person).await?.limits;
+        let rules = self.request_rules(person).await?;
+        let limits = rules.limits_at(OffsetDateTime::now_utc());
         let activity = self
             .list_activity(
                 person,

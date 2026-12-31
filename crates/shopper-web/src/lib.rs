@@ -114,6 +114,7 @@ pub fn routes_with(web: WebConfig) -> Router<EngineState> {
         .route("/ui/connect/{source}/app", post(ui_connect_app))
         .route("/ui/connect/{source}/start", post(ui_connect_start))
         .route("/requests", get(requests::list))
+        .route("/requests/export", get(requests::export_mine))
         .route("/requests/{id}", get(requests::one))
         .route("/ui/requests", post(requests::act_on_all))
         .route("/ui/requests/{id}", post(requests::act_on_one))

@@ -299,6 +299,11 @@ async fn a_person_reads_the_facts_says_yes_and_gets_the_link() {
     assert_eq!(facts.as_array().unwrap().len(), 3);
     assert_eq!(facts[2]["agent"], "assistente");
     assert!(facts[1]["agent"].is_null(), "the yes is of the person");
+    let all = s.page(ana, "/requests/export").await;
+    let all: serde_json::Value = serde_json::from_str(&all).unwrap();
+    assert_eq!(all["requests"][0]["state"], "done");
+    assert!(all["requests"][0]["content"].get("seller").is_none());
+    assert_eq!(all["limits"]["per_purchase"]["minor_units"], 30_000);
 }
 
 #[tokio::test]
@@ -330,6 +335,7 @@ async fn no_token_and_no_other_person_sees_or_answers() {
             "/requests",
             "/limits",
             "/agents",
+            "/requests/export",
             &format!("/requests/{id}"),
         ] {
             let (status, _, html) = s.send(who, Method::GET, uri, None).await;

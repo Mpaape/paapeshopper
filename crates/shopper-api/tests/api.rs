@@ -1021,6 +1021,15 @@ async fn an_agent_reads_no_contact_and_finds_no_way_to_confirm() {
         assert_eq!(text.contains("99999-0000"), !covered);
         assert_eq!(text.contains("loja@example.org"), !covered);
     }
+    // Nor does it take everything of the person at once; the person does, and
+    // what was asked of them is read on their page.
+    let uri = "/api/v1/export";
+    let (status, _, _) = call(&h.router, Method::GET, uri, Some(&agent), None, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, all, _) = call(&h.router, Method::GET, uri, Some(&person), None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(all["favorites"].is_array());
+    assert!(all.get("limits").is_none() && all.get("requests").is_none());
     for path in ["requests", "requests/req_1/confirm", "limits", "agents"] {
         for method in [Method::GET, Method::POST] {
             let uri = format!("/api/v1/{path}");
