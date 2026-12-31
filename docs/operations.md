@@ -220,6 +220,7 @@ except these. Make it a token of its own and revoke the old one.
 | Content of a request refused, expired, cancelled, failed or not bought | 30 days | the line stays without it |
 | Text that left in the name of the person | 180 days | the line stays without it |
 | Purchases confirmed here | 365 days; the seller, 90 days | deleted |
+| Drafts of what to sell, with their photos | 90 days after the last change | deleted |
 | History | 180 days | deleted |
 | Answers kept for idempotency keys | 7 days | deleted |
 

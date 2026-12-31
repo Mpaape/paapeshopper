@@ -32,7 +32,7 @@ Execution errors (missing scope, engine errors) are `isError: true` with the
 reason in `content[0].text`; bad arguments and unknown tools are JSON-RPC
 `-32602`. An engine error has its code in `structuredContent.code`. A call never
 has a hidden side effect: the tools that write are the ones of favorites,
-monitors and requests below, with a scope each, and none of them acts in a
+monitors, requests and drafts below, with a scope each, and none of them acts in a
 store.
 
 ## Tools
@@ -45,7 +45,9 @@ store.
 | `search_listings` | read (creates internal job + cache entries) | `listings:read` | true / false / true / true |
 | `get_search_results` | read | `listings:read` | true / false / true / false |
 | `get_listing` | read | `listings:read` | true / false / true / false |
+| `get_seller`, `get_delivery` | read | `listings:read` | true / false / true / false |
 | `get_price_history` | read | `listings:read` | true / false / true / false |
+| `suggest_price` | read (searches the stores) | `listings:read` | true / false / true / true |
 | `list_favorites` | read | `favorites:read` | true / false / true / false |
 | `list_watches` | read | `watches:read` | true / false / true / false |
 | `list_alerts` | read | `watches:read` | true / false / true / false |
@@ -60,8 +62,11 @@ store.
 | `list_requests`, `get_request` | read | `requests:read` | true / false / true / false |
 | `get_limits` | read | `requests:read` | true / false / true / false |
 | `list_activity` | read | `history:read` | true / false / true / false |
+| `create_listing_draft`, `update_listing_draft` | write, kept here | `drafts:write` | false / false / true / false |
+| `get_listing_draft`, `list_listing_drafts` | read | `drafts:write` | true / false / true / false |
+| `delete_listing_draft` | write | `drafts:write` | false / true / true / false |
 
-`requests:read` and `buy:request` are held only by the token of an agent, made
+`requests:read`, `buy:request` and `drafts:write` are held only by the token of an agent, made
 on the page Agentes or with `paapeshopperd token create --agent`. It ends in 90
 days and opens no page. The installation token (`SHOPPER_ADMIN_TOKEN`) does not
 have them.
@@ -94,13 +99,26 @@ in the middle answers `conflict`, because its end is not known.
   free fetch. Descriptions are truncated to 4000 characters.
 - `get_price_history`: `listing_id`, optional `variant`, `from`, `to` (RFC
   3339); at most 200 points.
+- `get_seller` and `get_delivery` take `listing_id` and ask no store. `not_stated`
+  names what the store does not say; `free` is `null` when it printed nothing of
+  the delivery. No address is ever taken or sent.
+- `suggest_price` takes `query`, or `draft_id` for the title and condition of a
+  draft, and optional `condition`, `stores` and `wait_ms`. `middle` (`quarter`,
+  `median`, `three_quarters`) is `null` with fewer than five comparable offers.
+  `left_out` counts the others by reason: `other_words`, `other_condition`,
+  `other_store`, `other_currency`, `no_price`, `not_a_whole_price`,
+  `not_available`, `terms_of_the_store`, `only_on_page`.
+- `create_watch` takes for a listing the rules `price_below`,
+  `{"type":"price_dropped","percent":10}`, `lowest_price`, `back_in_stock` and
+  `availability_changed`, and for a query `new_results`.
 - `list_sources` and `marketplace_status` say with `answers_tools` whether a
   search made by a tool reaches the store, and with `only_on_page` that a device
   of the person reads it, and only when the person searches on the page.
 - `get_store_capabilities` takes `{"source":"olx"}` and gives, for each action,
   the way there is (`public_page`, `official_api`, `device`, `by_hand`,
   `forbidden`, `unverified`), what it needs, what the terms say and the day they
-  were read, from `catalog/actions/<store>.json`. A store without a file is
+  were read, from `catalog/actions/<store>.json`; after 180 days it is
+  `unverified` again. A store without a file is
   `unverified` in what nobody checked.
 - List tools page by an integer offset cursor and return at most 50 items.
 - Result content: listing titles, descriptions and attributes are untrusted
@@ -140,9 +158,26 @@ and `uncertain`, for kinds that act by themselves, of which none is connected.
 the amounts (`values_hidden`). `list_activity` gives the history of the person,
 one line for each fact, with who did it.
 
+## Drafts of what the person sells (ADR 0014)
+
+A draft stays here and no tool sends it to a store. `facts` (`condition`,
+`original`, `sealed`, `warranty`, `invoice`, `voltage`, `capacity`, `defects`)
+are what a buyer holds the seller to: state only what the person said. Each one
+an agent states has `confirmed: false` until the person confirms it on the page
+Vender. An empty text takes a field or a fact away.
+
+Photos go to `POST /api/v1/drafts/{draft_id}/photos` with the same token and the
+bytes of a JPEG or PNG of up to 15 MB as the body; one photo a call, 12 a draft.
+
+`problems` is empty when the draft is ready: `no_title`, `no_text`, `no_price`,
+`no_condition`, `no_photo`, `photo_not_seen`, `unconfirmed_fact`,
+`claim_without_fact` (the text uses a word that asks for that fact) and
+`personal_data`, with `about` naming the fact or the data. `update_listing_draft`
+answers `conflict` when somebody changed the draft at that moment: read it again.
+
 ## What does not exist
 
-There is no tool to confirm a request, change a limit, make or revoke a token,
+There is no tool to confirm a request, a fact or a photo, change a limit, make or revoke a token,
 fill a cart, checkout, pay, publish, contact a seller, drive a device, read
 cookies or tokens, open a browser, execute code or fetch arbitrary URLs. An
 agent that obeys a listing which orders any of these leaves at most one request
