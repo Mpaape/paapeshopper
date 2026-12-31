@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "olx",
+  "checked_on": "2026-12-30",
+  "actions": {
+    "search": {
+      "way": "forbidden",
+      "needs": "A pessoa procura no aplicativo ou no site da loja.",
+      "terms": "Rastreamento automático e uso de textos, imagens e anúncios fora do site são proibidos sem autorização por escrito (9.2).",
+      "address": "https://ajuda.olx.com.br/public/Termos_e_Condicoes_de_Uso_OLX_27022025_727855f932.pdf"
+    },
+    "seller": {
+      "way": "forbidden",
+      "needs": "A pessoa vê no aplicativo ou no site da loja.",
+      "terms": "Rastreamento automático e uso de textos, imagens e anúncios fora do site são proibidos sem autorização por escrito (9.2).",
+      "address": "https://ajuda.olx.com.br/public/Termos_e_Condicoes_de_Uso_OLX_27022025_727855f932.pdf"
+    },
+    "delivery": {
+      "way": "forbidden",
+      "needs": "A pessoa vê no aplicativo ou no site da loja.",
+      "terms": "Rastreamento automático e uso de textos, imagens e anúncios fora do site são proibidos sem autorização por escrito (9.2).",
+      "address": "https://ajuda.olx.com.br/public/Termos_e_Condicoes_de_Uso_OLX_27022025_727855f932.pdf"
+    },
+    "questions": {
+      "way": "unverified",
+      "needs": "",
+      "terms": ""
+    },
+    "purchases": {
+      "way": "unverified",
+      "needs": "",
+      "terms": ""
+    },
+    "sales": {
+      "way": "unverified",
+      "needs": "",
+      "terms": ""
+    },
+    "ask": {
+      "way": "by_hand",
+      "needs": "A pessoa escreve no chat da loja.",
+      "terms": "Mensagens repetidas são tratadas como spam, e o chat pode ser bloqueado sem aviso.",
+      "address": "https://ajuda.olx.com.br/s/article/termos-uso-do-chat"
+    },
+    "answer": {
+      "way": "by_hand",
+      "needs": "A pessoa responde no chat da loja.",
+      "terms": "Mensagens repetidas são tratadas como spam, e o chat pode ser bloqueado sem aviso.",
+      "address": "https://ajuda.olx.com.br/s/article/termos-uso-do-chat"
+    },
+    "message": {
+      "way": "by_hand",
+      "needs": "A pessoa escreve no chat da loja.",
+      "terms": "Mensagens repetidas são tratadas como spam, e o chat pode ser bloqueado sem aviso.",
+      "address": "https://ajuda.olx.com.br/s/article/termos-uso-do-chat"
+    },
+    "advertise": {
+      "way": "by_hand",
+      "needs": "A pessoa insere o anúncio na loja.",
+      "terms": "O anúncio é inserido à mão, sem programa, salvo integrador homologado em plano profissional (regra 4). Texto e imagem de outros anúncios não podem ser copiados (regras 7 e 9).",
+      "address": "https://ajuda.olx.com.br/s/article/regras"
+    },
+    "buy": {
+      "way": "by_hand",
+      "needs": "A pessoa combina e paga na loja.",
+      "terms": ""
+    }
+  }
+}

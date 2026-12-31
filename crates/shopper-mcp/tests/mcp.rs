@@ -30,16 +30,20 @@ fn fixtures_root() -> PathBuf {
 }
 
 async fn harness() -> Harness {
+    harness_with(&fixtures_root(), EngineConfig::default()).await
+}
+
+async fn harness_with(fixtures: &Path, config: EngineConfig) -> Harness {
     let dir = tempdir().unwrap();
     let repo = Arc::new(
         SqliteStore::open(&dir.path().join("shopper.db"))
             .await
             .unwrap(),
     );
-    let fetcher = Arc::new(FixtureFetcher::load(&fixtures_root()).unwrap());
+    let fetcher = Arc::new(FixtureFetcher::load(fixtures).unwrap());
     let mut registry = Registry::new();
     registry
-        .load_dir(&fixtures_root().join("sources"), fetcher, true)
+        .load_dir(&fixtures.join("sources"), fetcher, true)
         .unwrap();
     let clock = Arc::new(FixedClock::new(datetime!(2026-12-27 15:00 UTC)));
     let engine = Engine::new(
@@ -49,7 +53,7 @@ async fn harness() -> Harness {
         EngineConfig {
             admin_token: Some(ADMIN.to_owned()),
             search_deadline_seconds: 5,
-            ..Default::default()
+            ..config
         },
     )
     .await
@@ -168,7 +172,7 @@ async fn handshake_lists_scoped_tools_with_truthful_annotations() {
     .await;
     assert_eq!(ping["result"], json!({}));
 
-    // tools/list: 15 tools with truthful annotations.
+    // tools/list: every tool with truthful annotations.
     let (_, list) = rpc(
         &h.router,
         ADMIN,
@@ -180,6 +184,7 @@ async fn handshake_lists_scoped_tools_with_truthful_annotations() {
     let expected = [
         "list_sources",
         "marketplace_status",
+        "get_store_capabilities",
         "search_listings",
         "get_search_results",
         "get_listing",
@@ -753,4 +758,179 @@ async fn protocol_errors_and_origin_checks_are_typed() {
     let responses = batch.as_array().unwrap();
     assert_eq!(responses.len(), 1);
     assert_eq!(responses[0]["id"], 8);
+}
+
+#[tokio::test]
+async fn a_tool_says_what_each_store_allows_and_what_nobody_checked() {
+    let h = harness().await;
+    let ask = |source: &'static str| {
+        let router = h.router.clone();
+        async move {
+            call_tool(
+                &router,
+                ADMIN,
+                "get_store_capabilities",
+                json!({ "source": source }),
+            )
+            .await
+        }
+    };
+    let ways = |body: &Value| ok_result(body)["structuredContent"]["actions"].clone();
+
+    let store = ask("mercado-livre").await;
+    let actions = ways(&store);
+    assert_eq!(actions.as_object().unwrap().len(), 11);
+    assert_eq!(actions["search"]["way"], "official_api");
+    assert!(actions["search"]["terms"].as_str().unwrap().contains("7.6"));
+    assert_eq!(actions["buy"]["way"], "by_hand");
+    assert_eq!(
+        ok_result(&store)["structuredContent"]["checked_on"],
+        "2026-12-30"
+    );
+    assert_eq!(
+        ok_result(&store)["structuredContent"]["answers_tools"],
+        false
+    );
+
+    let actions = ways(&ask("olx").await);
+    assert_eq!(actions["search"]["way"], "forbidden");
+    assert_eq!(actions["advertise"]["way"], "by_hand");
+    assert_eq!(actions["purchases"]["way"], "unverified");
+    let actions = ways(&ask("aliexpress").await);
+    assert_eq!(actions["search"]["way"], "public_page");
+    assert_eq!(actions["purchases"]["way"], "forbidden");
+
+    // A store without a file promises nothing it was not asked about.
+    let open = ask("loja-exemplo").await;
+    let actions = ways(&open);
+    assert_eq!(actions["search"]["way"], "public_page");
+    assert_eq!(actions["advertise"]["way"], "unverified");
+    assert!(ok_result(&open)["structuredContent"]["checked_on"].is_null());
+    let nowhere = ask("loja-que-nao-existe").await;
+    assert_eq!(nowhere["result"]["isError"], true);
+}
+
+#[tokio::test]
+async fn a_store_read_by_a_device_is_said_to_answer_only_on_the_page() {
+    use shopper_domain::devices::{AppState, PairRequest, Turn, PROTOCOL};
+    use shopper_domain::SourceId;
+    const TERMS: &[shopper_domain::device_terms::StoreTerms] =
+        &[shopper_domain::device_terms::StoreTerms {
+            app: "loja-exemplo",
+            read_on: "2026-12-01",
+            says: &["Nada de leitura automática."],
+            not_read: None,
+            risk: "Perder a conta.",
+            address: "https://loja-exemplo.example.invalid/termos",
+        }];
+    // The store is, as Mercado Livre, off for everybody who has no device.
+    let pages = tempdir().unwrap();
+    std::fs::create_dir_all(pages.path().join("sources")).unwrap();
+    let manifest =
+        std::fs::read_to_string(fixtures_root().join("sources/loja-exemplo.yaml")).unwrap();
+    assert!(manifest.contains("  enabled: true"));
+    std::fs::write(
+        pages.path().join("sources/loja-exemplo.yaml"),
+        manifest.replace("  enabled: true", "  enabled: false"),
+    )
+    .unwrap();
+    std::fs::write(pages.path().join("routes.json"), "[]").unwrap();
+    let h = harness_with(
+        pages.path(),
+        EngineConfig {
+            device_terms: TERMS,
+            ..Default::default()
+        },
+    )
+    .await;
+    let store = SourceId::parse("loja-exemplo").unwrap();
+    let said = |body: &Value| {
+        ok_result(body)["structuredContent"]["sources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|source| source["id"] == "loja-exemplo")
+            .unwrap()
+            .clone()
+    };
+    let before = said(&call_tool(&h.router, ADMIN, "list_sources", json!({})).await);
+    assert_eq!(before["only_on_page"], false);
+    assert_eq!(before["answers_tools"], false);
+
+    let ana = Principal {
+        person_id: PersonId::parse("ana").unwrap(),
+        scopes: Scope::ALL.to_vec(),
+        token_id: None,
+    };
+    let code = h.engine.new_pairing_code(&ana).unwrap().code;
+    let device = h
+        .engine
+        .pair_device(&PairRequest {
+            protocol: PROTOCOL,
+            code,
+            name: "Sala".into(),
+        })
+        .await
+        .unwrap();
+    let turn = Turn {
+        protocol: PROTOCOL,
+        need: None,
+        apps: vec![AppState {
+            app: store.clone(),
+            name: "Loja Exemplo".into(),
+            proven: true,
+            need: None,
+        }],
+    };
+    let _ = tokio::time::timeout(
+        std::time::Duration::from_millis(60),
+        h.engine.device_turn(&device.token, turn),
+    )
+    .await;
+    h.engine
+        .allow_store(&ana, &store, "2026-12-01")
+        .await
+        .unwrap();
+    let (_, token) = h
+        .engine
+        .create_agent_token(
+            ana.person_id.clone(),
+            "leitor".into(),
+            vec![Scope::SourcesRead, Scope::ListingsRead],
+        )
+        .await
+        .unwrap();
+    let body = call_tool(&h.router, &token, "list_sources", json!({})).await;
+    let mine = said(&body);
+    assert_eq!(mine["only_on_page"], true, "{mine}");
+    assert_eq!(mine["answers_tools"], false);
+    assert!(ok_result(&body)["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("only when the person searches on the page, never through a tool: Loja Exemplo"));
+    let body = call_tool(
+        &h.router,
+        &token,
+        "marketplace_status",
+        json!({ "source": "loja-exemplo" }),
+    )
+    .await;
+    assert_eq!(ok_result(&body)["structuredContent"]["only_on_page"], true);
+    assert_eq!(
+        ok_result(&body)["structuredContent"]["answers_tools"],
+        false
+    );
+    // What the list says is what happens.
+    let search = call_tool(
+        &h.router,
+        &token,
+        "search_listings",
+        json!({ "query": "snes", "sources": ["loja-exemplo"], "wait_ms": 3000 }),
+    )
+    .await;
+    let found = &search["result"]["structuredContent"]["items"];
+    assert!(
+        found.is_null() || found.as_array().unwrap().is_empty(),
+        "{search}"
+    );
 }

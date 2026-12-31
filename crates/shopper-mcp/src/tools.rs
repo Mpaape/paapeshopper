@@ -229,6 +229,9 @@ pub async fn call_tool(
     match name {
         "list_sources" => sources::list_sources(engine, principal, arguments).await,
         "marketplace_status" => sources::marketplace_status(engine, principal, arguments).await,
+        "get_store_capabilities" => {
+            sources::get_store_capabilities(engine, principal, arguments).await
+        }
         "search_listings" => search::search_listings(engine, principal, arguments).await,
         "get_search_results" => search::get_search_results(engine, principal, arguments).await,
         "get_listing" => listings::get_listing(engine, principal, arguments).await,

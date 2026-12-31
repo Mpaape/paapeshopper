@@ -5,6 +5,7 @@
 pub mod accounts;
 pub mod auth;
 pub mod browser;
+pub mod capabilities;
 pub mod clock;
 pub mod cursor;
 pub mod devices;

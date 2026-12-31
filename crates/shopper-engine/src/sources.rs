@@ -1,6 +1,7 @@
 //! Source listing, enable/disable, probing and health.
 
 use serde::{Deserialize, Serialize};
+use shopper_domain::accounts::AccountState;
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::ports::{AuditEntry, SourceOutcome};
 use shopper_domain::search::SortOrder;
@@ -196,6 +197,46 @@ impl Engine {
 
     pub async fn sources_for(&self, principal: &Principal) -> Result<Vec<SourceView>, EngineError> {
         self.sources_as(principal, Asker::Person).await
+    }
+
+    /// The stores as a tool finds them: a device answers only a person who
+    /// searches on the page, so what only it reads is off here.
+    pub async fn sources_for_programs(
+        &self,
+        principal: &Principal,
+    ) -> Result<Vec<SourceView>, EngineError> {
+        self.sources_as(principal, Asker::Program).await
+    }
+
+    /// The stores a search made by a tool reaches now. One that asks for an
+    /// account counts when the person has it connected.
+    pub async fn stores_for_tools(
+        &self,
+        principal: &Principal,
+    ) -> Result<Vec<SourceId>, EngineError> {
+        let official = self.official_source();
+        let accounts = self.list_accounts(principal).await?;
+        Ok(self
+            .sources_for_programs(principal)
+            .await?
+            .into_iter()
+            .filter(|view| {
+                let id = &view.descriptor.id;
+                view.enabled
+                    && view
+                        .descriptor
+                        .operation(OperationName::Search)
+                        .is_some_and(|search| {
+                            !search.auth.requires_account()
+                                || official.as_ref() == Some(id)
+                                || accounts.iter().any(|account| {
+                                    account.source_id == *id
+                                        && account.state == AccountState::Active
+                                })
+                        })
+            })
+            .map(|view| view.descriptor.id)
+            .collect())
     }
 
     async fn sources_as(
