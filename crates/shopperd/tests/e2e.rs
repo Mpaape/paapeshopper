@@ -213,7 +213,7 @@ async fn the_daemon_serves_all_four_surfaces_and_the_worker_creates_alerts() {
         Some(json!({"jsonrpc":"2.0","id":2,"method":"tools/list"})),
     )
     .await;
-    assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 15);
+    assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 22);
 
     // --- Web interface ---
     let (status, _, location) =
