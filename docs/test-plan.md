@@ -74,7 +74,9 @@ Each row names the automated test(s) that hold the scenario of PRD §15.2.
 | from the page to a paired device, as written there | `shopper-web/tests/devices.rs::the_page_says_each_step_until_the_first_search`, `shopper-device/tests/emulador/dona.sh`, `shopper-device/tests/instalar-windows.ps1` |
 | nothing touched but titles, share and back | `shopper-device/tests/visita.rs` |
 | from the search to the application and back | `shopperd/tests/devices.rs` |
-| a real Android without an account | `shopper-device/tests/emulador.rs`, by the workflow `device` |
+| a real Android without an account | `shopper-device/tests/emulador.rs`, by the workflow `device`; a failure tells what was on the screen (`emulador/tela.sh`, kept in the artifact `precos-conferidos`) |
+| a program started by the system says in its file why it ended | `shopper-device/tests/registro.rs`, `shopper-device/tests/instalar-windows.ps1` |
+| an address opened again after an error, and an Android without a network yet | `shopper-device/tests/emulador.rs`, `shopper-device/tests/visita.rs::nothing_is_opened_before_the_android_has_a_network` |
 
 ## Results of many stores (ADR 0010)
 

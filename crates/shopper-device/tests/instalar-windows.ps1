@@ -15,7 +15,7 @@ if (-not $fim.WaitForExit(90000)) { throw "the installation does not end: $(Get-
 if ($fim.ExitCode -eq 0) { throw "it paired nothing and said it did" }
 # Not ReadAllText: the server of adb still holds the file open.
 $disse = Get-Content -Raw $saida
-if ($disse -notmatch "nenhum Android|o adb") { throw "it did not say what is missing: $disse" }
+if ($disse -notmatch "nenhum Android|encontrei o adb") { throw "it did not say what is missing: $disse" }
 if (Get-ScheduledTask -TaskName "PaapeShopper aparelho" -ErrorAction SilentlyContinue) { throw "installed without a device" }
 
 # Without a code it only puts the program in place and starts it.
@@ -28,7 +28,13 @@ if (-not (Test-Path $programa)) { throw "the program is not in its place" }
 if ($LASTEXITCODE -ne 0) { throw "the program does not run" }
 # With nothing paired it ends and says so in its file.
 $registro = Join-Path $env:LOCALAPPDATA "PaapeShopper\aparelho\aparelho.log"
-foreach ($vez in 1..20) { if (Test-Path $registro) { break }; Start-Sleep 1 }
+$disse = ""
+foreach ($vez in 1..20) {
+    if (Test-Path $registro) { $disse = Get-Content -Raw -Encoding UTF8 $registro }
+    if ($disse -match "nenhum aparelho pareado") { break }
+    Start-Sleep 1
+}
 if (-not (Test-Path $registro)) { throw "the task did not start the program" }
+if ($disse -notmatch "nenhum aparelho pareado") { throw "its file does not say why it ended: $disse" }
 Unregister-ScheduledTask "PaapeShopper aparelho" -Confirm:$false
 Write-Output "installed, started and removed"

@@ -353,8 +353,9 @@ impl List {
             .any(|card| {
                 card.nodes.iter().any(|held| {
                     piece.nodes.iter().any(|node| {
-                        // Lines one after the other may touch a little, more
-                        // so when the edge of the screen cuts one of them.
+                        // Lines one after the other may touch a little, and the
+                        // distance has its rounding: of a line cut to a thread
+                        // by the edge of the screen, that may be the half.
                         let shared = held.rect.bottom.min(node.rect.bottom)
                             - held.rect.top.max(node.rect.top);
                         let least = held.rect.height().min(node.rect.height());
@@ -362,7 +363,7 @@ impl List {
                             && held.class == node.class
                             // Of a line cut to a thread nothing can be said.
                             && least > 2 * SLACK
-                            && shared * 2 > least;
+                            && (shared - SLACK) * 2 > least;
                         let lines = !held.text.is_empty() && !node.text.is_empty();
                         same_place && lines && held.text != node.text
                     })

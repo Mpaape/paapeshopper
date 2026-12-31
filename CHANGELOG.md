@@ -50,6 +50,19 @@ All notable changes to PaapeShopper are recorded here. The format follows
   export of a person has no seller in it.
 - The skill for agents said that a device answers a tool. It answers only a
   search made by the person on the page.
+### Fixed
+
+- A device with Android 10 or newer opens each search anew. The address an
+  application was started with, opened again, only brought it to the front as it
+  was: with the error of a network that had been out, or with the list where it
+  was left, and then no link was read.
+- A device without a network, as one that has just started, waits for it before
+  it opens the application of a store. The error the application shows would be
+  taken for a screen not known, and the store would stop until a person came.
+- A price cut to a few pixels by the edge of the screen no longer leaves out the
+  offers of the row below it.
+- `paapeshopper-aparelho --registro` writes in its file why it ended. Started by
+  Windows, without a window, it said so nowhere and left the file empty.
 
 ## [0.4.0] - 2026-12-30
 
