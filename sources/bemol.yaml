@@ -1,0 +1,28 @@
+schema_version: 1
+id: bemol
+name: "Bemol"
+version: 0.1.0
+type: retail
+domains: ["www.bemol.com.br", "bemol.com.br"]
+image_domains: ["vtexassets.com", "vteximg.com.br"]
+ask: "notebook"
+policy:
+  access_basis: public_html
+  # robots.txt closes /api/ and says nothing of this address, which the
+  # shop's own pages ask: a person decides whether to turn the store on.
+  enabled: false
+  min_interval_ms: 2000
+  cache_ttl_seconds: 900
+  detail_cache_ttl_seconds: 3600
+  request_timeout_ms: 12000
+  max_body_bytes: 6000000
+operations:
+  search:
+    transport: vtex_products
+    supports: { filters: [text], orders: [relevance], currencies: [BRL] }
+    request:
+      path: /_v/api/intelligent-search/product_search
+      query:
+        query: { from: query.text }
+        count: { value: "12" }
+    item_url: "/{native_id}/p"

@@ -1,0 +1,88 @@
+{
+ "products": [
+  {
+   "productId": "659932",
+   "productName": "Panela de Pressão Elétrica 5 Litros Mondial Master Cooker PE38 Preta com Prata 127V",
+   "brand": "Mondial",
+   "linkText": "panela-de-pressao-eletrica-5l-mondial-pe38-preto-com-prata-127v",
+   "categories": [
+    "/Eletroportáteis/Panela Elétrica/Panela de Pressão/",
+    "/Eletroportáteis/Panela Elétrica/",
+    "/Eletroportáteis/"
+   ],
+   "items": [
+    {
+     "itemId": "643408",
+     "ean": "7899882306590",
+     "images": [
+      {
+       "imageUrl": "https://casaevideonewio.vtexassets.com/arquivos/ids/8596283/Panela-de-Pressao-Eletrica-5-Litros-Mondial-Master-Cooker-PE38-Preta-com-Prata-127V-1757580a.jpg?v=638873308485400000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 379.51,
+        "ListPrice": 499.9,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 42.16,
+          "InterestRate": 0,
+          "NumberOfInstallments": 9,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "productId": "24960",
+   "productName": "Conjunto 5 Panelas Cerâmica Cazza Tampa de Vidro Cinza",
+   "brand": "Cazza",
+   "linkText": "conjunto-5-panelas-ceramica-cv202381-cazza-cinza",
+   "categories": [
+    "/Panelas, Frigideiras e Assadeiras/Conjunto de Panelas/",
+    "/Panelas, Frigideiras e Assadeiras/"
+   ],
+   "items": [
+    {
+     "itemId": "24921",
+     "ean": "7908227904534",
+     "images": [
+      {
+       "imageUrl": "https://casaevideonewio.vtexassets.com/arquivos/ids/38922072/5134362_00000_01.jpg.jpg?v=639336206670200000"
+      }
+     ],
+     "sellers": [
+      {
+       "sellerId": "1",
+       "sellerName": "Loja Exemplo",
+       "sellerDefault": true,
+       "commertialOffer": {
+        "Price": 199.9,
+        "ListPrice": 299.9,
+        "AvailableQuantity": 10000,
+        "Installments": [
+         {
+          "Value": 39.98,
+          "InterestRate": 0,
+          "NumberOfInstallments": 5,
+          "PaymentSystemName": "Elo"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "recordsFiltered": 2
+}

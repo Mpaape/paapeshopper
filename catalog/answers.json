@@ -157,6 +157,21 @@
     "picture": "opens",
     "seen_on": "2026-12-30"
   },
+  "bemol": {
+    "asked": "notebook",
+    "state": "answers",
+    "message": "Notebook Samsung Galaxy Book Go Tela 14\" Full HD LED Snapdragon 7c 4GB RAM 128GB UFS",
+    "listings": 12,
+    "with_price": 12,
+    "with_previous_price": 1,
+    "with_installments": 12,
+    "with_picture": 12,
+    "with_seller": 12,
+    "with_code": 11,
+    "available": 12,
+    "empty": "recognized",
+    "seen_on": "2026-12-31"
+  },
   "brastemp": {
     "asked": "geladeira",
     "state": "answers",
@@ -245,6 +260,21 @@
     "link": "opens",
     "picture": "opens",
     "seen_on": "2026-12-30"
+  },
+  "casa-e-video": {
+    "asked": "panela",
+    "state": "answers",
+    "message": "Panela de Pressão Elétrica 5 Litros Mondial Master Cooker PE38 Preta com Prata 127V",
+    "listings": 12,
+    "with_price": 12,
+    "with_previous_price": 12,
+    "with_installments": 12,
+    "with_picture": 12,
+    "with_seller": 12,
+    "with_code": 12,
+    "available": 12,
+    "empty": "recognized",
+    "seen_on": "2026-12-31"
   },
   "clima-rio": {
     "asked": "split",
@@ -461,6 +491,21 @@
     "link": "opens",
     "picture": "opens",
     "seen_on": "2026-12-30"
+  },
+  "fast-shop": {
+    "asked": "geladeira",
+    "state": "answers",
+    "message": "Geladeira Electrolux Frost Free Inverter 481L AutoSense e Água e Gelo na Porta Side by Side Inox Look (ES4WS)",
+    "listings": 12,
+    "with_price": 12,
+    "with_previous_price": 12,
+    "with_installments": 3,
+    "with_picture": 12,
+    "with_seller": 12,
+    "with_code": 12,
+    "available": 12,
+    "empty": "recognized",
+    "seen_on": "2026-12-31"
   },
   "ferramentas-kennedy": {
     "asked": "furadeira",
@@ -1047,6 +1092,22 @@
     "link": "opens",
     "picture": "opens",
     "seen_on": "2026-12-30"
+  },
+  "robocore": {
+    "asked": "arduino",
+    "state": "answers",
+    "message": "Kit Iniciante V8 para Arduino com Placa UNO R3",
+    "listings": 24,
+    "with_price": 24,
+    "with_previous_price": 1,
+    "with_installments": 0,
+    "with_picture": 24,
+    "with_seller": 0,
+    "with_code": 0,
+    "available": 0,
+    "empty": "recognized",
+    "seen_on": "2026-12-31",
+    "link": "opens"
   },
   "sams-club": {
     "asked": "cafe",

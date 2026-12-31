@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-br"><body>
+<ul class="grid">
+<li><a href="/kit-arduino/arduino-kit-iniciante/placa-uno-r3">
+ <div class="lista_titulo">Kit Iniciante V8 para Arduino com Placa UNO R3</div>
+ <div class="lista_imagem"><img data-src="https://d229kd5ey79jzj.cloudfront.net/1011/images/1011_2_S.png?20261210151029" alt=""></div>
+ <div class="lista_preco">
+  <div><span></span> <span>R$</span>269,90</div>
+ </div>
+</a></li>
+<li><a href="/kit-arduino/arduino-kit-iniciante/sem-placa">
+ <div class="lista_titulo">Kit Iniciante V8 para Arduino sem Placa</div>
+ <div class="lista_imagem"><img data-src="https://d229kd5ey79jzj.cloudfront.net/1011/images/1011_3_S.png?20261210151029" alt=""></div>
+ <div class="lista_preco">
+  <div><span></span> <span>R$</span>188,90</div>
+ </div>
+</a></li>
+</ul>
+</body></html>

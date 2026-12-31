@@ -13,6 +13,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
   a signed-in telephone would show what it sells.
 - Alibaba is searched. Its prices come in euros, wholesale, from the least
   quantity.
+- RoboCore is searched; Bemol, Casa & Vídeo and Fast Shop too, and come turned
+  off.
 
 ### Fixed
 

@@ -116,6 +116,19 @@
   "availability": "available",
   "price_kind": "fixed"
  },
+ "bemol": {
+  "listings": 2,
+  "native_id": "notebook-samsung-galaxy-book-go-tela-14--full-hd-led-snapdragon-7c-4gb-ram-128gb-ufs",
+  "title": "Notebook Samsung Galaxy Book Go Tela 14\" Full HD LED Snapdragon 7c 4GB RAM 128GB UFS",
+  "url": "https://www.bemol.com.br/notebook-samsung-galaxy-book-go-tela-14--full-hd-led-snapdragon-7c-4gb-ram-128gb-ufs/p",
+  "price": 239900,
+  "previous_price": null,
+  "installments": "10x23990",
+  "picture": "https://bemol.vtexassets.com/arquivos/ids/657777/413393.jpg?v=639248082622500000",
+  "code": "07892509150514",
+  "availability": "available",
+  "price_kind": "fixed"
+ },
  "brastemp": {
   "listings": 2,
   "native_id": "geladeira-inteligente-b--smart-brastemp-frost-free-inverse-500-litros-cor-inox-bre66ak",
@@ -178,6 +191,19 @@
   "installments": "5x3398",
   "picture": "https://jcsbrasil.vteximg.com.br/arquivos/ids/169816/CAF810-02.jpg?v=638894102971130000",
   "code": "07898615985651",
+  "availability": "available",
+  "price_kind": "fixed"
+ },
+ "casa-e-video": {
+  "listings": 2,
+  "native_id": "panela-de-pressao-eletrica-5l-mondial-pe38-preto-com-prata-127v",
+  "title": "Panela de Pressão Elétrica 5 Litros Mondial Master Cooker PE38 Preta com Prata 127V",
+  "url": "https://www.casaevideo.com.br/panela-de-pressao-eletrica-5l-mondial-pe38-preto-com-prata-127v/p",
+  "price": 37951,
+  "previous_price": 49990,
+  "installments": "9x4216",
+  "picture": "https://casaevideonewio.vtexassets.com/arquivos/ids/8596283/Panela-de-Pressao-Eletrica-5-Litros-Mondial-Master-Cooker-PE38-Preta-com-Prata-127V-1757580a.jpg?v=638873308485400000",
+  "code": "07899882306590",
   "availability": "available",
   "price_kind": "fixed"
  },
@@ -334,6 +360,19 @@
   "installments": "5x5599",
   "picture": "https://epocacosmeticos.vteximg.com.br/arquivos/ids/2658017/17829220500257.jpg?v=639191190900370000",
   "code": "00878813000094",
+  "availability": "available",
+  "price_kind": "fixed"
+ },
+ "fast-shop": {
+  "listings": 2,
+  "native_id": "geladeira-electrolux-frost-free-inverter-481l-autosense-e-agua-e-gelo-na-porta-side-by-side-inox-look--es4ws--exes4ws_prd",
+  "title": "Geladeira Electrolux Frost Free Inverter 481L AutoSense e Água e Gelo na Porta Side by Side Inox Look (ES4WS)",
+  "url": "https://site.fastshop.com.br/geladeira-electrolux-frost-free-inverter-481l-autosense-e-agua-e-gelo-na-porta-side-by-side-inox-look--es4ws--exes4ws_prd/p",
+  "price": 785000,
+  "previous_price": 1106900,
+  "installments": null,
+  "picture": "https://fastshopbr.vtexassets.com/arquivos/ids/5810092/0_e6382851-8ce6-443f-aa4a-3da9cb648076.jpeg.jpg?v=639317270992770000",
+  "code": "07909569486849",
   "availability": "available",
   "price_kind": "fixed"
  },
@@ -764,6 +803,19 @@
   "picture": "https://rihappy.vteximg.com.br/arquivos/ids/8346704/LEGO---Minecraft---O-Encontro-com-o-Guarda---21274-0.jpg?v=638846683679570000",
   "code": "00673419404747",
   "availability": "available",
+  "price_kind": "fixed"
+ },
+ "robocore": {
+  "listings": 2,
+  "native_id": "1011",
+  "title": "Kit Iniciante V8 para Arduino com Placa UNO R3",
+  "url": "https://www.robocore.net/kit-arduino/arduino-kit-iniciante/placa-uno-r3",
+  "price": 26990,
+  "previous_price": null,
+  "installments": null,
+  "picture": "https://d229kd5ey79jzj.cloudfront.net/1011/images/1011_2_S.png?20261210151029",
+  "code": null,
+  "availability": "unknown",
   "price_kind": "fixed"
  },
  "sams-club": {
