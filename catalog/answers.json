@@ -524,6 +524,22 @@
     "picture": "opens",
     "seen_on": "2026-12-30"
   },
+  "freitas-leiloeiro": {
+    "asked": "notebook",
+    "state": "answers",
+    "message": "(B150716) LOTE COM 01 KIT WIRELESS (TECLADO/MOUSE) SEM FIO KMW150 APP-TECH, 01 T...",
+    "listings": 12,
+    "with_price": 12,
+    "with_previous_price": 0,
+    "with_installments": 0,
+    "with_picture": 12,
+    "with_seller": 0,
+    "with_code": 0,
+    "available": 0,
+    "empty": "recognized",
+    "seen_on": "2026-12-31",
+    "link": "opens"
+  },
   "frigelar": {
     "asked": "split",
     "state": "answers",
@@ -1125,6 +1141,37 @@
     "link": "opens",
     "picture": "opens",
     "seen_on": "2026-12-30"
+  },
+  "sebo-do-messias": {
+    "asked": "tolkien",
+    "state": "answers",
+    "message": "O Senhor Dos Anéis - 3 Volumes - Box",
+    "listings": 16,
+    "with_price": 16,
+    "with_previous_price": 16,
+    "with_installments": 0,
+    "with_picture": 16,
+    "with_seller": 0,
+    "with_code": 0,
+    "available": 0,
+    "empty": "recognized",
+    "seen_on": "2026-12-31",
+    "link": "opens"
+  },
+  "sold": {
+    "asked": "notebook",
+    "state": "answers",
+    "message": "MOUSES, TECLADOS E VENTOINHAS PARA NOTEBOOK (97 PC)",
+    "listings": 12,
+    "with_price": 12,
+    "with_previous_price": 0,
+    "with_installments": 0,
+    "with_picture": 12,
+    "with_seller": 0,
+    "with_code": 0,
+    "available": 0,
+    "empty": "recognized",
+    "seen_on": "2026-12-31"
   },
   "steam": {
     "asked": "portal",

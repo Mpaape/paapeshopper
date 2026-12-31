@@ -389,6 +389,19 @@
   "availability": "unknown",
   "price_kind": "pix"
  },
+ "freitas-leiloeiro": {
+  "listings": 2,
+  "native_id": "8245-5",
+  "title": "(B150716) LOTE COM 01 KIT WIRELESS (TECLADO/MOUSE) SEM FIO KMW150 APP-TECH, 01 T...",
+  "url": "https://www.freitasleiloeiro.com.br/Leiloes/LoteDetalhes?leilaoId=8245&loteNumero=5",
+  "price": 12000,
+  "previous_price": null,
+  "installments": null,
+  "picture": "https://cdn3.freitasleiloeiro.com.br/LEILOES/8245/FOTOS/005/LT005_01.JPG",
+  "code": null,
+  "availability": "unknown",
+  "price_kind": "bid"
+ },
  "frigelar": {
   "listings": 2,
   "native_id": "kit13124",
@@ -830,6 +843,32 @@
   "code": "07896656803774",
   "availability": "available",
   "price_kind": "fixed"
+ },
+ "sebo-do-messias": {
+  "listings": 2,
+  "native_id": "o-senhor-dos-aneis-3-volumes-box-9",
+  "title": "O Senhor Dos Anéis - 3 Volumes - Box",
+  "url": "https://sebodomessias.com.br/livro/literatura-estrangeira/o-senhor-dos-aneis-3-volumes-box-9",
+  "price": 16000,
+  "previous_price": 20000,
+  "installments": null,
+  "picture": "https://sebomessiasstorage.blob.core.windows.net/produtos/268/thumb_2685301_2685301.jpg",
+  "code": null,
+  "availability": "unknown",
+  "price_kind": "fixed"
+ },
+ "sold": {
+  "listings": 2,
+  "native_id": "5150835",
+  "title": "MOUSES, TECLADOS E VENTOINHAS PARA NOTEBOOK (97 PC)",
+  "url": "https://www.sold.com.br/oferta/lote-5150835",
+  "price": 15000,
+  "previous_price": null,
+  "installments": null,
+  "picture": "https://ms.sbwebservices.net/photos/2bfe85e1-a5d4-48ab-b922-459130fd485b.jpg",
+  "code": null,
+  "availability": "unknown",
+  "price_kind": "bid"
  },
  "steam": {
   "listings": 2,

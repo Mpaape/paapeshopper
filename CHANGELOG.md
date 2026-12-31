@@ -15,6 +15,8 @@ All notable changes to PaapeShopper are recorded here. The format follows
   quantity.
 - RoboCore is searched; Bemol, Casa & Vídeo and Fast Shop too, and come turned
   off.
+- Sold, Freitas Leiloeiro and Sebo do Messias are searched. A manifest may name
+  with `empty_redirect` where a store sends a word it has nothing for.
 
 ### Fixed
 

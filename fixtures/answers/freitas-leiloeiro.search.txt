@@ -1,0 +1,10 @@
+<div class="cardlote">
+  <a href="/Leiloes/LoteDetalhes?leilaoId=8245&amp;loteNumero=5"><img src="https://cdn3.freitasleiloeiro.com.br/LEILOES/8245/FOTOS/005/LT005_01.JPG" class="cardLote-img"></a>
+  <div class="cardLote-descBens"><span>(B150716) LOTE COM 01 KIT WIRELESS (TECLADO/MOUSE) SEM FIO KMW150 APP-TECH, 01 T...</span></div>
+  <div class="cardLote-vlr"> R$ 120,00</div>
+</div>
+<div class="cardlote">
+  <a href="/Leiloes/LoteDetalhes?leilaoId=8245&amp;loteNumero=11"><img src="https://cdn3.freitasleiloeiro.com.br/LEILOES/8245/FOTOS/011/LT011_01.JPG" class="cardLote-img"></a>
+  <div class="cardLote-descBens"><span>(B150717) LOTE COM 01 KIT WIRELESS (TECLADO/MOUSE) SEM FIO KMW150 APP-TECH, 01 T...</span></div>
+  <div class="cardLote-vlr"> R$ 120,00</div>
+</div>

@@ -26,6 +26,9 @@ pub struct FetchRequest {
     pub max_body_bytes: u64,
     /// The caller knows what a 404 means here and takes it as an answer.
     pub missing_is_answer: bool,
+    /// A redirect to this path of the same origin means there is nothing: it
+    /// comes back as a 404 and the path is never asked for.
+    pub empty_redirect: Option<String>,
     /// Per-request headers. Values may be credentials: Debug prints only the
     /// header names so logs never contain a secret.
     pub headers: Vec<(String, String)>,
@@ -364,6 +367,10 @@ impl HttpFetcher {
     }
 }
 
+fn says_nothing(next: &ValidatedUrl, path: Option<&str>) -> bool {
+    path.is_some_and(|path| url::Url::parse(next.as_str()).is_ok_and(|next| next.path() == path))
+}
+
 /// The text of a page in the encoding its header names; UTF-8 otherwise.
 fn decode_body(bytes: &[u8], content_type: Option<&str>) -> String {
     let named = content_type
@@ -583,6 +590,14 @@ impl Fetcher for HttpFetcher {
                     }
                     _ => false,
                 };
+                if same_origin && says_nothing(&next, request.empty_redirect.as_deref()) {
+                    return Ok(FetchResponse {
+                        status: 404,
+                        body: String::new(),
+                        content_type: None,
+                        final_url: current,
+                    });
+                }
                 if !same_origin {
                     custom_headers.clear();
                 }
@@ -825,6 +840,14 @@ mod tests {
     }
 
     #[test]
+    fn only_the_declared_path_means_there_is_nothing() {
+        let next = ValidatedUrl::parse("https://example.org/Nada.aspx?a=1").unwrap();
+        assert!(says_nothing(&next, Some("/Nada.aspx")));
+        assert!(!says_nothing(&next, Some("/Nada")));
+        assert!(!says_nothing(&next, None));
+    }
+
+    #[test]
     fn content_types_are_restricted() {
         assert!(allowed_content_type(Some("text/html; charset=utf-8")));
         assert!(allowed_content_type(Some("application/json")));
@@ -843,6 +866,7 @@ mod tests {
                 timeout_ms: 500,
                 max_body_bytes: 10_000,
                 missing_is_answer: false,
+                empty_redirect: None,
                 headers: Vec::new(),
             })
             .await
