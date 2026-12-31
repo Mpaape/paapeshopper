@@ -2649,6 +2649,48 @@ impl Repository for SqliteStore {
         }))
     }
 
+    async fn claim_idempotency(
+        &self,
+        person: &PersonId,
+        operation: &str,
+        key: &str,
+        request_hash: &str,
+        now: OffsetDateTime,
+    ) -> Result<bool, DomainError> {
+        let written = sqlx::query(
+            "INSERT OR IGNORE INTO idempotency (person_id, operation, key, request_hash, status_code, response_json, created_at)
+             VALUES (?, ?, ?, ?, 0, '', ?)",
+        )
+        .bind(person.as_str())
+        .bind(operation)
+        .bind(key)
+        .bind(request_hash)
+        .bind(to_rfc(now))
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(written.rows_affected() > 0)
+    }
+
+    async fn release_idempotency(
+        &self,
+        person: &PersonId,
+        operation: &str,
+        key: &str,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "DELETE FROM idempotency
+             WHERE person_id = ? AND operation = ? AND key = ? AND status_code = 0",
+        )
+        .bind(person.as_str())
+        .bind(operation)
+        .bind(key)
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(())
+    }
+
     async fn put_idempotency(
         &self,
         person: &PersonId,
@@ -2658,8 +2700,11 @@ impl Repository for SqliteStore {
         now: OffsetDateTime,
     ) -> Result<(), DomainError> {
         sqlx::query(
-            "INSERT OR IGNORE INTO idempotency (person_id, operation, key, request_hash, status_code, response_json, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO idempotency (person_id, operation, key, request_hash, status_code, response_json, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (person_id, operation, key) DO UPDATE SET
+                status_code = excluded.status_code, response_json = excluded.response_json
+             WHERE idempotency.status_code = 0",
         )
         .bind(person.as_str())
         .bind(operation)

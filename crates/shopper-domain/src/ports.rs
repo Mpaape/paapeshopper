@@ -116,8 +116,15 @@ pub struct OutboxRow {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IdempotencyRecord {
     pub request_hash: String,
+    /// Zero while the call that wrote the key has not answered.
     pub status_code: u16,
     pub response_json: String,
+}
+
+impl IdempotencyRecord {
+    pub fn is_pending(&self) -> bool {
+        self.status_code == 0
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -541,6 +548,24 @@ pub trait Repository: DeviceRepository {
         operation: &str,
         key: &str,
     ) -> Result<Option<IdempotencyRecord>, DomainError>;
+    /// Writes the key before the operation runs. False when it is already
+    /// there, answered or not.
+    async fn claim_idempotency(
+        &self,
+        person: &PersonId,
+        operation: &str,
+        key: &str,
+        request_hash: &str,
+        now: OffsetDateTime,
+    ) -> Result<bool, DomainError>;
+    /// Frees a key whose operation did nothing. An answered one stays.
+    async fn release_idempotency(
+        &self,
+        person: &PersonId,
+        operation: &str,
+        key: &str,
+    ) -> Result<(), DomainError>;
+    /// Keeps the answer of a key; the first answer stands.
     async fn put_idempotency(
         &self,
         person: &PersonId,

@@ -21,7 +21,7 @@ pub mod sources;
 pub mod storefront;
 pub mod watches;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use shopper_domain::device_terms::{StoreTerms, SHIPPED_TERMS};
@@ -122,6 +122,8 @@ pub struct Engine {
     pub(crate) portal: Mutex<portal::PortalState>,
     pub(crate) browser_logins: Mutex<browser::BrowserState>,
     pub(crate) official: official::OfficialState,
+    /// Idempotency keys of the calls running in this process.
+    pub(crate) keys_in_use: std::sync::Mutex<HashSet<String>>,
 }
 
 impl Engine {
@@ -172,6 +174,7 @@ impl Engine {
             portal: Mutex::new(portal::PortalState::default()),
             browser_logins: Mutex::new(browser::BrowserState::default()),
             official: official::OfficialState::default(),
+            keys_in_use: std::sync::Mutex::default(),
         }))
     }
 
