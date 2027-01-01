@@ -16,7 +16,7 @@ receive `401 unauthorized`.
 | Scope | Grants |
 |---|---|
 | `sources:read` | list sources and the candidate catalog |
-| `listings:read` | create searches, read status/results/events, resolve, read/refresh listings and prices |
+| `listings:read` | create searches, read status/results/events, resolve, read/refresh listings, prices and listing questions |
 | `history:read` | read search history, and clear it with a token of the person; list/run saved searches |
 | `favorites:read` | list favorites and collections |
 | `favorites:write` | favorites, collections and saved-search changes |
@@ -188,6 +188,7 @@ at least one consulted source accepted server-side; anything else is in
 | GET | `/api/v1/listings/{id}` | `listings:read` | `ListingDetail`: card, description, attributes, provenance, `stale`, last attempt/success |
 | POST | `/api/v1/listings/{id}/refresh` | `listings:read` | revalidates inside quotas (minimum 5 s spacing → `429 too_many_requests` with `Retry-After`); on failure the last data stays and becomes `stale`, availability is unchanged |
 | GET | `/api/v1/listings/{id}/prices` | `listings:read` | `{"listing_id": "...", "points": [Offer]}` oldest first, each with currency, price kind, context, variant |
+| GET | `/api/v1/listings/{id}/questions?cursor=&limit=` | `listings:read` | public questions and answers of the listing, page by page (`limit` 1..50, default 20), with `third_party_text: true`, `next_cursor`, no asker and contacts covered; official API of a store only where written permission is recorded and the person is connected, otherwise `unsupported_operation` |
 
 ### Favorites and collections
 

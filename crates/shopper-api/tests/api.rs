@@ -728,6 +728,29 @@ async fn watches_and_alerts_flow_over_http() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert!(!prices["points"].as_array().unwrap().is_empty());
+    let (status, questions, _) = call(
+        &h.router,
+        Method::GET,
+        &format!("/api/v1/listings/{listing_id}/questions"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
+    // The fixture store has no official questions API: honest refusal, not empty.
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(questions["code"], "unsupported_operation");
+    let (status, questions, _) = call(
+        &h.router,
+        Method::GET,
+        &format!("/api/v1/listings/{listing_id}/questions?limit=51"),
+        Some(ADMIN),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(questions["code"], "invalid_request");
 }
 
 #[tokio::test]

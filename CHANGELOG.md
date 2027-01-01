@@ -6,6 +6,10 @@ All notable changes to PaapeShopper are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `list_listing_questions` reads the public questions and answers of a listing page by page through the official API where written permission is recorded and the person is connected. Each question and answer is marked as third-party data, the asker is never returned, and contacts are covered. The same page is available at `GET /api/v1/listings/{id}/questions`.
+
 ## [0.8.0] - 2026-12-31
 
 ### Added

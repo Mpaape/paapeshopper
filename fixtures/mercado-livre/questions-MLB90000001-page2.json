@@ -1,0 +1,27 @@
+{
+  "total": 3,
+  "limit": 2,
+  "questions": [
+    {
+      "date_created": "2026-12-30T10:15:00.000-03:00",
+      "item_id": "MLB90000001",
+      "seller_id": 2000001,
+      "status": "UNANSWERED",
+      "text": "Vem com os dois controles?",
+      "id": 1003,
+      "deleted_from_listing": false,
+      "hold": false,
+      "answer": null,
+      "from": { "id": 419067351 }
+    }
+  ],
+  "filters": {
+    "limit": 2,
+    "offset": 2,
+    "api_version": "4",
+    "is_admin": false,
+    "sorts": [],
+    "caller": 2000001,
+    "item": "MLB90000001"
+  }
+}

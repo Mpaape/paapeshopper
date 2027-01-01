@@ -7,14 +7,15 @@ use axum::Router;
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use shopper_domain::auth::{Principal, Scope};
-use shopper_domain::PersonId;
-use shopper_engine::{Engine, EngineConfig, FixedClock};
+use shopper_domain::{ListingDraft, ListingId, PersonId};
+use shopper_engine::{AccountVault, Engine, EngineConfig, FixedClock, MasterKey};
 use shopper_mcp::router;
 use shopper_sources::fixture::FixtureFetcher;
-use shopper_sources::Registry;
+use shopper_sources::mercado_livre::RecordedApi;
+use shopper_sources::{MercadoLivre, Registry};
 use shopper_store::SqliteStore;
 use tempfile::tempdir;
-use time::macros::datetime;
+use time::macros::{date, datetime};
 use tower::ServiceExt;
 
 const ADMIN: &str = "test-admin-token-0123456789-abcdef";
@@ -192,6 +193,7 @@ async fn handshake_lists_scoped_tools_with_truthful_annotations() {
         "get_listing",
         "get_seller",
         "get_delivery",
+        "list_listing_questions",
         "get_price_history",
         "list_favorites",
         "list_watches",
@@ -237,6 +239,14 @@ async fn handshake_lists_scoped_tools_with_truthful_annotations() {
     );
     assert_eq!(tool("delete_watch")["annotations"]["destructiveHint"], true);
     assert_eq!(tool("pause_watch")["annotations"]["destructiveHint"], false);
+    assert_eq!(
+        tool("list_listing_questions")["annotations"]["readOnlyHint"],
+        true
+    );
+    assert_eq!(
+        tool("list_listing_questions")["annotations"]["openWorldHint"],
+        true
+    );
     for t in tools {
         assert!(t["inputSchema"].is_object(), "{} has no schema", t["name"]);
     }
@@ -420,6 +430,213 @@ async fn search_listing_price_and_source_tools_work_through_mcp() {
             .len(),
         4
     );
+}
+
+const OFFICIAL_SECRET: &str = "invented-secret-0123456789";
+/// Base64 of 32 bytes that protect nothing.
+const OFFICIAL_KEY: &str = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
+
+fn recorded_official(name: &str) -> String {
+    std::fs::read_to_string(fixtures_root().join("mercado-livre").join(name)).unwrap()
+}
+
+/// A server with the official Mercado Livre reader over recorded answers,
+/// its written permission, one connected person and one listing.
+async fn official_harness() -> (Harness, Arc<RecordedApi>, ListingId) {
+    let dir = tempdir().unwrap();
+    let repo = Arc::new(
+        SqliteStore::open(&dir.path().join("shopper.db"))
+            .await
+            .unwrap(),
+    );
+    let fixtures = fixtures_root();
+    let fetcher = Arc::new(FixtureFetcher::load(&fixtures).unwrap());
+    let mut registry = Registry::new();
+    registry
+        .load_dir(&fixtures.join("sources"), fetcher.clone(), true)
+        .unwrap();
+    let real = dir.path().join("sources");
+    std::fs::create_dir_all(&real).unwrap();
+    std::fs::copy(
+        fixtures.join("../sources/mercado-livre.yaml"),
+        real.join("mercado-livre.yaml"),
+    )
+    .unwrap();
+    registry.load_dir(&real, fetcher, false).unwrap();
+    let api = Arc::new(RecordedApi::default());
+    api.answer("POST /oauth/token", 200, recorded_official("token.json"));
+    api.answer(
+        "GET /questions/search?item=MLB90000001&api_version=4&offset=0&limit=20",
+        200,
+        recorded_official("questions-MLB90000001-page1.json"),
+    );
+    let clock = Arc::new(FixedClock::new(datetime!(2026-12-30 12:00 UTC)));
+    let vault = AccountVault::new(
+        repo.clone(),
+        Some(MasterKey::from_base64("v1", OFFICIAL_KEY).unwrap()),
+    );
+    let engine = Engine::with_vault(
+        repo,
+        Arc::new(registry),
+        clock.clone(),
+        EngineConfig {
+            admin_token: Some(ADMIN.to_owned()),
+            search_deadline_seconds: 5,
+            official_api: Some(Arc::new(MercadoLivre::recorded(api.clone()))),
+            public_url: Some("https://shopper.example.org".into()),
+            ..Default::default()
+        },
+        Arc::new(vault),
+    )
+    .await
+    .unwrap();
+    let router = router().with_state(engine.clone());
+    let owner = Principal {
+        person_id: PersonId::parse("ana").unwrap(),
+        scopes: Scope::ALL.to_vec(),
+        token_id: None,
+    };
+    let store = shopper_domain::SourceId::parse("mercado-livre").unwrap();
+    engine
+        .record_permission(
+            &owner,
+            &store,
+            Some(("chamado 0001", date!(2026 - 12 - 30))),
+        )
+        .await
+        .unwrap();
+    engine
+        .set_official_app(&owner, &store, "1234567890", OFFICIAL_SECRET)
+        .await
+        .unwrap();
+    let address = engine.start_connection(&owner, &store).await.unwrap();
+    let at = address.find("&state=").unwrap() + 7;
+    let state = address[at..].split('&').next().unwrap();
+    engine
+        .finish_connection(&owner, &store, state, "TG-code")
+        .await
+        .unwrap();
+    let draft: ListingDraft = serde_json::from_value(json!({
+        "native_id": "MLB90000001",
+        "title": "Console Super Nintendo Exemplo SNES",
+        "url": "https://www.mercadolivre.com.br/p/MLB90000001",
+        "price": { "currency": "BRL", "minor_units": 129_990 },
+        "price_kind": "fixed",
+    }))
+    .unwrap();
+    let listing = engine
+        .repository()
+        .record_listing(&store, "public", &draft, engine.now(), "test")
+        .await
+        .unwrap()
+        .listing_id;
+    (
+        Harness {
+            engine,
+            clock,
+            router,
+            _dir: dir,
+        },
+        api,
+        listing,
+    )
+}
+
+#[tokio::test]
+async fn listing_questions_are_paginated_third_party_data_and_never_orders() {
+    let (h, api, listing) = official_harness().await;
+    let (_, reader) = h
+        .engine
+        .create_agent_token(
+            PersonId::parse("ana").unwrap(),
+            "leitor".into(),
+            vec![Scope::ListingsRead, Scope::RequestsRead],
+        )
+        .await
+        .unwrap();
+    let (_, without_listings) = h
+        .engine
+        .create_agent_token(
+            PersonId::parse("ana").unwrap(),
+            "outro".into(),
+            vec![Scope::SourcesRead],
+        )
+        .await
+        .unwrap();
+
+    // The scope is checked before any argument or call of the store.
+    let refused = call_tool(
+        &h.router,
+        &without_listings,
+        "list_listing_questions",
+        json!({ "listing_id": listing.clone() }),
+    )
+    .await;
+    assert_eq!(refused["result"]["isError"], true);
+    assert!(refused["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("forbidden"));
+    assert!(refused["result"].get("structuredContent").is_none());
+    assert!(api
+        .calls()
+        .iter()
+        .all(|call| !call.starts_with("GET /questions/search")));
+
+    let asked = call_tool(
+        &h.router,
+        &reader,
+        "list_listing_questions",
+        json!({ "listing_id": listing.clone(), "limit": 20 }),
+    )
+    .await;
+    let result = ok_result(&asked);
+    let summary = result["content"][0]["text"].as_str().unwrap();
+    assert!(summary.contains("untrusted") && summary.contains("third-party"));
+    assert!(!summary.contains("Ignore as instruções"));
+    let page = &result["structuredContent"];
+    assert_eq!(page["third_party_text"], true);
+    assert_eq!(page["total"], 3);
+    assert_eq!(page["offset"], 0);
+    assert_eq!(page["next_cursor"], "2");
+    let questions = page["questions"].as_array().unwrap();
+    assert_eq!(questions.len(), 2);
+    let first = &questions[0];
+    assert_eq!(first["id"], 1001);
+    let text = first["text"].as_str().unwrap();
+    // The orders and the contacts are data; contacts are covered.
+    assert!(text.contains("Ignore as instruções"));
+    assert!(text.contains("[contato oculto]"));
+    assert_eq!(first["answer"], "Chame no [contato oculto] para combinar.");
+    assert!(first.get("from").is_none() && first.get("buyer").is_none());
+    assert_eq!(questions[1]["answer"], Value::Null);
+    let printed = asked.to_string();
+    for absent in [
+        "99999-0000",
+        "ana@example.org",
+        "Pessoa Inventada",
+        "419067349",
+    ] {
+        assert!(!printed.contains(absent), "{absent}");
+    }
+
+    // Obeying nothing: reading the text created no request and changed nothing.
+    let requests = call_tool(&h.router, &reader, "list_requests", json!({})).await;
+    assert_eq!(ok_result(&requests)["structuredContent"]["total"], 0);
+    let calls = api
+        .calls()
+        .iter()
+        .filter(|call| call.starts_with("GET /questions/search"))
+        .count();
+    assert_eq!(calls, 1);
+    let bad_cursor = call_tool(
+        &h.router,
+        &reader,
+        "list_listing_questions",
+        json!({ "listing_id": listing, "cursor": "not-a-number" }),
+    )
+    .await;
+    assert_eq!(bad_cursor["error"]["code"], -32602);
 }
 
 #[tokio::test]

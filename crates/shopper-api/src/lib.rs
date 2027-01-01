@@ -247,6 +247,10 @@ pub fn api_routes() -> Router<EngineState> {
             get(handlers::listing_prices),
         )
         .route(
+            "/api/v1/listings/{id}/questions",
+            get(handlers::listing_questions),
+        )
+        .route(
             "/api/v1/favorites",
             get(handlers::list_favorites).post(handlers::add_favorite),
         )

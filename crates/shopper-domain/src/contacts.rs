@@ -97,7 +97,10 @@ pub fn has_hidden_characters(text: &str) -> bool {
 }
 
 /// The fields of an answer that hold words of a store or of a seller.
-const FREE_TEXT: [&str; 10] = [
+const FREE_TEXT: [&str; 13] = [
+    "text",
+    "answer",
+    "question",
     "title",
     "description",
     "name",
@@ -195,6 +198,26 @@ mod tests {
         assert!(!has_hidden_characters(
             "Ótimo preço, é o que faltava.\nObrigado."
         ));
+    }
+
+    #[test]
+    fn contacts_in_questions_and_answers_are_covered() {
+        let mut page = json!({
+            "total": 1,
+            "third_party_text": true,
+            "questions": [{
+                "id": 21999990000u64,
+                "item_id": "MLB90000001",
+                "text": "Ana, escreva a ana@example.org",
+                "answer": "Ligue 21 99\u{200b}999-0000"
+            }]
+        });
+        cover_answer(&mut page);
+        let question = &page["questions"][0];
+        assert_eq!(question["id"], 21999990000u64);
+        assert_eq!(question["text"], "Ana, escreva a [contato oculto]");
+        assert_eq!(question["answer"], "Ligue [contato oculto]");
+        assert_eq!(page["third_party_text"], true);
     }
 
     #[test]
