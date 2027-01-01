@@ -13,7 +13,7 @@ use shopper_domain::devices::{
 };
 use shopper_domain::ports::DeviceRepository;
 use shopper_domain::search::{SearchPage, SearchRequest, SearchRun, SearchState, SourceRunState};
-use shopper_domain::watch::{NewWatch, WatchKind, WatchRule};
+use shopper_domain::watch::{NewWatch, WatchKind, WatchRule, WatchState};
 use shopper_domain::{Currency, ErrorCode, Money, PriceKind, SourceId};
 use shopper_engine::devices::{Asker, LinkOutcome};
 use shopper_engine::{Clock, Engine};
@@ -503,6 +503,23 @@ async fn a_challenge_or_a_sign_in_stops_the_store_until_the_person_comes_back() 
         let ana = common::principal("ana");
         let sala = ready(&t.engine, &ana, "Sala").await;
         let mesa = ready(&t.engine, &ana, "Mesa").await;
+        let watch = t
+            .engine
+            .create_watch(
+                &ana,
+                NewWatch {
+                    kind: WatchKind::Query,
+                    listing_id: None,
+                    query: Some(request("café")),
+                    rule: WatchRule::NewResults {
+                        notify_existing: false,
+                    },
+                    interval_seconds: Some(3600),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(watch.state, WatchState::Active);
         let run = search(&t.engine, &ana, "café").await;
         let other = search(&t.engine, &ana, "lâmpada").await;
         let job = work(&t.engine, &sala).await.unwrap();
@@ -541,6 +558,11 @@ async fn a_challenge_or_a_sign_in_stops_the_store_until_the_person_comes_back() 
         assert_eq!(work_now(&engine, &mesa).await, None);
         let stores = engine.device_stores(&ana);
         assert_eq!(stores[0].stopped_on.as_deref(), Some("Sala"));
+        assert_eq!(
+            engine.get_watch(&ana, &watch.id).await.unwrap().state,
+            WatchState::Paused,
+            "the monitors of the stopped store are paused"
+        );
 
         let bia = common::principal("bia");
         assert!(!engine.resume_store(&bia, &store()).await.unwrap());

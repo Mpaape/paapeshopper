@@ -15,7 +15,7 @@ use shopper_domain::watch::{
     RULE_VERSION,
 };
 use shopper_domain::{
-    ErrorCode, ListingId, Money, OccurrenceId, Offer, SourceError, SourceId, WatchId,
+    ErrorCode, ListingId, Money, OccurrenceId, Offer, PersonId, SourceError, SourceId, WatchId,
 };
 
 use crate::error::EngineError;
@@ -133,6 +133,51 @@ impl Engine {
             .await
             .map_err(EngineError::from)?
             .ok_or_else(|| EngineError::coded(ErrorCode::NotFound, "watch not found"))
+    }
+
+    /// Pauses the person's active monitors that read this store. A store that
+    /// stopped until the person solves something does not spend more tries.
+    pub(crate) async fn pause_watches_for(
+        &self,
+        person: &PersonId,
+        app: &SourceId,
+    ) -> Result<usize, EngineError> {
+        let watches = self
+            .repo
+            .list_watches(person)
+            .await
+            .map_err(EngineError::from)?;
+        let now = self.now();
+        let mut paused = 0;
+        for mut watch in watches {
+            if watch.state != WatchState::Active {
+                continue;
+            }
+            let watches_store = match watch.kind {
+                WatchKind::Listing => match watch.listing_id.as_ref() {
+                    Some(id) => self
+                        .repo
+                        .get_listing_card(id)
+                        .await
+                        .map_err(EngineError::from)?
+                        .is_some_and(|card| card.source_id == *app),
+                    None => false,
+                },
+                WatchKind::Query => watch.query.as_ref().is_some_and(|request| {
+                    request.sources.is_empty() || request.sources.iter().any(|one| one == app)
+                }),
+            };
+            if watches_store {
+                watch.state = WatchState::Paused;
+                watch.updated_at = now;
+                self.repo
+                    .update_watch(&watch)
+                    .await
+                    .map_err(EngineError::from)?;
+                paused += 1;
+            }
+        }
+        Ok(paused)
     }
 
     pub async fn update_watch(

@@ -128,7 +128,12 @@ fn manifest_is_valid_and_declares_the_documented_contract() {
     let events: Vec<&str> = manifest.events.iter().map(|e| e.id.as_str()).collect();
     assert_eq!(
         events,
-        ["alert_created", "request_waiting", "limits_widened"]
+        [
+            "alert_created",
+            "request_waiting",
+            "limits_widened",
+            "store_stopped"
+        ]
     );
     let search = manifest.search.as_ref().unwrap();
     assert_eq!(search.kinds.len(), 1);

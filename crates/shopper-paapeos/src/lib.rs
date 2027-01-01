@@ -963,6 +963,23 @@ impl App for PaapeosApp {
             event.url = self.web_url("/limits");
             found.push((fact.id.to_string(), event));
         }
+        for store in self.engine.device_stores(&principal) {
+            let Some(stop) = store
+                .consent
+                .as_ref()
+                .and_then(|consent| consent.stop.as_ref())
+            else {
+                continue;
+            };
+            let key = format!("device_stop_{}_{}", store.app, stop.at.unix_timestamp());
+            let text = truncate_chars(
+                &format!("{}: {}", store.name, stop.need.words(&store.name)),
+                480,
+            );
+            let mut event = AppEvent::new("store_stopped", key.as_str(), text);
+            event.url = self.web_url(&format!("/devices/stores/{}", store.app));
+            found.push((key, event));
+        }
         found.retain(|(id, _)| after.is_empty() || moment_of(id) > moment_of(after));
         found.sort_by(|a, b| moment_of(&a.0).cmp(moment_of(&b.0)));
         found.truncate(100);
