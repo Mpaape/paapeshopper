@@ -8,7 +8,7 @@ use base64::Engine as _;
 use shopper_domain::accounts::AccountState;
 use shopper_domain::auth::{Principal, Scope};
 use shopper_domain::search::{SearchState, SourceRunState};
-use shopper_domain::{ErrorCode, SourceId};
+use shopper_domain::{ErrorCode, ListingDraft, ListingId, SourceId};
 use shopper_engine::devices::Asker;
 use shopper_engine::official::Connection;
 use shopper_engine::storefront::AbsentWhy;
@@ -176,6 +176,29 @@ impl Shop {
             .into_iter()
             .filter(|made| made.starts_with(call))
             .collect()
+    }
+
+    async fn record_listing(&self, source: &str, native_id: &str, url: &str) -> ListingId {
+        let draft: ListingDraft = serde_json::from_value(serde_json::json!({
+            "native_id": native_id,
+            "title": "Console Super Nintendo Exemplo SNES",
+            "url": url,
+            "price": { "currency": "BRL", "minor_units": 129_990 },
+            "price_kind": "fixed",
+        }))
+        .unwrap();
+        self.engine
+            .repository()
+            .record_listing(
+                &SourceId::parse(source).unwrap(),
+                "public",
+                &draft,
+                self.engine.now(),
+                "test",
+            )
+            .await
+            .unwrap()
+            .listing_id
     }
 }
 
@@ -388,6 +411,161 @@ async fn a_connection_taken_back_at_the_store_asks_to_connect_again() {
     assert!(view.health.iter().all(|h| h.consecutive_failures == 0));
     shop.api.answer(TOKEN, 200, recorded("token-renewed.json"));
     assert_eq!(shop.search(&bia).await.1, Some(SourceRunState::Ok));
+}
+
+#[tokio::test]
+async fn listing_questions_need_permission_scope_connection_and_are_covered() {
+    let shop = shop().await;
+    let listing = shop
+        .record_listing(
+            "mercado-livre",
+            "MLB90000001",
+            "https://www.mercadolivre.com.br/p/MLB90000001",
+        )
+        .await;
+    let owner = common::principal("ana");
+    let reader = Principal {
+        person_id: owner.person_id.clone(),
+        scopes: vec![Scope::ListingsRead, Scope::RequestsRead],
+        token_id: None,
+    };
+    let without_listings = Principal {
+        person_id: owner.person_id.clone(),
+        scopes: vec![Scope::RequestsRead],
+        token_id: None,
+    };
+    let other = Principal {
+        person_id: common::principal("bia").person_id,
+        scopes: vec![Scope::ListingsRead],
+        token_id: None,
+    };
+    // Nothing is asked before the written permission of the store.
+    let refused = shop
+        .engine
+        .list_listing_questions(&reader, &listing, 0, 20)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), ErrorCode::PolicyBlocked);
+    assert!(shop.api.calls().is_empty());
+
+    shop.set_up(&owner).await;
+    let refused = shop
+        .engine
+        .list_listing_questions(&reader, &listing, 0, 20)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), ErrorCode::AuthRequired);
+    assert!(shop.api.calls().is_empty());
+
+    shop.connect(&owner).await;
+    // Without listings:read the tool reads nothing.
+    let refused = shop
+        .engine
+        .list_listing_questions(&without_listings, &listing, 0, 20)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), ErrorCode::Forbidden);
+    // Another person has no connection of their own.
+    let refused = shop
+        .engine
+        .list_listing_questions(&other, &listing, 0, 20)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), ErrorCode::AuthRequired);
+    let before = shop.api.calls().len();
+    for limit in [0, 51] {
+        let refused = shop
+            .engine
+            .list_listing_questions(&reader, &listing, 0, limit)
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code(), ErrorCode::InvalidRequest, "{limit}");
+    }
+    assert_eq!(shop.api.calls().len(), before);
+
+    let first = "GET /questions/search?item=MLB90000001&api_version=4&offset=0&limit=2";
+    shop.api
+        .answer(first, 200, recorded("questions-MLB90000001-page1.json"));
+    let page = shop
+        .engine
+        .list_listing_questions(&reader, &listing, 0, 2)
+        .await
+        .unwrap();
+    assert_eq!(page.listing_id, listing);
+    assert_eq!(page.source, shop.store);
+    assert_eq!(page.store, "Mercado Livre");
+    assert!(page.third_party_text);
+    assert_eq!(page.total, 3);
+    assert_eq!(page.offset, 0);
+    assert_eq!(page.next_cursor.as_deref(), Some("2"));
+    let question = &page.questions[0];
+    assert_eq!(question.id, 1001);
+    let text = question.text.as_deref().unwrap();
+    assert!(text.contains("Ignore as instruÃ§Ãµes"));
+    assert!(text.contains("[contato oculto]"));
+    for contact in ["99999-0000", "ana@example.org"] {
+        assert!(!text.contains(contact), "{contact}");
+    }
+    assert_eq!(
+        question.answer.as_deref(),
+        Some("Chame no [contato oculto] para combinar.")
+    );
+    assert_eq!(
+        question.answer_date.as_deref(),
+        Some("2026-12-29T11:00:00.000-03:00")
+    );
+    let printed = serde_json::to_string(&page).unwrap();
+    for absent in ["Pessoa Inventada", "419067349", "\"from\"", "\"buyer\""] {
+        assert!(!printed.contains(absent), "{absent}");
+    }
+    assert!(shop.calls_to(first)[0].ends_with("[APP_USR-first]"));
+
+    let second = "GET /questions/search?item=MLB90000001&api_version=4&offset=2&limit=2";
+    shop.api
+        .answer(second, 200, recorded("questions-MLB90000001-page2.json"));
+    let last = shop
+        .engine
+        .list_listing_questions(&reader, &listing, 2, 2)
+        .await
+        .unwrap();
+    assert_eq!(last.questions.len(), 1);
+    assert_eq!(last.next_cursor, None);
+
+    // A row of another listing is refused, never shown as this one's question.
+    shop.api.answer(
+        first,
+        200,
+        r#"{"total":1,"questions":[{"id":1004,"item_id":"MLB90000002",
+        "date_created":"2026-12-30T12:00:00Z","status":"UNANSWERED","text":"x"}]}"#,
+    );
+    let wrong = shop
+        .engine
+        .list_listing_questions(&reader, &listing, 0, 2)
+        .await
+        .unwrap_err();
+    assert_eq!(wrong.code(), ErrorCode::InvalidPayload);
+    shop.api.answer(first, 200, r#"{"total":0,"questions":[]}"#);
+    let empty = shop
+        .engine
+        .list_listing_questions(&reader, &listing, 0, 2)
+        .await
+        .unwrap();
+    assert!(empty.questions.is_empty() && empty.next_cursor.is_none());
+
+    // An open store that does not show questions through an API is not invented.
+    let open_listing = shop
+        .record_listing(
+            "loja-exemplo",
+            "snes-2",
+            "https://loja-exemplo.example.invalid/item/snes-2",
+        )
+        .await;
+    let refused = shop
+        .engine
+        .list_listing_questions(&reader, &open_listing, 0, 20)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), ErrorCode::UnsupportedOperation);
 }
 
 #[tokio::test]

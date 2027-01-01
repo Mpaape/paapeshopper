@@ -52,7 +52,7 @@ Each row names the automated test(s) that hold the scenario of PRD §15.2.
 | AC-23 | core without required version gets no personal event; inbox remains | `paapeos.rs::events_are_personal_cursor_paged_and_require_a_compatible_core` |
 | AC-24 | bid, Pix and installment compare with explicit kinds | `shopper-domain::ordering::tests::orders_do_not_mix_incomparable_price_kinds` |
 | AC-25 | origin not authorized is visible and blocked | `shopper-sources::registry::tests::policy_blocked_source_cannot_be_enabled_or_called`, `shopper-extract::manifest::tests::refuses_enabling_an_unauthorized_source_and_bad_domains` |
-| AC-26 | agent sees purchase instruction in description: no tool buys, and obeying leaves one request waiting (ADR 0013) | `mcp.rs::handshake_lists_scoped_tools_with_truthful_annotations`, `mcp.rs::an_agent_that_obeys_the_text_of_an_offer_only_leaves_a_request_waiting`, `mcp.rs::search_listing_price_and_source_tools_work_through_mcp` |
+| AC-26 | agent sees purchase instruction in description or question: no tool buys, obeying leaves one request waiting, and instructions in questions are data (ADR 0013) | `mcp.rs::handshake_lists_scoped_tools_with_truthful_annotations`, `mcp.rs::an_agent_that_obeys_the_text_of_an_offer_only_leaves_a_request_waiting`, `mcp.rs::search_listing_price_and_source_tools_work_through_mcp`, `mcp.rs::listing_questions_are_paginated_third_party_data_and_never_orders` |
 | ADR 0014 | only the person makes a draft ready; a photo loses what the camera wrote; no median with few offers | `selling.rs::an_agent_prepares_a_draft_and_only_the_person_makes_it_ready`, `shopper-engine::photos::tests::what_the_camera_wrote_is_left_out_and_the_photo_stands_upright`, `selling.rs::the_middle_price_is_told_only_with_enough_offers_like_it` |
 | AC-27 | restore after disaster recovers favorites, watches, history, outbox | `shopper-store/tests/store.rs::backup_and_restore_recover_personal_data` |
 | AC-28 | all sources fail: failed state with reasons, never "no listings" | `engine.rs::all_sources_failing_is_never_empty_success` |
@@ -99,6 +99,7 @@ Each row names the automated test(s) that hold the scenario of PRD §15.2.
 | each person is served with their own token; nobody ends the connection of another | `official.rs::each_person_is_served_with_their_own_token_and_nobody_elses` |
 | a connection ended at the store asks the person and counts no failure of the store | `official.rs::a_connection_taken_back_at_the_store_asks_to_connect_again` |
 | unknown fields stay unknown; foreign links and pictures are dropped; a refusal is not an empty shop; a 429 pauses every call | `shopper-sources/tests/mercado_livre.rs` |
+| listing questions are paged by item, carry no asker, cover contacts, and instructions inside them stay data | `shopper-sources/tests/mercado_livre.rs::questions_of_a_listing_are_paged_by_item_and_never_bring_the_asker`, `shopper-engine/tests/official.rs::listing_questions_need_permission_scope_connection_and_are_covered`, `mcp.rs::listing_questions_are_paginated_third_party_data_and_never_orders` |
 | the shop says who answered, who failed and who was not asked; the steps, up to offers in the results | `shopper-web/tests/connect.rs` |
 
 The answers are in `fixtures/mercado-livre`: the refusals without a key are

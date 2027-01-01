@@ -15,7 +15,9 @@ use async_trait::async_trait;
 use futures_util::{stream, StreamExt};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
-use shopper_domain::official::{AppCredentials, Grant, OfficialApi, READ_ONLY_SCOPES};
+use shopper_domain::official::{
+    AppCredentials, Grant, ListingQuestion, ListingQuestionPage, OfficialApi, READ_ONLY_SCOPES,
+};
 use shopper_domain::source::{SourcePage, SourceQuery};
 use shopper_domain::{
     parse_localized, Availability, Condition, Currency, ErrorCode, ListingDraft, Money, PriceKind,
@@ -631,6 +633,96 @@ impl OfficialApi for MercadoLivre {
             now,
         )
         .await
+    }
+
+    async fn listing_questions(
+        &self,
+        access_token: &str,
+        item_id: &str,
+        offset: u32,
+        limit: u8,
+    ) -> Result<ListingQuestionPage, SourceError> {
+        if !valid_product_id(item_id) {
+            return Err(SourceError::new(
+                ErrorCode::UnsupportedOperation,
+                "this listing did not come from the official API",
+            ));
+        }
+        if !(1..=50).contains(&limit) {
+            return Err(SourceError::new(
+                ErrorCode::InvalidRequest,
+                "the question limit must be between 1 and 50",
+            ));
+        }
+        #[derive(Deserialize)]
+        struct Page {
+            total: u64,
+            questions: Vec<Entry>,
+        }
+        #[derive(Deserialize)]
+        struct Entry {
+            id: u64,
+            item_id: String,
+            date_created: String,
+            status: String,
+            #[serde(default)]
+            text: Option<String>,
+            #[serde(default)]
+            answer: Option<Answer>,
+        }
+        #[derive(Deserialize)]
+        struct Answer {
+            #[serde(default)]
+            text: Option<String>,
+            #[serde(default)]
+            date_created: Option<String>,
+        }
+        let path =
+            format!("/questions/search?item={item_id}&api_version=4&offset={offset}&limit={limit}");
+        let page: Page = self.read(path, access_token).await?;
+        if page.questions.len() > usize::from(limit)
+            || page
+                .questions
+                .iter()
+                .any(|question| question.item_id.as_str() != item_id)
+        {
+            return Err(SourceError::new(
+                ErrorCode::InvalidPayload,
+                "the API answered with questions of another listing or more than asked",
+            ));
+        }
+        let consumed = page.questions.len() as u64;
+        let next = u64::from(offset).saturating_add(consumed);
+        let next_cursor = (consumed > 0 && next < page.total).then(|| next.to_string());
+        let questions = page
+            .questions
+            .into_iter()
+            .map(|question| {
+                let (answer, answer_date) = match question.answer {
+                    Some(answer) => (
+                        answer.text.filter(|text| !text.trim().is_empty()),
+                        answer.date_created,
+                    ),
+                    None => (None, None),
+                };
+                ListingQuestion {
+                    id: question.id,
+                    item_id: question.item_id,
+                    date_created: question.date_created,
+                    status: question.status,
+                    text: question.text.filter(|text| !text.trim().is_empty()),
+                    answer,
+                    answer_date,
+                }
+            })
+            .collect();
+        Ok(ListingQuestionPage {
+            total: page.total,
+            offset,
+            next_cursor,
+            third_party_text: true,
+            questions,
+        })
     }
 
     async fn search(

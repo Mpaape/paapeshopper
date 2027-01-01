@@ -404,6 +404,42 @@ pub async fn listing_prices(
     }))
 }
 
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListingQuestionsQuery {
+    #[serde(default)]
+    cursor: Option<String>,
+    #[serde(default)]
+    limit: Option<u16>,
+}
+
+pub async fn listing_questions(
+    Auth(auth): Auth,
+    State(engine): State<EngineState>,
+    Path(id): Path<String>,
+    Query(query): Query<ListingQuestionsQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    auth.require(Scope::ListingsRead)?;
+    let id = parse_listing(&id)?;
+    let offset = match query.cursor.as_deref() {
+        None => 0u32,
+        Some(text) => text.parse::<u32>().map_err(|_| {
+            ApiError::new(
+                ErrorCode::InvalidCursor,
+                "cursor is not valid for this list",
+            )
+        })?,
+    };
+    let limit = match query.limit.unwrap_or(20) {
+        limit if (1..=50).contains(&limit) => u8::try_from(limit).unwrap_or(20),
+        _ => return Err(ApiError::invalid("limit must be between 1 and 50")),
+    };
+    let page = engine
+        .list_listing_questions(&auth, &id, offset, limit)
+        .await?;
+    for_reader(&engine, &auth, &page).await
+}
+
 // ---------------------------------------------------------------------------
 // Favorites and collections
 // ---------------------------------------------------------------------------

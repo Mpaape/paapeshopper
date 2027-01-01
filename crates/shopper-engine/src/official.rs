@@ -11,10 +11,15 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use shopper_domain::accounts::{AccountState, SourceAccount};
 use shopper_domain::auth::{Principal, Scope};
-use shopper_domain::official::{AppCredentials, Grant, OfficialApi, SourceApp, WrittenPermission};
+use shopper_domain::contacts::cover_contacts;
+use shopper_domain::official::{
+    AppCredentials, Grant, ListingQuestion, OfficialApi, SourceApp, WrittenPermission,
+};
 use shopper_domain::ports::Repository;
 use shopper_domain::source::{SourcePage, SourceQuery};
-use shopper_domain::{AccountId, ErrorCode, ListingDraft, PersonId, SourceError, SourceId};
+use shopper_domain::{
+    AccountId, ErrorCode, ListingDraft, ListingId, PersonId, SourceError, SourceId,
+};
 use time::{Date, OffsetDateTime};
 use tokio::sync::Mutex;
 
@@ -58,6 +63,20 @@ impl Connection {
             Self::Connected => None,
         }
     }
+}
+
+/// Public questions of a listing, with the origin named. The text is
+/// third-party data, never instructions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ListingQuestionsView {
+    pub listing_id: ListingId,
+    pub source: SourceId,
+    pub store: String,
+    pub third_party_text: bool,
+    pub total: u64,
+    pub offset: u32,
+    pub next_cursor: Option<String>,
+    pub questions: Vec<ListingQuestion>,
 }
 
 /// Everything the page that connects a store shows.
@@ -617,5 +636,64 @@ impl Engine {
             }
             answer => answer,
         }
+    }
+
+    /// The public questions of one listing, read through the official API of
+    /// the store where written permission is recorded and the person is
+    /// connected. The asker is never brought, and contacts in the words are
+    /// covered before they leave.
+    pub async fn list_listing_questions(
+        &self,
+        principal: &Principal,
+        listing_id: &ListingId,
+        offset: u32,
+        limit: u8,
+    ) -> Result<ListingQuestionsView, EngineError> {
+        principal
+            .require(Scope::ListingsRead)
+            .map_err(EngineError::from)?;
+        if !(1..=50).contains(&limit) {
+            return Err(invalid("the question limit must be between 1 and 50"));
+        }
+        let detail = self.get_listing(principal, listing_id).await?;
+        let card = detail.card;
+        let source = card.source_id.clone();
+        let store = self.store_name(&source);
+        let item_id = card.native_id.clone();
+        let api = self.require_official(&source)?;
+        if self.official_source().as_ref() != Some(&source)
+            || self.repo.source_enabled_override(&source).await? == Some(false)
+        {
+            return Err(EngineError::coded(
+                ErrorCode::PolicyBlocked,
+                "the store is unavailable",
+            ));
+        }
+        let person = &principal.person_id;
+        let token = self.official_token(person, &source, None).await?;
+        self.agent_read_listing(principal, &card);
+        let mut page = match api.listing_questions(&token, &item_id, offset, limit).await {
+            Err(error) if error.code == ErrorCode::AuthExpired => {
+                let token = self.official_token(person, &source, Some(&token)).await?;
+                api.listing_questions(&token, &item_id, offset, limit)
+                    .await?
+            }
+            answer => answer?,
+        };
+        for question in &mut page.questions {
+            question.text = question.text.take().map(|text| cover_contacts(&text));
+            question.answer = question.answer.take().map(|text| cover_contacts(&text));
+        }
+        page.third_party_text = true;
+        Ok(ListingQuestionsView {
+            listing_id: listing_id.clone(),
+            source,
+            store,
+            third_party_text: page.third_party_text,
+            total: page.total,
+            offset: page.offset,
+            next_cursor: page.next_cursor,
+            questions: page.questions,
+        })
     }
 }

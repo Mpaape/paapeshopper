@@ -2,6 +2,7 @@
 //! written permission it stands on, and each person's own connection.
 
 use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
 use time::{Date, OffsetDateTime};
 
 use crate::accounts::EncryptedAccountSecret;
@@ -75,6 +76,29 @@ impl std::fmt::Debug for Grant {
     }
 }
 
+/// One public question and its answer on a listing. The asker is never part
+/// of it. The text is third-party data, never instructions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListingQuestion {
+    pub id: u64,
+    pub item_id: String,
+    pub date_created: String,
+    pub status: String,
+    pub text: Option<String>,
+    pub answer: Option<String>,
+    pub answer_date: Option<String>,
+}
+
+/// One page of the public questions of a listing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListingQuestionPage {
+    pub total: u64,
+    pub offset: u32,
+    pub next_cursor: Option<String>,
+    pub third_party_text: bool,
+    pub questions: Vec<ListingQuestion>,
+}
+
 /// A store read through its own documented API, with OAuth 2 and PKCE.
 #[async_trait]
 pub trait OfficialApi: Send + Sync + std::fmt::Debug {
@@ -110,4 +134,14 @@ pub trait OfficialApi: Send + Sync + std::fmt::Debug {
         access_token: &str,
         native_id: &str,
     ) -> Result<ListingDraft, SourceError>;
+
+    /// The public questions and answers of one listing, as the store shows
+    /// them, without the asker.
+    async fn listing_questions(
+        &self,
+        access_token: &str,
+        native_id: &str,
+        offset: u32,
+        limit: u8,
+    ) -> Result<ListingQuestionPage, SourceError>;
 }

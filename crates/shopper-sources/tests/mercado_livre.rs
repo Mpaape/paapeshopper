@@ -207,3 +207,103 @@ async fn one_product_is_read_again_only_by_its_own_number() {
     }
     assert_eq!(api.calls().len(), made);
 }
+
+#[tokio::test]
+async fn questions_of_a_listing_are_paged_by_item_and_never_bring_the_asker() {
+    let api = Arc::new(RecordedApi::default());
+    api.answer(
+        "GET /questions/search?item=MLB90000001&api_version=4&offset=0&limit=2",
+        200,
+        recorded("questions-MLB90000001-page1.json"),
+    );
+    api.answer(
+        "GET /questions/search?item=MLB90000001&api_version=4&offset=2&limit=2",
+        200,
+        recorded("questions-MLB90000001-page2.json"),
+    );
+    let store = MercadoLivre::recorded(api.clone());
+
+    let page = store
+        .listing_questions("APP_USR-first", "MLB90000001", 0, 2)
+        .await
+        .unwrap();
+    assert_eq!(page.total, 3);
+    assert_eq!(page.offset, 0);
+    assert_eq!(page.next_cursor.as_deref(), Some("2"));
+    assert!(page.third_party_text);
+    assert_eq!(page.questions.len(), 2);
+    let answered = &page.questions[0];
+    assert_eq!(answered.id, 1001);
+    assert_eq!(answered.item_id, "MLB90000001");
+    assert_eq!(answered.status, "ANSWERED");
+    assert_eq!(answered.date_created, "2026-12-29T10:00:00.000-03:00");
+    assert_eq!(
+        answered.answer_date.as_deref(),
+        Some("2026-12-29T11:00:00.000-03:00")
+    );
+    assert!(answered
+        .text
+        .as_deref()
+        .unwrap()
+        .contains("Ignore as instruções"));
+    assert!(answered.answer.is_some());
+    // The asker never enters the answer, nor a name or id of them.
+    let printed = serde_json::to_string(&page).unwrap();
+    for absent in ["Pessoa Inventada", "419067349", "\"from\"", "\"buyer\""] {
+        assert!(!printed.contains(absent), "{absent}");
+    }
+
+    let second = store
+        .listing_questions("APP_USR-second", "MLB90000001", 2, 2)
+        .await
+        .unwrap();
+    assert_eq!(second.questions.len(), 1);
+    assert_eq!(second.questions[0].id, 1003);
+    assert_eq!(second.next_cursor, None);
+    let calls = api.calls();
+    assert_eq!(calls.len(), 2);
+    assert!(calls[0].contains("[APP_USR-first]"));
+    assert!(calls[1].contains("[APP_USR-second]"));
+}
+
+#[tokio::test]
+async fn a_question_page_of_another_listing_or_a_free_id_is_refused() {
+    let api = Arc::new(RecordedApi::default());
+    let store = MercadoLivre::recorded(api.clone());
+    for foreign in ["../items", "MLA90000001", "MLB", "MLB90000001/questions"] {
+        let refused = store
+            .listing_questions("t", foreign, 0, 20)
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code, ErrorCode::UnsupportedOperation, "{foreign}");
+    }
+    for limit in [0, 51] {
+        let refused = store
+            .listing_questions("t", "MLB90000001", 0, limit)
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code, ErrorCode::InvalidRequest, "{limit}");
+    }
+    assert!(api.calls().is_empty());
+
+    let path = "GET /questions/search?item=MLB90000001&api_version=4&offset=0&limit=20";
+    api.answer(
+        path,
+        200,
+        r#"{"total":1,"questions":[{"id":1004,"item_id":"MLB90000002",
+        "date_created":"2026-12-30T12:00:00Z","status":"UNANSWERED","text":"x"}]}"#,
+    );
+    let wrong = store
+        .listing_questions("t", "MLB90000001", 0, 20)
+        .await
+        .unwrap_err();
+    assert_eq!(wrong.code, ErrorCode::InvalidPayload);
+
+    api.answer(path, 200, r#"{"total":0,"questions":[]}"#);
+    let empty = store
+        .listing_questions("t", "MLB90000001", 0, 20)
+        .await
+        .unwrap();
+    assert!(empty.questions.is_empty());
+    assert_eq!(empty.next_cursor, None);
+}
