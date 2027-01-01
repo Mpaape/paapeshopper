@@ -168,6 +168,15 @@ titles = { pt = "Os limites dos agentes foram ampliados", es = "Se ampliaron los
 severity = "info"
 notify = "opt_in"
 
+# A store stopped until the person solves a sign-in, a verification or an
+# unknown screen on the device.
+[[events]]
+id = "store_stopped"
+title = "A store stopped and waits for you"
+titles = { pt = "Uma loja parou e espera por voc?", es = "Una tienda se detuvo y te espera" }
+severity = "info"
+notify = "opt_in"
+
 [search]
 kinds = ["listing"]
 min_query = 2

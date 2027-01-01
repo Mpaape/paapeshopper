@@ -451,6 +451,11 @@ impl Engine {
                 .set_consent_stop(&consent)
                 .await
                 .map_err(EngineError::from)?;
+            if consent.stop.is_some() {
+                if let Err(error) = self.pause_watches_for(&work.person, &work.app).await {
+                    tracing::warn!(%error, "the monitors of a stopped store could not be paused");
+                }
+            }
         }
         if let Some(record) = device {
             self.repo
